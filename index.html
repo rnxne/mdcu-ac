@@ -363,13 +363,35 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 .kpi .s{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .resume-card{
-  display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:12px;margin-bottom:14px;
+  display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:12px;margin-bottom:10px;
   background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 38%,transparent);
 }
 .resume-card .info{flex:1;min-width:0}
 .resume-card .t{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .resume-card .m{font-size:12px;color:var(--ink-2);margin-top:2px}
 .resume-card .acts{display:flex;gap:6px;flex:0 0 auto}
+.resume-list{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+  margin-bottom:14px;overflow:hidden;
+}
+.resume-list-head{
+  padding:8px 13px;font-size:11.5px;font-weight:700;color:var(--muted);
+  border-bottom:1px solid var(--line-2);display:flex;align-items:center;justify-content:space-between;
+}
+.resume-item{
+  display:flex;align-items:center;gap:10px;padding:9px 13px;
+  border-bottom:1px solid var(--line-2);
+}
+.resume-item:last-child{border-bottom:none}
+.resume-item .ri-info{flex:1;min-width:0}
+.resume-item .ri-t{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resume-item .ri-m{font-size:11.5px;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.resume-item .ri-acts{display:flex;gap:6px;flex:0 0 auto}
+.inprog-tag{
+  display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;
+  font-size:10.5px;font-weight:700;background:var(--accent-soft);color:var(--accent);
+  white-space:nowrap;flex-shrink:0;
+}
 
 .quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .qcard{
@@ -1028,8 +1050,9 @@ body[data-view="quiz"] .mob-nav{display:none!important}
         </div>
         <div class="sb-actions">
           <button type="button" class="btn sm" id="sbHomeBtn">⌂ Home</button>
-          <button type="button" class="btn sm" id="sbNewBtn">＋ New set</button>
+          <button type="button" class="btn sm" id="sbNewBtn">＋ New</button>
           <button type="button" class="btn sm" id="sbGridBtn" title="Question grid">▤</button>
+          <button type="button" class="btn sm" id="sbResetSetBtn" title="Reset this set and start over">↺</button>
         </div>
       </div>
       <div class="sb-list" id="sbList"></div>
@@ -1296,7 +1319,8 @@ var DEFAULT_STATE = {
   appeals: [],      // [{ id, item_id, issue_type, note, ref_url, author_name, votes, status, created_at }]
   upvoted: {},      // { [appealId]: 1 }
   sessions: [],     // [{ id, title, date, ok, total, mode, durSec, blockScores }]
-  activeDeck: null, // serialized resumable quiz/mock session
+  activeDeck: null, // latest in-progress quiz/mock session (kept for compat)
+  savedDecks: {},   // { [deckKey]: serialized per-set progress so every unfinished set can always continue }
   prefs: {
     autoAdvance: false,
     retryUntilCorrect: true,
@@ -1355,6 +1379,7 @@ function mergeCloudProgress(remote){
     state.errNotes = {};
     state.sessions = [];
     state.activeDeck = null;
+    state.savedDecks = {};
     state.rapidBest = 0;
     state.resetAt = remResetAt;
     changed = true;
@@ -1448,7 +1473,7 @@ window.addEventListener("pagehide", flushStateNow);
 window.addEventListener("beforeunload", flushStateNow);
 document.addEventListener("visibilitychange", function(){
   if(document.hidden){
-    if(appUI.view === "quiz" && appUI.quiz && !appUI.quiz.submitted) persistActiveDeck();
+    if(appUI.view === "quiz" && appUI.quiz) persistActiveDeck();
     flushStateNow();
   }
 });
@@ -1474,6 +1499,15 @@ function loadAndMigrateState(){
   s.appeals = Array.isArray(s.appeals) ? s.appeals : [];
   s.upvoted = s.upvoted || {};
   s.sessions = Array.isArray(s.sessions) ? s.sessions : [];
+  s.savedDecks = (s.savedDecks && typeof s.savedDecks === "object" && !Array.isArray(s.savedDecks)) ? s.savedDecks : {};
+  if(s.activeDeck && s.activeDeck.itemIds && s.activeDeck.itemIds.length){
+    var ak = s.activeDeck.deckKey || s.activeDeck.deckId || ("legacy_" + (s.activeDeck.title || "set"));
+    if(!s.savedDecks[ak]){
+      s.activeDeck.deckKey = ak;
+      s.activeDeck.updatedAt = s.activeDeck.updatedAt || s.activeDeck.startTs || Date.now();
+      s.savedDecks[ak] = s.activeDeck;
+    }
+  }
 
   if(!s.migratedV1){
     try{
@@ -1779,7 +1813,7 @@ function statBarHTML(a){
 function setView(v){
   clearTimeout(advTimerHandle);
   if(appUI.view === "quiz" && v !== "quiz"){
-    if(appUI.quiz && !appUI.quiz.submitted) persistActiveDeck();
+    if(appUI.quiz) persistActiveDeck();
     stopQuizTimer();
     document.body.classList.remove("sb-open");
   }
@@ -1857,10 +1891,13 @@ function buildHeatmapHTML(){
       var thin = metric === "acc" && a.seen > 0 && a.seen < 3;
       var val = metric === "cov" ? (Math.round(a.seen / (a.total || 1) * 100) + "%") : (a.acc === null ? "—" : a.acc + "%");
       var covPct = a.total ? Math.round(a.seen / a.total * 100) : 0;
+      var chSaved = state.savedDecks && state.savedDecks["ch:" + C.key];
+      var chProg = chSaved ? countDeckProgress(chSaved) : null;
+      var chInProg = chProg && chProg.done > 0 && chProg.remaining > 0;
       h += '<button type="button" class="hc' + (bg ? "" : " empty") + '" data-hm-ch="' + E(C.key) + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>'
          + '<span class="hn">' + E(C.ch) + '</span>'
          + '<span class="hv' + (thin ? " thin" : "") + '">' + val + (thin ? '<span class="nsm">n=' + a.seen + '</span>' : '') + '</span>'
-         + '<span class="hm2">' + a.seen + '/' + a.total + (a.x ? ' · <b>' + a.x + ' wrong</b>' : '') + '</span>'
+         + '<span class="hm2">' + (chInProg ? ('<span class="inprog-tag">▶ ' + chProg.done + '/' + chProg.total + '</span> ') : '') + a.seen + '/' + a.total + (a.x ? ' · <b>' + a.x + ' wrong</b>' : '') + '</span>'
          + '<span class="hcov"><i style="width:' + covPct + '%"></i></span>'
          + '</button>';
     });
@@ -1896,13 +1933,24 @@ function renderHome(root){
      + '<div class="kpi"><div class="k">OSCE Due</div><div class="v">' + dueSrs + '</div><div class="s">Leitner SR</div></div>'
      + '</div>';
 
-  if(state.activeDeck && state.activeDeck.itemIds && state.activeDeck.itemIds.length){
-    var d = state.activeDeck;
-    var doneN = Object.keys(d.ans || {}).filter(function(id){ return d.ans[id] && (d.ans[id].resolved || d.ans[id].picked !== null); }).length;
-    h += '<div class="resume-card"><div class="info"><div class="t">Resume: ' + E(d.title) + '</div>'
-       + '<div class="m">Q ' + (d.pos + 1) + ' / ' + d.itemIds.length + ' · ' + doneN + ' answered' + (d.mode === "exam" ? " (Exam)" : "") + '</div></div>'
-       + '<div class="acts"><button type="button" class="btn sm pri" id="resumeBtn">Continue</button>'
-       + '<button type="button" class="btn sm" id="discardResumeBtn">Discard</button></div></div>';
+  var inProg = getInProgressDecks();
+  if(inProg.length){
+    var d0 = inProg[0], p0 = countDeckProgress(d0);
+    h += '<div class="resume-card"><div class="info"><div class="t">Continue: ' + E(d0.title) + '</div>'
+       + '<div class="m">' + p0.done + ' / ' + p0.total + ' answered · ' + p0.remaining + ' left' + (d0.mode === "exam" ? " · Exam" : "") + (d0.ended ? " · Paused after summary" : "") + '</div></div>'
+       + '<div class="acts"><button type="button" class="btn sm pri" data-resume-key="' + E(d0.deckKey) + '">Continue</button>'
+       + '<button type="button" class="btn sm" data-reset-deck="' + E(d0.deckKey) + '" title="Reset this set">↺ Reset</button></div></div>';
+    if(inProg.length > 1){
+      h += '<div class="resume-list"><div class="resume-list-head"><span>Other sets in progress (' + (inProg.length - 1) + ')</span><span>Saved until reset</span></div>';
+      inProg.slice(1, 8).forEach(function(dk){
+        var pk = countDeckProgress(dk);
+        h += '<div class="resume-item"><div class="ri-info"><div class="ri-t">' + E(dk.title) + '</div>'
+           + '<div class="ri-m">' + pk.done + ' / ' + pk.total + ' answered · ' + pk.remaining + ' left' + (dk.mode === "exam" ? " · Exam" : "") + '</div></div>'
+           + '<div class="ri-acts"><button type="button" class="btn sm pri" data-resume-key="' + E(dk.deckKey) + '">Continue</button>'
+           + '<button type="button" class="btn sm" data-reset-deck="' + E(dk.deckKey) + '" title="Reset this set">↺</button></div></div>';
+      });
+      h += '</div>';
+    }
   }
 
   var hyIds = allStubs.filter(function(st){ return st.hy >= 2; }).map(function(st){ return st.id; });
@@ -1936,8 +1984,12 @@ function renderHome(root){
        + '<div class="plist">';
     ps.forEach(function(p){
       var pa = aggregateStubs(stubsByPaper[p.sid] || []);
+      var pSaved = state.savedDecks && state.savedDecks["paper:" + p.sid];
+      var pProg = pSaved ? countDeckProgress(pSaved) : null;
+      var pInProg = pProg && pProg.done > 0 && pProg.remaining > 0;
       h += '<button type="button" class="prow" data-start-paper="' + E(p.sid) + '">'
          + '<span class="pn">' + (pa.seen >= pa.total && pa.total > 0 ? "✓ " : "") + E(p.paper || p.sid) + '</span>'
+         + (pInProg ? '<span class="inprog-tag">▶ ' + pProg.done + '/' + pProg.total + '</span>' : '')
          + statBarHTML(pa)
          + '<span class="pm">' + pa.seen + '/' + pa.total + (pa.acc !== null ? ' · ' + pa.acc + '%' : '') + '</span></button>';
     });
@@ -2119,23 +2171,131 @@ function renderMock(root){
   syncTimerDisplays();
 }
 
-/* ==================== QUIZ DECK LAUNCHER & SMOOTH TIMERS ==================== */
-async function startPaper(sid){
+/* ==================== QUIZ DECK LAUNCHER, PERSISTENT RESUME & SMOOTH TIMERS ==================== */
+function countDeckProgress(d){
+  var ids = (d && d.itemIds) || [];
+  var ans = (d && d.ans) || {};
+  var done = 0, firstUn = -1;
+  for(var i = 0; i < ids.length; i++){
+    var st = ans[ids[i]];
+    var isDone = Boolean(st && (st.scored || st.resolved || st.picked !== null || (st.ta && st.ta.some(function(t){ return String(t || "").trim(); }))));
+    if(isDone) done++;
+    else if(firstUn === -1) firstUn = i;
+  }
+  var rem = Math.max(0, ids.length - done);
+  return { total: ids.length, done: done, remaining: rem, firstUnanswered: firstUn === -1 ? 0 : firstUn, isComplete: ids.length > 0 && rem === 0 };
+}
+
+function getInProgressDecks(){
+  var map = state.savedDecks || {};
+  var list = [];
+  Object.keys(map).forEach(function(k){
+    var d = map[k];
+    if(!d || !d.itemIds || !d.itemIds.length) return;
+    var p = countDeckProgress(d);
+    if(p.done > 0 && p.remaining > 0){
+      d.deckKey = d.deckKey || k;
+      list.push(d);
+    }
+  });
+  list.sort(function(a, b){ return (b.updatedAt || b.startTs || 0) - (a.updatedAt || a.startTs || 0); });
+  return list;
+}
+
+function pruneSavedDecks(){
+  var map = state.savedDecks || {};
+  var keys = Object.keys(map);
+  if(keys.length <= 50) return;
+  keys.sort(function(a, b){
+    var da = map[a], db = map[b];
+    var ca = countDeckProgress(da).isComplete ? 0 : 1;
+    var cb = countDeckProgress(db).isComplete ? 0 : 1;
+    if(ca !== cb) return ca - cb; // drop completed decks before unfinished ones
+    return (da.updatedAt || da.startTs || 0) - (db.updatedAt || db.startTs || 0);
+  });
+  while(keys.length > 50){
+    var dropK = keys.shift();
+    delete map[dropK];
+  }
+}
+
+function deleteSavedDeck(deckKey){
+  if(!deckKey || !state.savedDecks) return;
+  delete state.savedDecks[deckKey];
+  if(state.activeDeck && (state.activeDeck.deckKey === deckKey || state.activeDeck.deckId === deckKey)){
+    var next = getInProgressDecks()[0] || null;
+    state.activeDeck = next;
+  }
+  saveState(true);
+}
+
+function confirmResetDeck(deckKey, restartCurrent){
+  var d = (state.savedDecks && state.savedDecks[deckKey]) || (appUI.quiz && appUI.quiz.deckKey === deckKey ? appUI.quiz : null);
+  var title = d ? d.title : "this set";
+  var html = '<div class="sheet-head"><h3>Reset this set?</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
+    + '<p style="margin:0 0 14px;color:var(--ink-2);font-size:13.5px;line-height:1.55">'
+    + 'Clear saved answers for <b>' + E(title) + '</b> and start fresh from Q1? Your overall lifetime stats and other sets stay untouched.</p>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end">'
+    + '<button type="button" class="btn" data-close-modal="1">Cancel</button>'
+    + '<button type="button" class="btn no" id="modConfirmResetDeck">↺ Reset set</button></div>';
+  openModal(html);
+  $("modConfirmResetDeck").onclick = function(){
+    closeModal();
+    var q = appUI.quiz;
+    var saved = state.savedDecks && state.savedDecks[deckKey];
+    var ids = restartCurrent && q ? q.items.map(function(x){ return x.id; }) : (saved ? saved.itemIds.slice() : null);
+    var t = restartCurrent && q ? q.title : (saved ? saved.title : title);
+    var sub = restartCurrent && q ? q.subtitle : (saved ? saved.subtitle : "");
+    var md = restartCurrent && q ? q.mode : (saved ? saved.mode : "study");
+    var lim = restartCurrent && q ? q.limitSec : (saved ? saved.limitSec : 0);
+    deleteSavedDeck(deckKey);
+    if(restartCurrent && ids && ids.length){
+      toast("Set reset — starting from Q1");
+      startDeckByIds(ids, t, sub, md, lim, 0, { deckKey: deckKey, forceFresh: true });
+    }else{
+      if(appUI.quiz && appUI.quiz.deckKey === deckKey) appUI.quiz = null;
+      render();
+      toast("Set progress reset");
+    }
+  };
+}
+
+async function startPaper(sid, forceFresh){
   var p = paperById[sid];
   if(!p) return;
   var ids = (stubsByPaper[sid] || []).map(function(st){ return st.id; });
-  await startDeckByIds(ids, p.paper || sid, ids.length + " Qs · Paper order", "study", 0);
+  await startDeckByIds(ids, p.paper || sid, ids.length + " Qs · Paper order", "study", 0, 0, { deckKey: "paper:" + sid, forceFresh: Boolean(forceFresh) });
 }
 
-async function startChapter(chKey){
+async function startChapter(chKey, forceFresh){
   var C = chapterByKey[chKey];
   if(!C || !C.stubs.length) return;
   var ids = shuffle(C.stubs.map(function(st){ return st.id; }));
-  await startDeckByIds(ids, C.ch, SEC_META[C.sec].label + " · " + ids.length + " Qs", "study", 0);
+  await startDeckByIds(ids, C.ch, SEC_META[C.sec].label + " · " + ids.length + " Qs", "study", 0, 0, { deckKey: "ch:" + chKey, forceFresh: Boolean(forceFresh) });
 }
 
-async function startDeckByIds(ids, title, subtitle, mode, limitSec, startPos){
+async function startDeckByIds(ids, title, subtitle, mode, limitSec, startPos, opts){
+  opts = opts || {};
   if(!ids || !ids.length){ toast("No questions in this set"); return; }
+  var effMode = mode || "study";
+  var deckKey = opts.deckKey || ("set:" + effMode + ":" + String(title || "").trim() + ":" + ids.length);
+
+  // Always continue an existing saved set unless explicitly reset/forced fresh
+  if(!opts.forceFresh && state.savedDecks && state.savedDecks[deckKey]){
+    var existing = state.savedDecks[deckKey];
+    if(existing && existing.itemIds && existing.itemIds.length){
+      var prog = countDeckProgress(existing);
+      var ovPos = (typeof startPos === "number" && startPos > 0) ? startPos : undefined;
+      await resumeSavedDeck(deckKey, ovPos);
+      if(prog.remaining > 0 && prog.done > 0){
+        toast("Continued · " + prog.done + "/" + prog.total + " answered");
+      }else if(prog.isComplete){
+        toast("Completed set (" + prog.total + "/" + prog.total + ") · tap ↺ in sidebar to reset");
+      }
+      return;
+    }
+  }
+
   var secsNeeded = [];
   ids.forEach(function(id){
     var st = stubById[id];
@@ -2153,10 +2313,11 @@ async function startDeckByIds(ids, title, subtitle, mode, limitSec, startPos){
 
   var effLimit = state.prefs.showTimer ? (limitSec || 0) : 0;
   appUI.quiz = {
+    deckKey: deckKey,
     deckId: "dk_" + Date.now(),
     title: title,
     subtitle: subtitle || (items.length + " Qs"),
-    mode: mode || "study",
+    mode: effMode,
     items: items,
     pos: Math.min(startPos || 0, items.length - 1),
     ans: {},
@@ -2166,6 +2327,7 @@ async function startDeckByIds(ids, title, subtitle, mode, limitSec, startPos){
     remSec: effLimit,
     paused: false,
     submitted: false,
+    ended: false,
     viewSummary: false
   };
   initQuizItemOrders(appUI.quiz);
@@ -2195,39 +2357,68 @@ function initQuizItemOrders(q){
 
 function persistActiveDeck(){
   var q = appUI.quiz;
-  if(!q || q.submitted || q.viewSummary){
-    state.activeDeck = null;
-  }else{
-    state.activeDeck = {
-      deckId: q.deckId, title: q.title, subtitle: q.subtitle, mode: q.mode,
-      itemIds: q.items.map(function(x){ return x.id; }),
-      pos: q.pos, ans: q.ans, elapsedSec: q.elapsedSec,
-      limitSec: q.limitSec, remSec: q.remSec, startTs: q.startTs
-    };
+  if(!q || !q.items || !q.items.length) return;
+  var key = q.deckKey || q.deckId || ("dk_" + q.startTs);
+  q.deckKey = key;
+  var serialized = {
+    deckKey: key, deckId: q.deckId, title: q.title, subtitle: q.subtitle, mode: q.mode,
+    itemIds: q.items.map(function(x){ return x.id; }),
+    pos: q.pos, ans: q.ans, elapsedSec: q.elapsedSec,
+    limitSec: q.limitSec, remSec: q.remSec, startTs: q.startTs,
+    ended: Boolean(q.ended), updatedAt: Date.now()
+  };
+  state.savedDecks = state.savedDecks || {};
+  state.savedDecks[key] = serialized;
+  pruneSavedDecks();
+  var prog = countDeckProgress(serialized);
+  if(prog.done > 0 && prog.remaining > 0){
+    state.activeDeck = serialized;
+  }else if(state.activeDeck && state.activeDeck.deckKey === key){
+    state.activeDeck = getInProgressDecks()[0] || null;
   }
   saveState();
 }
 
-async function resumeSavedDeck(){
-  var d = state.activeDeck;
+async function resumeSavedDeck(deckKey, overridePos){
+  var d = (deckKey && state.savedDecks && state.savedDecks[deckKey]) || getInProgressDecks()[0] || state.activeDeck;
   if(!d || !d.itemIds || !d.itemIds.length) return;
   var secs = [];
   d.itemIds.forEach(function(id){ var st = stubById[id]; if(st && secs.indexOf(st.s)===-1) secs.push(st.s); });
   await ensureBlocksLoaded(secs);
   await ensureStudyModules();
   var items = d.itemIds.map(function(id){ return itemCache[id]; }).filter(Boolean);
-  if(!items.length){ state.activeDeck = null; saveState(true); render(); return; }
+  if(!items.length){
+    if(d.deckKey) deleteSavedDeck(d.deckKey);
+    render(); return;
+  }
+  var prog = countDeckProgress(d);
+  var targetPos = (typeof overridePos === "number" && overridePos >= 0)
+    ? Math.min(overridePos, items.length - 1)
+    : (d.ended && prog.remaining > 0 ? prog.firstUnanswered : Math.min(d.pos || 0, items.length - 1));
+  // If resuming an ended/unfinished deck, re-open unanswered questions so user can keep answering
+  var ansCopy = d.ans || {};
+  if(prog.remaining > 0){
+    items.forEach(function(it){
+      var s = ansCopy[it.id];
+      if(s && !s.scored && s.picked === null && !(s.ta && s.ta.some(function(t){ return String(t || "").trim(); }))){
+        s.resolved = false;
+      }
+    });
+  }
   appUI.quiz = {
+    deckKey: d.deckKey || d.deckId || ("dk_" + Date.now()),
     deckId: d.deckId || ("dk_" + Date.now()),
     title: d.title, subtitle: d.subtitle, mode: d.mode || "study",
-    items: items, pos: Math.min(d.pos || 0, items.length - 1),
-    ans: d.ans || {}, startTs: d.startTs || Date.now(),
+    items: items, pos: targetPos,
+    ans: ansCopy, startTs: d.startTs || Date.now(),
     elapsedSec: d.elapsedSec || 0,
     limitSec: state.prefs.showTimer ? (d.limitSec || 0) : 0,
-    remSec: d.remSec || 0, paused: false, submitted: false, viewSummary: false
+    remSec: d.remSec || 0, paused: false,
+    submitted: false, ended: false, viewSummary: false
   };
   initQuizItemOrders(appUI.quiz);
   lastSbDeckId = "";
+  persistActiveDeck();
   startQuizTimer();
   setView("quiz");
 }
@@ -2811,15 +3002,16 @@ function finishExamSession(){
   if(!q) return;
   clearTimeout(advTimerHandle);
   stopQuizTimer();
-  q.submitted = true;
+  if(q.mode === "exam") q.submitted = true;
+  q.ended = true;
   q.viewSummary = true;
   var ok = 0, answered = 0, blockScores = {};
   q.items.forEach(function(it){
     var st = q.ans[it.id];
     if(q.mode === "exam"){
-      st.resolved = true;
       var hasAns = (st.picked !== null) || (st.ta && st.ta.some(function(t){ return t.trim(); }));
       if(hasAns){
+        st.resolved = true;
         answered++;
         if(it.type === "mcq" || (!it.parts && it.o && it.o.length)){
           scoreFirstTry(it, st, st.picked === it.k);
@@ -2842,7 +3034,8 @@ function finishExamSession(){
     ok: ok, total: answered || q.items.length, mode: q.mode, durSec: q.elapsedSec, blockScores: blockScores
   });
   state.sessions = state.sessions.slice(0, 40);
-  state.activeDeck = null;
+  // Keep this set saved so the user can always continue unfinished questions until explicitly reset!
+  persistActiveDeck();
   saveState(true, true);
   renderQuiz($("viewRoot"));
   $("mainView").scrollTop = 0;
@@ -2898,12 +3091,19 @@ function renderExamSummary(root){
     + '</article></div></div>';
 
   h += '<div class="rbtns">';
-  if(wrongIds.length) h += '<button type="button" class="btn pri" id="sumRetryWrongBtn">Review ' + wrongIds.length + ' open mistakes</button>';
-  else h += '<button type="button" class="btn pri" id="sumReviewAllBtn">Review all answers</button>';
-  if(skippedIds.length) h += '<button type="button" class="btn" id="sumSkippedBtn">Back to skipped (' + skippedIds.length + ')</button>';
-  else if(wrongIds.length) h += '<button type="button" class="btn" id="sumReviewAllBtn">Review all answers</button>';
+  if(skippedIds.length){
+    h += '<button type="button" class="btn pri" id="sumContinueBtn">▶ Continue set (' + skippedIds.length + ' left)</button>';
+    if(wrongIds.length) h += '<button type="button" class="btn" id="sumRetryWrongBtn">Review ' + wrongIds.length + ' mistakes</button>';
+    else h += '<button type="button" class="btn" id="sumReviewAllBtn">Review answers</button>';
+  }else if(wrongIds.length){
+    h += '<button type="button" class="btn pri" id="sumRetryWrongBtn">Review ' + wrongIds.length + ' open mistakes</button>';
+    h += '<button type="button" class="btn" id="sumReviewAllBtn">Review all answers</button>';
+  }else{
+    h += '<button type="button" class="btn pri" id="sumReviewAllBtn">Review all answers</button>';
+  }
   if(wrongIds.length) h += '<button type="button" class="btn" id="sumFlashWrongBtn">⧉ Flashcards (' + wrongIds.length + ')</button>';
-  h += '<button type="button" class="btn" id="sumNewSetBtn">＋ New set</button>'
+  h += '<button type="button" class="btn" id="sumResetSetBtn">↺ Reset this set</button>'
+     + '<button type="button" class="btn" id="sumNewSetBtn">＋ New set</button>'
      + '<button type="button" class="btn" id="sumHomeBtn">⌂ Home</button>'
      + '</div>';
 
@@ -2929,10 +3129,16 @@ function renderExamSummary(root){
       if(perfect || (ansN >= 5 && pct >= 85)) confetti();
     }, 1850);
   }
-  if($("sumReviewAllBtn")) $("sumReviewAllBtn").onclick = function(){ q.viewSummary = false; q.pos = 0; renderQuiz(root); };
-  if($("sumRetryWrongBtn")) $("sumRetryWrongBtn").onclick = function(){ startDeckByIds(wrongIds, "Review mistakes: " + q.title, wrongIds.length + " Qs", "study", 0); };
-  if($("sumSkippedBtn")) $("sumSkippedBtn").onclick = function(){ startDeckByIds(skippedIds, "Skipped: " + q.title, skippedIds.length + " Qs", "study", 0); };
+  if($("sumContinueBtn")) $("sumContinueBtn").onclick = function(){
+    var firstUn = q.items.findIndex(function(it){ var st = q.ans[it.id] || {}; return !st.scored && st.picked === null; });
+    q.viewSummary = false; q.ended = false; q.submitted = false;
+    q.pos = firstUn >= 0 ? firstUn : 0;
+    persistActiveDeck(); startQuizTimer(); renderQuiz(root); $("mainView").scrollTop = 0;
+  };
+  if($("sumReviewAllBtn")) $("sumReviewAllBtn").onclick = function(){ q.viewSummary = false; q.pos = 0; renderQuiz(root); $("mainView").scrollTop = 0; };
+  if($("sumRetryWrongBtn")) $("sumRetryWrongBtn").onclick = function(){ startDeckByIds(wrongIds, "Review mistakes: " + q.title, wrongIds.length + " Qs", "study", 0, 0, { deckKey: "mistakes:" + q.deckKey, forceFresh: true }); };
   if($("sumFlashWrongBtn")) $("sumFlashWrongBtn").onclick = function(){ openFlashcards(wrongIds, "Mistakes Flashcards"); };
+  if($("sumResetSetBtn")) $("sumResetSetBtn").onclick = function(){ confirmResetDeck(q.deckKey, true); };
   $("sumNewSetBtn").onclick = function(){ appUI.quiz = null; setView("bank"); };
   $("sumHomeBtn").onclick = function(){ appUI.quiz = null; setView("home"); };
 }
@@ -3946,7 +4152,7 @@ function openSettingsModal(){
       snap = JSON.stringify(state);
       var keepPrefs = Object.assign({}, state.prefs), keepProf = state.profile;
       state = Object.assign({}, DEFAULT_STATE, {
-        stats: {}, flags: {}, srs: {}, errNotes: {}, appeals: [], upvoted: {}, sessions: [], activeDeck: null,
+        stats: {}, flags: {}, srs: {}, errNotes: {}, appeals: [], upvoted: {}, sessions: [], activeDeck: null, savedDecks: {},
         prefs: keepPrefs, profile: keepProf, rapidBest: 0, resetAt: Date.now(), migratedV1: true, migratedV21: true
       });
       appUI.quiz = null;
@@ -4020,7 +4226,9 @@ $("modalScrim").onclick = function(e){
   var ag = e.target.closest("[data-ag]");
   if(ag && appUI.quiz){
     appUI.quiz.pos = Number(ag.getAttribute("data-ag"));
-    closeModal(); persistActiveDeck(); renderQuiz($("viewRoot")); $("mainView").scrollTop = 0;
+    appUI.quiz.viewSummary = false;
+    appUI.quiz.ended = false;
+    closeModal(); persistActiveDeck(); startQuizTimer(); renderQuiz($("viewRoot")); $("mainView").scrollTop = 0;
   }
 };
 
@@ -4056,8 +4264,11 @@ function openAnswerGridModal(){
     + '<div class="sbs-rows">'
     + '<div class="sbs-row"><span>Correct</span><b>' + (isExamLive ? "—" : cs.o) + '</b></div>'
     + '<div class="sbs-row"><span>Answered</span><b>' + cs.done + ' / ' + q.items.length + '</b></div>'
-    + '</div></div>';
+    + '</div>'
+    + '<div style="margin-top:12px;display:flex;justify-content:flex-end"><button type="button" class="btn sm" id="agResetSetBtn">↺ Reset this set</button></div>'
+    + '</div>';
   openModal(h);
+  if($("agResetSetBtn")) $("agResetSetBtn").onclick = function(){ confirmResetDeck(q.deckKey, true); };
 }
 
 async function openGuidelineQuickModal(gdId, item){
@@ -4135,7 +4346,7 @@ function openProfileModal(){
     }
     var prevUser = (state.profile && state.profile.username) ? state.profile.username : "";
     if(prevUser && prevUser !== res.profile.username){
-      state.stats = {}; state.flags = {}; state.srs = {}; state.errNotes = {}; state.sessions = []; state.activeDeck = null; state.rapidBest = 0; state.resetAt = 0;
+      state.stats = {}; state.flags = {}; state.srs = {}; state.errNotes = {}; state.sessions = []; state.activeDeck = null; state.savedDecks = {}; state.rapidBest = 0; state.resetAt = 0;
     }
     state.profile = res.profile;
     saveState(true);
@@ -4246,7 +4457,11 @@ $("viewRoot").onclick = function(e){
   var hmCh = t.closest("[data-hm-ch]");
   if(hmCh){ startChapter(hmCh.getAttribute("data-hm-ch")); return; }
 
-  // Home buttons
+  // Home buttons & saved-set continue/reset
+  var resKey = t.closest("[data-resume-key]");
+  if(resKey){ resumeSavedDeck(resKey.getAttribute("data-resume-key")); return; }
+  var rstKey = t.closest("[data-reset-deck]");
+  if(rstKey){ confirmResetDeck(rstKey.getAttribute("data-reset-deck"), false); return; }
   var startPap = t.closest("[data-start-paper]");
   if(startPap){ startPaper(startPap.getAttribute("data-start-paper")); return; }
   var idEl = t.closest("button");
@@ -4259,15 +4474,15 @@ $("viewRoot").onclick = function(e){
     if(bid === "qaStudyBtn"){ setView("study"); return; }
     if(bid === "qaDueBtn"){
       var due = getDueQuestionIds();
-      if(due.length) startDeckByIds(shuffle(due), "Due today", due.length + " Qs · spaced 1/3/7/21d", "study", 0);
+      if(due.length) startDeckByIds(shuffle(due), "Due today", due.length + " Qs · spaced 1/3/7/21d", "study", 0, 0, { deckKey: "due:today" });
       else{
         var hy = (manifest.items || []).filter(function(st){ return st.hy >= 2; }).map(function(st){ return st.id; });
-        startDeckByIds(shuffle(hy), "High-Yield (≥2 papers)", hy.length + " Qs · Most repeated", "study", 0);
+        startDeckByIds(shuffle(hy), "High-Yield (≥2 papers)", hy.length + " Qs · Most repeated", "study", 0, 0, { deckKey: "hy:all" });
       }
       return;
     }
     if(bid === "resumeBtn"){ resumeSavedDeck(); return; }
-    if(bid === "discardResumeBtn"){ state.activeDeck = null; saveState(true); render(); toast("Active set cleared"); return; }
+    if(bid === "discardResumeBtn"){ var first = getInProgressDecks()[0]; if(first) confirmResetDeck(first.deckKey, false); return; }
 
     // Bank buttons
     if(bid === "bfResetBtn"){
@@ -4277,13 +4492,15 @@ $("viewRoot").onclick = function(e){
     if(bid === "bfStartBtn"){
       var m1 = getFilteredStubs(), lim1 = appUI.bankFilter.limit || m1.length;
       var ids1 = m1.slice(0, lim1).map(function(x){ return x.id; });
-      startDeckByIds(ids1, "Custom Practice Set", ids1.length + " Qs", "study", 0); return;
+      var lbl1 = (appUI.bankFilter.sec !== "ALL" ? appUI.bankFilter.sec + " · " : "") + "Practice Set (" + ids1.length + " Qs)";
+      startDeckByIds(ids1, lbl1, ids1.length + " Qs", "study", 0, 0, { deckKey: "bank:study:" + appUI.bankFilter.sec + ":" + appUI.bankFilter.ty + ":" + appUI.bankFilter.co + ":" + appUI.bankFilter.ch + ":" + ids1.length }); return;
     }
     if(bid === "bfExamBtn"){
       var m2 = getFilteredStubs(), lim2 = appUI.bankFilter.limit || m2.length;
       var ids2 = m2.slice(0, lim2).map(function(x){ return x.id; });
       var useLimit = state.prefs.showTimer ? ids2.length * 75 : 0;
-      startDeckByIds(ids2, "Custom Exam", ids2.length + " Qs · Graded on submit", "exam", useLimit); return;
+      var lbl2 = (appUI.bankFilter.sec !== "ALL" ? appUI.bankFilter.sec + " · " : "") + "Custom Exam (" + ids2.length + " Qs)";
+      startDeckByIds(ids2, lbl2, ids2.length + " Qs · Graded on submit", "exam", useLimit, 0, { deckKey: "bank:exam:" + appUI.bankFilter.sec + ":" + appUI.bankFilter.ty + ":" + appUI.bankFilter.co + ":" + appUI.bankFilter.ch + ":" + ids2.length }); return;
     }
 
     // Mock switches & launchers
@@ -4304,12 +4521,7 @@ $("viewRoot").onclick = function(e){
     if(bid === "mockFullOsce"){ appUI.osceTab = "bell"; appUI.bellState = null; setView("osce"); return; }
 
     // Quiz toolbar & inline controls
-    if(appUI.view === "cards" && appUI.cards){
-    if(e.key === "ArrowLeft"){ e.preventDefault(); cardDecide(false); return; }
-    if(e.key === "ArrowRight"){ e.preventDefault(); cardDecide(true); return; }
-    if(e.key === " "){ e.preventDefault(); cardFlip(); return; }
-  }
-  if(appUI.view === "quiz" && appUI.quiz && !appUI.quiz.viewSummary){
+    if(appUI.view === "quiz" && appUI.quiz && !appUI.quiz.viewSummary){
       var q = appUI.quiz, it = q.items[q.pos], st = q.ans[it.id];
       if(bid === "quizTimerPill"){ toggleQuizPause(); return; }
       if(bid === "qtHint"){ st.hintOn = !st.hintOn; persistActiveDeck(); renderQuiz($("viewRoot")); return; }
@@ -4534,6 +4746,7 @@ $("sbScrim").onclick = function(){ document.body.classList.remove("sb-open"); };
 $("sbHomeBtn").onclick = function(){ setView("home"); };
 $("sbNewBtn").onclick = function(){ setView("bank"); };
 $("sbGridBtn").onclick = openAnswerGridModal;
+if($("sbResetSetBtn")) $("sbResetSetBtn").onclick = function(){ if(appUI.quiz) confirmResetDeck(appUI.quiz.deckKey, true); };
 
 $("qPrevBtn").onclick = function(){
   if(!appUI.quiz || appUI.quiz.pos <= 0) return;
