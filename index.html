@@ -1442,7 +1442,7 @@ async function initData(){
       ingestBlockItems(sec, window.__EMBEDDED__.blocks[sec]);
     });
   }else{
-    var res = await fetch("data/manifest.json");
+    var res = await fetch("data/manifest.json?v=" + Date.now());
     if(!res.ok) throw new Error("Failed to load manifest");
     manifest = await res.json();
   }
@@ -1500,8 +1500,9 @@ async function ensureBlocksLoaded(secs){
     if(sec && !loadedBlocks[sec] && missing.indexOf(sec) === -1) missing.push(sec);
   });
   if(!missing.length || isEmbedded()) return;
+  var bv = (manifest && manifest.buildTag) ? ("?v=" + encodeURIComponent(manifest.buildTag)) : "";
   await Promise.all(missing.map(async function(sec){
-    var r = await fetch("data/blocks/" + encodeURIComponent(sec) + ".json");
+    var r = await fetch("data/blocks/" + encodeURIComponent(sec) + ".json" + bv);
     if(!r.ok) throw new Error("Failed to load block " + sec);
     ingestBlockItems(sec, await r.json());
   }));
@@ -1512,7 +1513,8 @@ async function ensureStudyModules(){
   if(isEmbedded()){
     studyModules = window.__EMBEDDED__.studyModules;
   }else{
-    var r = await fetch("data/study_modules.json");
+    var bv2 = (manifest && manifest.buildTag) ? ("?v=" + encodeURIComponent(manifest.buildTag)) : "";
+    var r = await fetch("data/study_modules.json" + bv2);
     if(!r.ok) throw new Error("Failed to load study modules");
     studyModules = await r.json();
   }
