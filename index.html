@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -430,8 +430,15 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 /* Quiz Runner */
 .quiz-top{display:flex;align-items:center;gap:7px;margin-bottom:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .quiz-top .qno{font-size:13px;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
+.quiz-top-right{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.quiz-top .acc-pill{
+  font-variant-numeric:tabular-nums;font-weight:700;padding:2px 9px;
+  border-radius:999px;background:var(--surface-sunk);color:var(--ink-2);font-size:12px;
+}
+.quiz-top .acc-pill.ok{background:var(--ok-bg);color:var(--ok)}
+.quiz-top .acc-pill.no{background:var(--no-bg);color:var(--no)}
 .quiz-top .timer-pill{
-  margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;padding:2px 9px;
+  font-variant-numeric:tabular-nums;font-weight:700;padding:2px 9px;
   border-radius:999px;background:var(--surface-sunk);color:var(--ink-2);font-size:12px;border:none;
 }
 .quiz-top .timer-pill.low{background:var(--no-bg);color:var(--no)}
@@ -789,42 +796,66 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+/* 14-day Activity Chart & Dedicated Leaderboard */
+.act-chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:102px;padding-top:10px}
+.act-col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;min-width:0}
+.act-bars{width:100%;max-width:22px;flex:1;display:flex;flex-direction:column;justify-content:flex-end;border-radius:5px;overflow:hidden;background:var(--surface-sunk)}
+.act-bars i{display:block;width:100%}
+.act-bars i.ok{background:var(--ok)}
+.act-bars i.no{background:var(--no)}
+.act-lbl{font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;line-height:1}
+.act-cnt{font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1;min-height:10px}
+.lb-row{display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line-2);border-radius:8px;font-size:13px}
+.lb-row:last-child{border-bottom:none}
+.lb-row.me{background:var(--accent-soft)}
+.lb-rk{min-width:34px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center}
+.lb-name{flex:1;min-width:0}
+.lb-name .nm{font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-name .sub{font-size:11.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.lb-metrics{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.stat-grid-6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:768px){
+  .stat-grid-6{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lb-metrics{flex-direction:column;align-items:flex-end;gap:3px}
+}
+
 </style>
 </head>
 <body>
 <div id="app" class="app-shell">
   <header class="hdr" role="banner">
-    <button type="button" class="hbtn icon-only" id="sbToggleBtn" aria-label="สลับรายการข้อ" title="รายการข้อ">☰</button>
-    <button type="button" class="brand" id="brandBtn" aria-label="กลับหน้าหลัก">
+    <button type="button" class="hbtn icon-only" id="sbToggleBtn" aria-label="Toggle question list" title="Question list">☰</button>
+    <button type="button" class="brand" id="brandBtn" aria-label="Go to Home">
       <span class="brand-mark">MDCU AC</span>
     </button>
-    <nav class="top-nav" id="topNav" aria-label="เมนูหลัก">
-      <button type="button" class="tnav" data-nav="home">หน้าหลัก</button>
-      <button type="button" class="tnav" data-nav="bank">คลังข้อสอบ</button>
+    <nav class="top-nav" id="topNav" aria-label="Main navigation">
+      <button type="button" class="tnav" data-nav="home">Home</button>
+      <button type="button" class="tnav" data-nav="bank">Bank</button>
       <button type="button" class="tnav" data-nav="mock">Mock</button>
       <button type="button" class="tnav" data-nav="osce">OSCE Lab</button>
-      <button type="button" class="tnav" data-nav="study">โพย &amp; แนวทาง</button>
-      <button type="button" class="tnav" data-nav="stats">สถิติ</button>
+      <button type="button" class="tnav" data-nav="study">Study Hub</button>
+      <button type="button" class="tnav" data-nav="stats">Stats</button>
+      <button type="button" class="tnav" data-nav="leaderboard">Leaderboard</button>
     </nav>
     <div class="hright">
-      <button type="button" class="hsearch" id="cmdBtn" aria-label="ค้นหา (Command K)">
+      <button type="button" class="hsearch" id="cmdBtn" aria-label="Search (Command K)">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L17 17" stroke-linecap="round"/></svg>
-        <span class="hsearch-lbl">ค้นหา</span>
+        <span class="hsearch-lbl">Search</span>
         <kbd>⌘K</kbd>
       </button>
-      <button type="button" class="hbtn profile-pill" id="profileBtn" aria-label="บัญชีและการซิงก์" title="บัญชี / Sync">
+      <button type="button" class="hbtn profile-pill" id="profileBtn" aria-label="Account & Sync" title="Account / Sync">
         <span class="pdot" id="syncDot"></span>
-        <span class="plbl" id="profileLabel">บัญชี</span>
+        <span class="plbl" id="profileLabel">Account</span>
       </button>
-      <button type="button" class="hbtn" id="themeBtn" aria-label="สลับโหมดสี" title="สว่าง / มืด">◐</button>
-      <button type="button" class="hbtn" id="settingsBtn" aria-label="ตั้งค่า" title="ตั้งค่า">⚙</button>
+      <button type="button" class="hbtn" id="themeBtn" aria-label="Toggle theme" title="Light / Dark">◐</button>
+      <button type="button" class="hbtn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
     </div>
   </header>
 
   <div class="body-shell">
-    <aside class="sb" id="quizSidebar" aria-label="รายการข้อสอบ">
+    <aside class="sb" id="quizSidebar" aria-label="Questions in this set">
       <div class="sb-head">
-        <div class="sb-title" id="sbTitle">ชุดข้อสอบ</div>
+        <div class="sb-title" id="sbTitle">Question Set</div>
         <div class="sb-sub" id="sbSub"></div>
         <div class="sb-prog">
           <div class="bar"><i class="o" id="sbBarO"></i><i class="x" id="sbBarX"></i></div>
@@ -833,7 +864,7 @@ body[data-view="quiz"] .mob-nav{display:none!important}
         <div class="sb-actions">
           <button type="button" class="btn sm" id="sbHomeBtn">⌂ Home</button>
           <button type="button" class="btn sm" id="sbNewBtn">＋ New set</button>
-          <button type="button" class="btn sm" id="sbGridBtn" title="ตารางข้อสอบ">▤</button>
+          <button type="button" class="btn sm" id="sbGridBtn" title="Question grid">▤</button>
         </div>
       </div>
       <div class="sb-list" id="sbList"></div>
@@ -841,12 +872,12 @@ body[data-view="quiz"] .mob-nav{display:none!important}
         <div class="timers" id="sbTimers">
           <span class="tm"><b id="tSess">00:00</b><i id="tSessLbl">Session</i></span>
           <span class="tm"><b id="tQ">00:00</b><i>Question</i></span>
-          <button type="button" class="pz" id="sbPauseBtn" title="หยุด/เริ่มจับเวลา" aria-label="หยุดหรือเริ่มจับเวลา">❚❚</button>
+          <button type="button" class="pz" id="sbPauseBtn" title="Pause / Resume timer" aria-label="Pause or resume timer">❚❚</button>
         </div>
         <div class="slide-end" id="exitSlide">
           <span class="se-fill"></span>
           <span class="se-lb">Slide to end set</span>
-          <button type="button" class="se-thumb" id="exitBtn" aria-label="เลื่อนขวาเพื่อจบชุดและดูสรุปผล">›</button>
+          <button type="button" class="se-thumb" id="exitBtn" aria-label="Slide right to end set and view summary">›</button>
         </div>
       </div>
     </aside>
@@ -854,12 +885,12 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 
     <main class="main-view" id="mainView" tabindex="-1">
       <div class="wrap" id="viewRoot">
-        <div class="boot-load">กำลังเตรียมคลังข้อสอบ...</div>
+        <div class="boot-load">Loading question bank…</div>
       </div>
     </main>
   </div>
 
-  <footer class="quiz-ftr hide" id="quizFtr" aria-label="แถบควบคุมข้อสอบ">
+  <footer class="quiz-ftr hide" id="quizFtr" aria-label="Quiz controls">
     <button type="button" class="fbtn out" id="qRevealBtn">👁 <span class="lbl-l">Show answer</span></button>
     <button type="button" class="fbtn" id="qResetBtn">↺ <span class="lbl-l">Reset</span></button>
     <button type="button" class="fbtn" id="qGridBtn">▤ <span id="qGridCount">1/1</span></button>
@@ -868,13 +899,14 @@ body[data-view="quiz"] .mob-nav{display:none!important}
     <button type="button" class="fbtn pri" id="qNextBtn">Skip ›</button>
   </footer>
 
-  <nav class="mob-nav" id="mobNav" aria-label="แถบนำทางมือถือ">
-    <button type="button" class="mnav" data-nav="home"><span class="mi">⌂</span><span>หน้าหลัก</span></button>
-    <button type="button" class="mnav" data-nav="bank"><span class="mi">▤</span><span>คลัง</span></button>
+  <nav class="mob-nav" id="mobNav" aria-label="Mobile navigation">
+    <button type="button" class="mnav" data-nav="home"><span class="mi">⌂</span><span>Home</span></button>
+    <button type="button" class="mnav" data-nav="bank"><span class="mi">▤</span><span>Bank</span></button>
     <button type="button" class="mnav" data-nav="mock"><span class="mi">◎</span><span>Mock</span></button>
     <button type="button" class="mnav" data-nav="osce"><span class="mi">⏱</span><span>OSCE</span></button>
-    <button type="button" class="mnav" data-nav="study"><span class="mi">☷</span><span>โพย</span></button>
-    <button type="button" class="mnav" data-nav="stats"><span class="mi">◔</span><span>สถิติ</span></button>
+    <button type="button" class="mnav" data-nav="study"><span class="mi">☷</span><span>Study</span></button>
+    <button type="button" class="mnav" data-nav="stats"><span class="mi">◔</span><span>Stats</span></button>
+    <button type="button" class="mnav" data-nav="leaderboard"><span class="mi">🏆</span><span>Ranks</span></button>
   </nav>
 </div>
 
@@ -886,16 +918,16 @@ body[data-view="quiz"] .mob-nav{display:none!important}
   <div class="palette">
     <div class="pal-head">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L17 17" stroke-linecap="round"/></svg>
-      <input type="search" id="cmdInput" placeholder="ค้นหาข้อสอบ, บทเรียน, รหัสข้อ (เช่น S01-ER-01), โพย, Guideline..." autocomplete="off">
-      <button type="button" class="xbtn" id="cmdClose" aria-label="ปิดค้นหา">✕</button>
+      <input type="search" id="cmdInput" placeholder="Search questions, chapters, item IDs (e.g. S01-ER-01), sheets, guidelines…" autocomplete="off">
+      <button type="button" class="xbtn" id="cmdClose" aria-label="Close search">✕</button>
     </div>
     <div class="pal-list" id="cmdList"></div>
   </div>
 </div>
 
 <div class="lightbox" id="lightbox" aria-hidden="true">
-  <button type="button" class="lb-close" id="lbClose" aria-label="ปิดรูปภาพ">✕</button>
-  <img id="lbImg" alt="ภาพขยาย">
+  <button type="button" class="lb-close" id="lbClose" aria-label="Close image">✕</button>
+  <img id="lbImg" alt="Enlarged image">
   <div class="lb-cap" id="lbCap"></div>
 </div>
 
@@ -913,7 +945,7 @@ body[data-view="quiz"] .mob-nav{display:none!important}
   }
 
   async function rest(path, opts){
-    if(!hasConfig()) return { ok:false, offline:true, error:"ยังไม่ได้ตั้งค่า Supabase" };
+    if(!hasConfig()) return { ok:false, offline:true, error:"Supabase is not configured" };
     var headers = {
       "apikey": SUPABASE_ANON_KEY,
       "Content-Type": "application/json"
@@ -956,7 +988,7 @@ body[data-view="quiz"] .mob-nav{display:none!important}
       if(!existing.ok) return existing;
       if(existing.data && existing.data.length){
         var row = existing.data[0];
-        if(row.pin_hash !== pinHash) return { ok:false, error:"รหัส PIN 4 หลักไม่ถูกต้อง" };
+        if(row.pin_hash !== pinHash) return { ok:false, error:"Incorrect 4-digit PIN" };
         var nextDn = String(displayName || "").trim() || row.display_name || u;
         var nextVis = visibility || row.visibility || "public";
         if(nextDn !== row.display_name || nextVis !== row.visibility){
@@ -1336,7 +1368,7 @@ async function initData(){
     });
   }else{
     var res = await fetch("data/manifest.json");
-    if(!res.ok) throw new Error("โหลด manifest ไม่สำเร็จ");
+    if(!res.ok) throw new Error("Failed to load manifest");
     manifest = await res.json();
   }
   buildIndexes();
@@ -1395,7 +1427,7 @@ async function ensureBlocksLoaded(secs){
   if(!missing.length || isEmbedded()) return;
   await Promise.all(missing.map(async function(sec){
     var r = await fetch("data/blocks/" + encodeURIComponent(sec) + ".json");
-    if(!r.ok) throw new Error("โหลดข้อมูลหมวด " + sec + " ไม่สำเร็จ");
+    if(!r.ok) throw new Error("Failed to load block " + sec);
     ingestBlockItems(sec, await r.json());
   }));
 }
@@ -1406,7 +1438,7 @@ async function ensureStudyModules(){
     studyModules = window.__EMBEDDED__.studyModules;
   }else{
     var r = await fetch("data/study_modules.json");
-    if(!r.ok) throw new Error("โหลดโพยสรุปไม่สำเร็จ");
+    if(!r.ok) throw new Error("Failed to load study modules");
     studyModules = await r.json();
   }
   indexStudyModules();
@@ -1530,7 +1562,7 @@ function updateProfileBadge(){
     lbl.textContent = state.profile.displayName || state.profile.username;
     dot.classList.toggle("online", Boolean(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()));
   }else{
-    lbl.textContent = "บัญชี";
+    lbl.textContent = "Account";
     dot.classList.remove("online");
   }
 }
@@ -1538,7 +1570,7 @@ function updateProfileBadge(){
 function render(){
   updateProfileBadge();
   var root = $("viewRoot");
-  if(!manifest){ root.innerHTML = '<div class="card">กำลังโหลดคลังข้อสอบ...</div>'; return; }
+  if(!manifest){ root.innerHTML = '<div class="card">Loading question bank…</div>'; return; }
   if(appUI.view === "home") renderHome(root);
   else if(appUI.view === "bank") renderBank(root);
   else if(appUI.view === "mock") renderMock(root);
@@ -1547,6 +1579,7 @@ function render(){
   else if(appUI.view === "osce") renderOsceLab(root);
   else if(appUI.view === "study") renderStudyHub(root);
   else if(appUI.view === "stats") renderStats(root);
+  else if(appUI.view === "leaderboard") renderLeaderboardView(root);
 }
 
 /* ==================== CHAPTER MASTERY HEATMAP (AC.html IMG_0203) ==================== */
@@ -1565,7 +1598,7 @@ function hmFill(a){
 
 function buildHeatmapHTML(){
   var metric = appUI.hmMetric;
-  var h = '<div class="sec-h">Chapter map <small>แตะบทเรียนเพื่อเริ่มทำทันที</small>'
+  var h = '<div class="sec-h">Chapter map <small>Tap any chapter to start practicing</small>'
         + '<div class="hm-seg">'
         + '<button type="button" data-hm="acc" aria-pressed="' + (metric === "acc") + '">Accuracy</button>'
         + '<button type="button" data-hm="cov" aria-pressed="' + (metric === "cov") + '">Coverage</button>'
@@ -1606,7 +1639,7 @@ function renderHome(root){
 
   var h = '';
   h += '<div class="hero"><div><h1>MDCU AC</h1><p>'
-     + E(manifest.totalPapers) + ' ฉบับ · ' + E(manifest.totalItems) + ' ข้อ · MDCU 65–78'
+     + E(manifest.totalPapers) + ' papers · ' + E(manifest.totalItems) + ' questions · MDCU 65–78'
      + '</p></div><div style="display:flex;gap:6px;flex-wrap:wrap">'
      + '<button type="button" class="btn sm" id="homeFlashBtn">⧉ Flashcards</button>'
      + '<button type="button" class="btn sm" id="homeBankBtn">＋ New set</button>'
@@ -1614,33 +1647,33 @@ function renderHome(root){
 
   h += '<div class="hero-kpis">'
      + '<div class="kpi"><div class="k">Seen</div><div class="v">' + agg.seen + '<small>/' + agg.total + '</small></div><div class="s">' + (agg.total ? Math.round(agg.seen/agg.total*100) : 0) + '% of bank</div></div>'
-     + '<div class="kpi"><div class="k">Accuracy</div><div class="v">' + (agg.acc === null ? '—' : agg.acc + '%') + '</div><div class="s">ถูก ' + agg.o + ' · ผิด ' + agg.x + '</div></div>'
-     + '<div class="kpi"><div class="k">Open mistakes / Flags</div><div class="v">' + wrongCount + '<small> / ' + flagCount + '</small></div><div class="s">รอทบทวน · ปักธง</div></div>'
+     + '<div class="kpi"><div class="k">Accuracy</div><div class="v">' + (agg.acc === null ? '—' : agg.acc + '%') + '</div><div class="s">' + agg.o + ' correct · ' + agg.x + ' wrong</div></div>'
+     + '<div class="kpi"><div class="k">Open mistakes / Flags</div><div class="v">' + wrongCount + '<small> / ' + flagCount + '</small></div><div class="s">To review · Flagged</div></div>'
      + '<div class="kpi"><div class="k">OSCE Due</div><div class="v">' + dueSrs + '</div><div class="s">Leitner SR</div></div>'
      + '</div>';
 
   if(state.activeDeck && state.activeDeck.itemIds && state.activeDeck.itemIds.length){
     var d = state.activeDeck;
     var doneN = Object.keys(d.ans || {}).filter(function(id){ return d.ans[id] && (d.ans[id].resolved || d.ans[id].picked !== null); }).length;
-    h += '<div class="resume-card"><div class="info"><div class="t">ทำต่อจากที่ค้าง: ' + E(d.title) + '</div>'
-       + '<div class="m">ข้อ ' + (d.pos + 1) + ' / ' + d.itemIds.length + ' · ตอบแล้ว ' + doneN + ' ข้อ' + (d.mode === "exam" ? " (โหมดสอบ)" : "") + '</div></div>'
+    h += '<div class="resume-card"><div class="info"><div class="t">Resume: ' + E(d.title) + '</div>'
+       + '<div class="m">Q ' + (d.pos + 1) + ' / ' + d.itemIds.length + ' · ' + doneN + ' answered' + (d.mode === "exam" ? " (Exam)" : "") + '</div></div>'
        + '<div class="acts"><button type="button" class="btn sm pri" id="resumeBtn">Continue</button>'
-       + '<button type="button" class="btn sm" id="discardResumeBtn">ล้าง</button></div></div>';
+       + '<button type="button" class="btn sm" id="discardResumeBtn">Discard</button></div></div>';
   }
 
   var hyIds = allStubs.filter(function(st){ return st.hy >= 2; }).map(function(st){ return st.id; });
   h += '<div class="quick-grid">'
-     + '<button type="button" class="qcard pri" id="qaDueBtn"><div class="qic">' + (dueIds.length ? '⏱' : '🔥') + '</div><div class="qtx"><div class="qt">' + (dueIds.length ? ('Due today · ' + dueIds.length + ' ข้อ') : ('High-Yield ออกซ้ำบ่อย · ' + hyIds.length + ' ข้อ')) + '</div><div class="qs">' + (dueIds.length ? 'ทบทวนข้อผิด & ครบกำหนด Spaced Repetition' : 'เริ่มเรียนจากข้อที่ออกซ้ำ ≥2 ฉบับ พร้อมเฉลยละเอียด') + '</div></div></button>'
-     + '<button type="button" class="qcard" id="qaMockBtn"><div class="qic">◎</div><div class="qtx"><div class="qt">จำลองสอบ Blueprint</div><div class="qs">เลือกปิดจับเวลาหรือเฉลยทีละข้อได้</div></div></button>'
-     + '<button type="button" class="qcard" id="qaOsceBtn"><div class="qic">🩺</div><div class="qtx"><div class="qt">OSCE Active Lab</div><div class="qs">Leitner SR · เรียงขั้น · ซ่อนคำ · 5 นาที</div></div></button>'
-     + '<button type="button" class="qcard" id="qaStudyBtn"><div class="qic">📑</div><div class="qtx"><div class="qt">โพยสรุป &amp; Guideline ใหม่</div><div class="qs">โพย 20 · โครงตอบ 12 · แนวทางใหม่ 15</div></div></button>'
+     + '<button type="button" class="qcard pri" id="qaDueBtn"><div class="qic">' + (dueIds.length ? '⏱' : '🔥') + '</div><div class="qtx"><div class="qt">' + (dueIds.length ? ('Due today · ' + dueIds.length + ' Qs') : ('High-Yield · ' + hyIds.length + ' Qs')) + '</div><div class="qs">' + (dueIds.length ? 'Review open mistakes & spaced repetition' : 'Repeated across ≥2 papers with full explanations') + '</div></div></button>'
+     + '<button type="button" class="qcard" id="qaMockBtn"><div class="qic">◎</div><div class="qtx"><div class="qt">Blueprint Mock Exam</div><div class="qs">Official proportions · Timer &amp; reveal toggle</div></div></button>'
+     + '<button type="button" class="qcard" id="qaOsceBtn"><div class="qic">🩺</div><div class="qtx"><div class="qt">OSCE Active Lab</div><div class="qs">Leitner SR · Scramble · Cloze · 5-Min Bell</div></div></button>'
+     + '<button type="button" class="qcard" id="qaStudyBtn"><div class="qic">📑</div><div class="qtx"><div class="qt">Cheat Sheets &amp; Guidelines</div><div class="qs">20 sheets · 12 OSCE frameworks · 15 updates</div></div></button>'
      + '</div>';
 
   // Chapter Mastery Heatmap (AC.html signature!)
   h += buildHeatmapHTML();
 
   // Papers grouped by cohort
-  h += '<div class="sec-h">ข้อสอบแยกตามฉบับจริง <small>กดชื่อฉบับเพื่อทำเรียงตามข้อ</small><button type="button" class="lnk right" id="homeAllBankLnk">ตัวกรองทั้งหมด ›</button></div>';
+  h += '<div class="sec-h">Past Papers <small>Tap any paper to practice in order</small><button type="button" class="lnk right" id="homeAllBankLnk">All filters ›</button></div>';
 
   var cohorts = [];
   (manifest.papers || []).forEach(function(p){
@@ -1653,7 +1686,7 @@ function renderHome(root){
     var cStubs = [];
     ps.forEach(function(p){ cStubs = cStubs.concat(stubsByPaper[p.sid] || []); });
     var ca = aggregateStubs(cStubs);
-    var label = co === "Pool" ? "Pool / คลังรวมไม่ระบุรุ่น" : "MDCU " + co;
+    var label = co === "Pool" ? "Pool / Unnumbered" : "MDCU " + co;
     h += '<details class="cohort"' + (idx === 0 ? " open" : "") + '>'
        + '<summary><span>' + E(label) + '</span>' + statBarHTML(ca) + '<span class="csm">' + ca.seen + '/' + ca.total + (ca.acc !== null ? ' · ' + ca.acc + '%' : '') + '</span></summary>'
        + '<div class="plist">';
@@ -1713,10 +1746,10 @@ function renderBank(root){
   var matched = getFilteredStubs();
   var take = f.limit === 0 ? matched.length : Math.min(f.limit, matched.length);
 
-  var secOpts = [["ALL","ทุกหมวด"],["Trauma","Trauma"],["ER","ER"],["Ambu","Ambu"],["Chronic","Chronic"],["Mixed","Mixed"]];
-  var tyOpts  = [["ALL","ทุกชนิด"],["mcq","MCQ"],["crq","CRQ"],["osce","OSCE"],["meq","MEQ"]];
-  var coOpts  = [["ALL","ทุกรุ่น"],["78","78"],["77","77"],["76","76"],["75","75"],["74-72","74–72"],["71-65","71–65"],["Pool","Pool"]];
-  var stOpts  = [["all","ทั้งหมด"],["unseen","ยังไม่เคยทำ"],["wrong","เคยผิด"],["flag","ปักธง"],["hy","ออกซ้ำ ≥2 ฉบับ"],["img","มีรูปประกอบ"],["gd","มีป้าย Guideline ใหม่"]];
+  var secOpts = [["ALL","All blocks"],["Trauma","Trauma"],["ER","ER"],["Ambu","Ambu"],["Chronic","Chronic"],["Mixed","Mixed"]];
+  var tyOpts  = [["ALL","All types"],["mcq","MCQ"],["crq","CRQ"],["osce","OSCE"],["meq","MEQ"]];
+  var coOpts  = [["ALL","All years"],["78","78"],["77","77"],["76","76"],["75","75"],["74-72","74–72"],["71-65","71–65"],["Pool","Pool"]];
+  var stOpts  = [["all","All"],["unseen","Unseen"],["wrong","Wrong"],["flag","Flagged"],["hy","High-Yield (≥2)"],["img","Has image"],["gd","Guideline diff"]];
 
   var chList = f.sec !== "ALL" ? (chaptersBySec[f.sec] || []) : [];
   if(f.sec === "ALL"){
@@ -1729,41 +1762,41 @@ function renderBank(root){
     }).join("") + '</div>';
   };
 
-  var h = '<div class="hero"><div><h1>คลังข้อสอบ &amp; New Set</h1><p>จัดชุดฝึกเองได้ทั้ง MCQ, CRQ, OSCE และ MEQ จากทั้งหมด ' + manifest.totalItems + ' ข้อ</p></div></div>';
+  var h = '<div class="hero"><div><h1>Question Bank &amp; New Set</h1><p>Build custom MCQ, CRQ, OSCE, and MEQ sets from ' + manifest.totalItems + ' verified questions</p></div></div>';
   h += '<div class="card filter-box">'
-     + '<div class="frow"><div class="flbl">หมวด (Block)</div>' + mkPills(secOpts, f.sec, "data-bf-sec") + '</div>'
-     + '<div class="frow"><div class="flbl">บทเรียน (Chapter)</div><select class="select" id="bfCh"><option value="ALL">ทุกบทเรียน</option>'
+     + '<div class="frow"><div class="flbl">Block</div>' + mkPills(secOpts, f.sec, "data-bf-sec") + '</div>'
+     + '<div class="frow"><div class="flbl">Chapter</div><select class="select" id="bfCh"><option value="ALL">All chapters</option>'
      + chList.map(function(c){ return '<option value="' + E(c.ch) + '"' + (f.ch === c.ch ? ' selected' : '') + '>' + E((f.sec === "ALL" ? "[" + c.sec + "] " : "") + c.ch + " (" + c.stubs.length + ")") + '</option>'; }).join("")
      + '</select></div>'
-     + '<div class="frow"><div class="flbl">รูปแบบข้อสอบ</div>' + mkPills(tyOpts, f.ty, "data-bf-ty") + '</div>'
-     + '<div class="frow"><div class="flbl">รุ่น (Cohort)</div>' + mkPills(coOpts, f.co, "data-bf-co") + '</div>'
-     + '<div class="frow"><div class="flbl">สถานะและป้ายกำกับ</div>' + mkPills(stOpts, f.status, "data-bf-st") + '</div>'
+     + '<div class="frow"><div class="flbl">Question type</div>' + mkPills(tyOpts, f.ty, "data-bf-ty") + '</div>'
+     + '<div class="frow"><div class="flbl">Cohort</div>' + mkPills(coOpts, f.co, "data-bf-co") + '</div>'
+     + '<div class="frow"><div class="flbl">Status &amp; tags</div>' + mkPills(stOpts, f.status, "data-bf-st") + '</div>'
      + '<div class="fgrid">'
-     + '<div><div class="flbl" style="margin-bottom:4px">คำค้นหัวข้อ / รหัส</div><input type="search" class="input" id="bfTopic" placeholder="เช่น ACS, ASIA, SPIKES..." value="' + E(f.topic) + '"></div>'
-     + '<div><div class="flbl" style="margin-bottom:4px">จำนวนข้อ</div><select class="select" id="bfLimit">'
-     + [10,20,40,80,0].map(function(n){ return '<option value="' + n + '"' + (f.limit===n?' selected':'') + '>' + (n===0?'ทั้งหมดที่ตรงเงื่อนไข':n+' ข้อ') + '</option>'; }).join("")
+     + '<div><div class="flbl" style="margin-bottom:4px">Topic / ID search</div><input type="search" class="input" id="bfTopic" placeholder="e.g. ACS, ASIA, SPIKES…" value="' + E(f.topic) + '"></div>'
+     + '<div><div class="flbl" style="margin-bottom:4px">Set size</div><select class="select" id="bfLimit">'
+     + [10,20,40,80,0].map(function(n){ return '<option value="' + n + '"' + (f.limit===n?' selected':'') + '>' + (n===0?'All matching':n+' questions') + '</option>'; }).join("")
      + '</select></div>'
-     + '<div><div class="flbl" style="margin-bottom:4px">การเรียง</div><select class="select" id="bfOrder">'
-     + '<option value="shuffle"' + (f.order==="shuffle"?' selected':'') + '>สุ่มลำดับ</option>'
-     + '<option value="paper"' + (f.order==="paper"?' selected':'') + '>เรียงตามฉบับ</option>'
-     + '<option value="wrong_first"' + (f.order==="wrong_first"?' selected':'') + '>ขึ้นข้อที่เคยผิดก่อน</option>'
+     + '<div><div class="flbl" style="margin-bottom:4px">Order</div><select class="select" id="bfOrder">'
+     + '<option value="shuffle"' + (f.order==="shuffle"?' selected':'') + '>Shuffled</option>'
+     + '<option value="paper"' + (f.order==="paper"?' selected':'') + '>By paper</option>'
+     + '<option value="wrong_first"' + (f.order==="wrong_first"?' selected':'') + '>Wrong first</option>'
      + '</select></div></div>'
      + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px">'
-     + '<span class="badge hy">ตรงเงื่อนไข ' + matched.length + ' ข้อ</span>'
-     + '<button type="button" class="btn sm" id="bfResetBtn">ล้างตัวกรอง</button>'
+     + '<span class="badge hy">' + matched.length + ' matching</span>'
+     + '<button type="button" class="btn sm" id="bfResetBtn">Reset filters</button>'
      + '<div style="flex:1"></div>'
-     + '<button type="button" class="btn" id="bfExamBtn"' + (!take ? ' disabled' : '') + '>โหมดสอบ (' + take + ')</button>'
-     + '<button type="button" class="btn pri" id="bfStartBtn"' + (!take ? ' disabled' : '') + '>เริ่มฝึกทันที (' + take + ' ข้อ)</button>'
+     + '<button type="button" class="btn" id="bfExamBtn"' + (!take ? ' disabled' : '') + '>Exam mode (' + take + ')</button>'
+     + '<button type="button" class="btn pri" id="bfStartBtn"' + (!take ? ' disabled' : '') + '>Start practice (' + take + ')</button>'
      + '</div></div>';
 
-  h += '<div class="sec-h">ตัวอย่างข้อสอบที่ตรงเงื่อนไข <small>แสดงสูงสุด 20 ข้อแรก (แตะเพื่อเปิดทำทันที)</small></div>';
+  h += '<div class="sec-h">Matching preview <small>First 20 items (tap to open)</small></div>';
   if(!matched.length){
-    h += '<div class="card" style="text-align:center;color:var(--muted)">ไม่พบข้อสอบที่ตรงกับตัวกรอง ลองปรับเงื่อนไขดูนะคะ</div>';
+    h += '<div class="card" style="text-align:center;color:var(--muted)">No questions match these filters. Try adjusting your selection.</div>';
   }else{
     h += '<div class="card" style="padding:4px 0">';
     matched.slice(0, 20).forEach(function(st){
       var s = state.stats[st.id];
-      var mark = s ? (s.r === "o" ? '<span class="badge" style="background:var(--ok-bg);color:var(--ok)">✓</span>' : '<span class="badge" style="background:var(--no-bg);color:var(--no)">✗</span>') : '<span class="badge">ใหม่</span>';
+      var mark = s ? (s.r === "o" ? '<span class="badge" style="background:var(--ok-bg);color:var(--ok)">✓</span>' : '<span class="badge" style="background:var(--no-bg);color:var(--no)">✗</span>') : '<span class="badge">New</span>';
       h += '<button type="button" class="prow" data-open-id="' + E(st.id) + '">'
          + secBadge(st.s)
          + '<span class="badge">' + E(st.ty.toUpperCase()) + '</span>'
@@ -1802,34 +1835,34 @@ function pickBlueprintIds(sec, ty, count, poolMode){
 }
 
 function renderMock(root){
-  var pools = [["all","ทุกปี (สุ่มสมดุล)"],["recent","รุ่นล่าสุด (75–78)"],["unseen","เน้นข้อที่ยังไม่เคยทำ"]];
+  var pools = [["all","All years (balanced)"],["recent","Recent cohorts (75–78)"],["unseen","Prioritize unseen"]];
   var timerOff = Boolean(state.prefs.mockTimerOff || !state.prefs.showTimer);
   var instRev = Boolean(state.prefs.mockInstantReveal);
 
-  var h = '<div class="hero"><div><h1>จำลองสอบ MDCU 78 Joint Block</h1><p>จัดสัดส่วนข้อสอบตาม Blueprint ทางการ เลือกปิดจับเวลาหรือเฉลยทีละข้อได้ตามถนัด</p></div></div>';
+  var h = '<div class="hero"><div><h1>MDCU 78 Joint Block Mock</h1><p>Official exam blueprint proportions. Toggle countdown timer or instant reveal anytime.</p></div></div>';
   h += '<div class="card" style="margin-bottom:12px">'
-     + '<div class="flbl" style="margin-bottom:6px">แหล่งข้อสอบที่ใช้สุ่ม Mock</div>'
+     + '<div class="flbl" style="margin-bottom:6px">Question pool</div>'
      + '<div class="pill-strip" style="margin-bottom:10px">' + pools.map(function(p){
        return '<button type="button" class="pill' + (appUI.mockPool === p[0] ? ' on' : '') + '" data-mock-pool="' + p[0] + '">' + E(p[1]) + '</button>';
      }).join("") + '</div>'
-     + '<div class="tg"><div><div class="tl">ปิดจับเวลา (ไม่นับถอยหลัง)</div><div class="td">ทำชุด Mock แบบสบายๆ ไม่มีนาฬิกานับถอยหลัง</div></div>'
+     + '<div class="tg"><div><div class="tl">Disable countdown timer</div><div class="td">Practice mock sets untimed without a countdown clock</div></div>'
      + '<button type="button" class="sw" id="mockTimerOffSw" aria-pressed="' + timerOff + '"></button></div>'
-     + '<div class="tg"><div><div class="tl">เฉลยทันทีทีละข้อ (ใช้โหมดฝึก / Retry)</div><div class="td">เปิดเพื่อตอบทีละข้อและดูเฉลยทันที ปิดไว้เพื่อซ่อนเฉลยจนกว่าจะกดส่ง</div></div>'
+     + '<div class="tg"><div><div class="tl">Reveal answers immediately (Practice / Retry)</div><div class="td">Turn on to check each question right away; off hides answers until submission</div></div>'
      + '<button type="button" class="sw" id="mockInstSw" aria-pressed="' + instRev + '"></button></div>'
      + '</div>';
 
   h += '<div class="mock-grid">'
-     + '<div class="card mcard"><div class="mhead"><h3>Full Joint Block · 160 MCQ</h3><span class="badge hy">' + (timerOff ? 'ไม่จับเวลา' : '240 นาที') + '</span></div>'
-     + '<p>ER 30 · Chronic 50 · Ambu 40 · Trauma 40 ' + (instRev ? '· เฉลยทีละข้อ' : '· ซ่อนเฉลยจนกว่าจะส่ง') + '</p>'
-     + '<button type="button" class="btn pri" id="mockFullMcq">เริ่มทำ 160 MCQ</button></div>'
-     + '<div class="card mcard"><div class="mhead"><h3>Joint Block · 15 CRQ</h3><span class="badge hy">' + (timerOff ? 'ไม่จับเวลา' : '85 นาที') + '</span></div>'
-     + '<p>ER 5 ข้อ · Ambu &amp; FamMed 10 ข้อ พร้อมระบบให้คะแนนตาม Rubric</p>'
-     + '<button type="button" class="btn pri" id="mockFullCrq">เริ่มทำ 15 CRQ</button></div>'
-     + '<div class="card mcard"><div class="mhead"><h3>OSCE / ASCE Bell Circuit · 12 ฐาน</h3><span class="badge hy">60 นาที</span></div>'
-     + '<p>ER 2 ฐาน · Chronic 2 ฐาน · Ambu/FamMed 8 ฐาน จับเวลาฐานละ 5 นาทีพร้อมเสียงกริ่งเตือน</p>'
-     + '<button type="button" class="btn pri" id="mockFullOsce">เข้าห้องซ้อมกริ่ง 12 ฐาน</button></div>'
-     + '<div class="card mcard"><div class="mhead"><h3>เลือกสอบแยกราย Block (MCQ)</h3><span class="badge">' + (timerOff ? 'ไม่จับเวลา' : 'ตามเวลาจริง') + '</span></div>'
-     + '<p>เลือกเจาะเฉพาะหมวดที่ยังไม่แม่นก่อนลงสนามจริง</p>'
+     + '<div class="card mcard"><div class="mhead"><h3>Full Joint Block · 160 MCQ</h3><span class="badge hy">' + (timerOff ? 'Untimed' : '240 min') + '</span></div>'
+     + '<p>ER 30 · Chronic 50 · Ambu 40 · Trauma 40 ' + (instRev ? '· Instant reveal' : '· Graded on submit') + '</p>'
+     + '<button type="button" class="btn pri" id="mockFullMcq">Start 160 MCQ</button></div>'
+     + '<div class="card mcard"><div class="mhead"><h3>Joint Block · 15 CRQ</h3><span class="badge hy">' + (timerOff ? 'Untimed' : '85 min') + '</span></div>'
+     + '<p>ER 5 + Ambu &amp; FamMed 10 written questions with interactive rubric grading</p>'
+     + '<button type="button" class="btn pri" id="mockFullCrq">Start 15 CRQ</button></div>'
+     + '<div class="card mcard"><div class="mhead"><h3>OSCE / ASCE Bell Circuit · 12 Stations</h3><span class="badge hy">60 min</span></div>'
+     + '<p>ER 2 · Chronic 2 · Ambu/FamMed 8 stations · 5-minute bell timer per station</p>'
+     + '<button type="button" class="btn pri" id="mockFullOsce">Enter 12-Station Circuit</button></div>'
+     + '<div class="card mcard"><div class="mhead"><h3>Single-Block Mock (MCQ)</h3><span class="badge">' + (timerOff ? 'Untimed' : 'Real timing') + '</span></div>'
+     + '<p>Drill one block at a time with official exam proportions</p>'
      + '<div style="display:flex;flex-wrap:wrap;gap:6px">'
      + '<button type="button" class="btn sm" data-mock-blk="ER,30,50">ER 30</button>'
      + '<button type="button" class="btn sm" data-mock-blk="Chronic,50,70">Chronic 50</button>'
@@ -1847,18 +1880,18 @@ async function startPaper(sid){
   var p = paperById[sid];
   if(!p) return;
   var ids = (stubsByPaper[sid] || []).map(function(st){ return st.id; });
-  await startDeckByIds(ids, p.paper || sid, ids.length + " ข้อ · ตามลำดับฉบับ", "study", 0);
+  await startDeckByIds(ids, p.paper || sid, ids.length + " Qs · Paper order", "study", 0);
 }
 
 async function startChapter(chKey){
   var C = chapterByKey[chKey];
   if(!C || !C.stubs.length) return;
   var ids = shuffle(C.stubs.map(function(st){ return st.id; }));
-  await startDeckByIds(ids, C.ch, SEC_META[C.sec].label + " · " + ids.length + " ข้อ", "study", 0);
+  await startDeckByIds(ids, C.ch, SEC_META[C.sec].label + " · " + ids.length + " Qs", "study", 0);
 }
 
 async function startDeckByIds(ids, title, subtitle, mode, limitSec, startPos){
-  if(!ids || !ids.length){ toast("ไม่มีข้อสอบในชุดนี้"); return; }
+  if(!ids || !ids.length){ toast("No questions in this set"); return; }
   var secsNeeded = [];
   ids.forEach(function(id){
     var st = stubById[id];
@@ -1868,17 +1901,17 @@ async function startDeckByIds(ids, title, subtitle, mode, limitSec, startPos){
     await ensureBlocksLoaded(secsNeeded);
     await ensureStudyModules();
   }catch(err){
-    toast("โหลดข้อสอบไม่สำเร็จ: " + err.message);
+    toast("Failed to load questions: " + err.message);
     return;
   }
   var items = ids.map(function(id){ return itemCache[id]; }).filter(Boolean);
-  if(!items.length){ toast("ไม่พบข้อมูลข้อสอบ"); return; }
+  if(!items.length){ toast("Question data not found"); return; }
 
   var effLimit = state.prefs.showTimer ? (limitSec || 0) : 0;
   appUI.quiz = {
     deckId: "dk_" + Date.now(),
     title: title,
-    subtitle: subtitle || (items.length + " ข้อ"),
+    subtitle: subtitle || (items.length + " Qs"),
     mode: mode || "study",
     items: items,
     pos: Math.min(startPos || 0, items.length - 1),
@@ -1978,7 +2011,7 @@ function formatTimerPillText(q){
   var qTxt = fmtTime(st ? st.qSec : 0);
   var sTxt = q.limitSec > 0 ? fmtTime(q.remSec) : fmtTime(q.elapsedSec);
   var prefix = isTimerPaused(q) ? "❚❚ " : "";
-  return prefix + "ข้อ " + qTxt + (q.limitSec > 0 ? " · เหลือ " : " · รวม ") + sTxt;
+  return prefix + "Q " + qTxt + (q.limitSec > 0 ? " · Left " : " · Total ") + sTxt;
 }
 
 function toggleQuizPause(){
@@ -1988,15 +2021,15 @@ function toggleQuizPause(){
     if(q.paused){
       q.paused = false;
       syncTimerDisplays();
-      toast("ปลดล็อกพักเวลาแล้ว (จะจับต่อเมื่อไปข้อใหม่)");
+      toast("Manual pause cleared (resumes on next question)");
     }else{
-      toast("หยุดจับเวลาอัตโนมัติระหว่างอ่านเฉลยแล้ว (จะจับต่อเมื่อไปข้อใหม่)");
+      toast("Auto-paused while reading explanation (resumes on next question)");
     }
     return;
   }
   q.paused = !q.paused;
   syncTimerDisplays();
-  toast(q.paused ? "หยุดจับเวลาชั่วคราว" : "เริ่มจับเวลาต่อ");
+  toast(q.paused ? "Timer paused" : "Timer resumed");
 }
 
 function syncTimerDisplays(){
@@ -2009,7 +2042,7 @@ function syncTimerDisplays(){
   wrap.classList.toggle("hide", !show);
   wrap.classList.toggle("paused", effPaused);
   $("sbPauseBtn").textContent = effPaused ? "▶" : "❚❚";
-  $("sbPauseBtn").title = readingExp && !q.paused ? "หยุดอัตโนมัติระหว่างอ่านเฉลย" : (q.paused ? "เริ่มจับเวลาต่อ" : "หยุดจับเวลาชั่วคราว");
+  $("sbPauseBtn").title = readingExp && !q.paused ? "Auto-paused while reading explanation" : (q.paused ? "Resume timer" : "Pause timer");
   if(!show) return;
 
   var it = q.items[q.pos];
@@ -2025,7 +2058,7 @@ function syncTimerDisplays(){
     tp.textContent = formatTimerPillText(q);
     tp.classList.toggle("low", q.limitSec > 0 && q.remSec <= 300);
     tp.classList.toggle("paused", effPaused);
-    tp.title = readingExp && !q.paused ? "หยุดอัตโนมัติระหว่างอ่านเฉลย (จะจับต่อเมื่อไปข้อใหม่)" : "แตะเพื่อหยุด/เริ่มจับเวลา";
+    tp.title = readingExp && !q.paused ? "Auto-paused while reading explanation" : "Tap to pause / resume timer";
   }
 }
 
@@ -2046,7 +2079,7 @@ function startQuizTimer(){
     if(curQ.limitSec > 0){
       curQ.remSec = Math.max(0, curQ.remSec - 1);
       if(curQ.remSec === 0){
-        toast("หมดเวลาสอบแล้ว กำลังสรุปผล...");
+        toast("Time is up — grading exam…");
         finishExamSession();
         return;
       }
@@ -2135,13 +2168,8 @@ function scoreFirstTry(it, st, ok){
   recordItemStat(it.id, ok);
 }
 
-/* Smart Sidebar Update: builds full DOM only once per deck, patches statuses in O(1) */
-function updateQuizSidebar(forceFull){
-  var q = appUI.quiz;
-  if(!q) return;
-  $("sbTitle").textContent = q.title;
-  $("sbSub").textContent = q.subtitle;
-
+function getCurrentSetStats(q){
+  if(!q) return { o: 0, x: 0, done: 0, acc: null };
   var o = 0, x = 0, done = 0;
   var isExamLive = (q.mode === "exam" && !q.submitted);
   for(var i = 0; i < q.items.length; i++){
@@ -2153,10 +2181,23 @@ function updateQuizSidebar(forceFull){
       if(st.ok) o++; else x++;
     }
   }
+  var acc = (!isExamLive && done > 0) ? Math.round(o / done * 100) : null;
+  return { o: o, x: x, done: done, acc: acc };
+}
+
+/* Smart Sidebar Update: builds full DOM only once per deck, patches statuses in O(1) */
+function updateQuizSidebar(forceFull){
+  var q = appUI.quiz;
+  if(!q) return;
+  $("sbTitle").textContent = q.title;
+  $("sbSub").textContent = q.subtitle;
+
+  var isExamLive = (q.mode === "exam" && !q.submitted);
+  var cs = getCurrentSetStats(q);
   var tot = q.items.length || 1;
-  $("sbBarO").style.width = (o / tot * 100).toFixed(1) + "%";
-  $("sbBarX").style.width = (x / tot * 100).toFixed(1) + "%";
-  $("sbProgTxt").textContent = done + "/" + q.items.length;
+  $("sbBarO").style.width = (cs.o / tot * 100).toFixed(1) + "%";
+  $("sbBarX").style.width = (cs.x / tot * 100).toFixed(1) + "%";
+  $("sbProgTxt").textContent = cs.done + "/" + q.items.length + (cs.acc !== null ? (" · " + cs.acc + "%") : "");
 
   var listEl = $("sbList");
   if(forceFull || lastSbDeckId !== q.deckId || listEl.children.length !== q.items.length){
@@ -2208,10 +2249,10 @@ function updateQuizSidebar(forceFull){
 
 function buildHintText(it){
   var parts = [];
-  if(it.ch) parts.push("หมวดบทเรียน: " + it.ch);
-  if(it.topic) parts.push("ประเด็นหลัก: " + it.topic);
-  if(it.kw && it.kw.length) parts.push("คีย์เวิร์ดสำคัญในโจทย์: " + it.kw.slice(0, 4).join(" · "));
-  return parts.length ? parts.join("\n") : "โฟกัสอาการสำคัญ สัญญาณชีพ และขั้นตอนแรกที่ปลอดภัยที่สุดของโจทย์นี้ค่ะ";
+  if(it.ch) parts.push("Chapter: " + it.ch);
+  if(it.topic) parts.push("Key topic: " + it.topic);
+  if(it.kw && it.kw.length) parts.push("Stem keywords: " + it.kw.slice(0, 4).join(" · "));
+  return parts.length ? parts.join("\n") : "Focus on key presenting symptoms, vital signs, and the safest immediate step.";
 }
 
 function renderQuiz(root){
@@ -2231,26 +2272,34 @@ function renderQuiz(root){
   var isExamLive = (q.mode === "exam" && !q.submitted);
   var showAns = isExamLive ? false : Boolean(st.resolved);
   var isMcq = (it.type === "mcq" || (!it.parts && it.o && it.o.length));
+  var cs = getCurrentSetStats(q);
 
   var h = '';
   h += '<div class="quiz-top">'
-     + '<span class="qno">ข้อ ' + (q.pos + 1) + ' / ' + q.items.length + '</span>'
+     + '<span class="qno">Q ' + (q.pos + 1) + ' / ' + q.items.length + '</span>'
      + secBadge(it.sec)
      + '<span class="badge">' + E((it.type || "mcq").toUpperCase()) + '</span>'
      + '<span class="badge">' + E(it.id) + '</span>';
-  if(stub.hy >= 2) h += '<span class="badge hy">ออกซ้ำ ' + stub.hy + ' ฉบับ</span>';
+  if(stub.hy >= 2) h += '<span class="badge hy">High-Yield ×' + stub.hy + '</span>';
   if(stub.split || (stub.gd && stub.gd.length)){
     var gdId = (stub.gd && stub.gd[0]) || "";
-    h += '<button type="button" class="badge warn clickable" data-open-gd="' + E(gdId) + '">⚠ ตอบข้อสอบ vs Guideline ใหม่</button>';
+    h += '<button type="button" class="badge warn clickable" data-open-gd="' + E(gdId) + '">⚠ Exam key vs New guideline</button>';
   }
-  if(stub.disp) h += '<span class="badge warn">แย้งโพยเดิม</span>';
-  if(it.conf === "low") h += '<span class="badge">จดแอคไม่ชัด</span>';
+  if(stub.disp) h += '<span class="badge warn">Key disputed</span>';
+  if(it.conf === "low") h += '<span class="badge">Low recall conf</span>';
+
+  h += '<div class="quiz-top-right">';
+  if(!isExamLive){
+    var accCls = cs.acc === null ? "" : (cs.acc >= 75 ? " ok" : (cs.acc < 50 ? " no" : ""));
+    var accTxt = cs.acc === null ? "Acc —" : ("Acc " + cs.acc + "% (" + cs.o + "/" + cs.done + ")");
+    h += '<span class="acc-pill' + accCls + '" id="quizAccPill" title="Current set accuracy (first-try)">' + accTxt + '</span>';
+  }
   if(q.limitSec > 0 || state.prefs.showTimer){
     var effPaused = isTimerPaused(q);
     var tTxt = formatTimerPillText(q);
-    h += '<button type="button" class="timer-pill' + (q.limitSec > 0 && q.remSec <= 300 ? ' low' : '') + (effPaused ? ' paused' : '') + '" id="quizTimerPill" title="แตะเพื่อหยุด/เริ่มจับเวลา">' + tTxt + '</button>';
+    h += '<button type="button" class="timer-pill' + (q.limitSec > 0 && q.remSec <= 300 ? ' low' : '') + (effPaused ? ' paused' : '') + '" id="quizTimerPill" title="Tap to pause / resume timer">' + tTxt + '</button>';
   }
-  h += '</div>';
+  h += '</div></div>';
 
   // Stem (keywords ONLY highlighted when st.kwOn is true; default OFF!)
   h += '<div class="stem">' + stemWithHighlight(it, st.kwOn) + '</div>';
@@ -2260,14 +2309,14 @@ function renderQuiz(root){
     h += '<div class="qimgs">';
     it.img.forEach(function(rel){
       var src = resolveImgSrc(rel);
-      if(src) h += '<img src="' + E(src) + '" alt="ภาพประกอบข้อสอบ" data-zoom-img="1">';
+      if(src) h += '<img src="' + E(src) + '" alt="Question figure" data-zoom-img="1">';
     });
     if(it.img_credit && it.img_credit.length){
-      h += '<div class="img-cap">ภาพ: ' + E(it.img_credit.join(" · ")) + '</div>';
+      h += '<div class="img-cap">Image: ' + E(it.img_credit.join(" · ")) + '</div>';
     }
     h += '</div>';
   }else if(it.img_alt){
-    h += '<div class="img-alt-box">🖼 <b>รายละเอียดภาพโจทย์:</b> ' + E(it.img_alt) + '</div>';
+    h += '<div class="img-alt-box">🖼 <b>Figure description:</b> ' + E(it.img_alt) + '</div>';
   }
 
   // Toolbar (AC.html style: Hint · Flag · Source · Keyword · Appeal)
@@ -2276,7 +2325,7 @@ function renderQuiz(root){
      + '<button type="button" class="qtool' + (state.flags[it.id] ? ' on' : '') + '" id="qtFlag">⚑ ' + (state.flags[it.id] ? 'Flagged' : 'Flag') + '</button>'
      + '<button type="button" class="qtool' + (st.showOrig ? ' on' : '') + '" id="qtOrig">ⓘ Source</button>'
      + '<button type="button" class="qtool' + (st.kwOn ? ' on' : '') + '" id="qtKw">✦ Keyword</button>'
-     + '<button type="button" class="qtool" id="qtAppeal">✎ แจ้งแก้</button>';
+     + '<button type="button" class="qtool" id="qtAppeal">✎ Report</button>';
   if(it.type === "osce" || it.type === "crq"){
     h += '<button type="button" class="qtool" id="qtToOsce">⏱ OSCE Lab</button>';
   }
@@ -2288,9 +2337,9 @@ function renderQuiz(root){
   if(st.showOrig){
     var pap = paperById[(stubById[it.id] || {}).p] || {};
     h += '<div class="exp-card orig" style="margin-bottom:12px">'
-       + '<div class="elbl">แหล่งที่มาและจดแอคต้นฉบับ</div>'
-       + '<b>ฉบับ:</b> ' + E((pap.paper || "") + " · ข้อ " + (it.n || ""))
-       + (it.ch ? '<br><b>บทเรียน:</b> ' + E(it.ch) : '')
+       + '<div class="elbl">Source &amp; Original Recall</div>'
+       + '<b>Paper:</b> ' + E((pap.paper || "") + " · Q" + (it.n || ""))
+       + (it.ch ? '<br><b>Chapter:</b> ' + E(it.ch) : '')
        + (it.orig ? '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)">' + E(it.orig) + '</div>' : '')
        + '</div>';
   }
@@ -2324,9 +2373,9 @@ function renderQuiz(root){
          + '<span class="T">' + E(it.o[origIdx]) + '</span>'
          + sym
          + '</button>'
-         + '<button type="button" class="strike" data-strike="' + origIdx + '" title="ขีดฆ่าตัวเลือก">✕</button>'
+         + '<button type="button" class="strike" data-strike="' + origIdx + '" title="Cross out choice">✕</button>'
          + '</div>'
-         + (showAns ? '<div class="oexp">' + (ow ? fmtInline(ow) : '<span style="color:var(--muted)">ไม่มีคำอธิบายตัวเลือกนี้เพิ่มเติม</span>') + '</div>' : '')
+         + (showAns ? '<div class="oexp">' + (ow ? fmtInline(ow) : '<span style="color:var(--muted)">No additional note for this option</span>') + '</div>' : '')
          + '</div>';
     });
     h += '</div>';
@@ -2335,17 +2384,17 @@ function renderQuiz(root){
     if(!isExamLive){
       h += '<div class="status-bar">';
       if(!showAns){
-        h += '<button type="button" class="mode-chip" id="toggleRetryInline" title="แตะเพื่อสลับระหว่างคลิกตอบจนกว่าจะถูก กับเฉลยทันที">'
+        h += '<button type="button" class="mode-chip" id="toggleRetryInline" title="Tap to switch between Retry until correct and Instant reveal">'
            + '<span class="pulse"></span>'
-           + (state.prefs.retryUntilCorrect ? 'Retry until correct' : 'เฉลยทันทีเมื่อตอบ')
-           + (st.tried && st.tried.length ? (' · ลองผิดแล้ว ' + st.tried.length + ' ตัวเลือก (ลองเลือกใหม่ได้เลย)') : '')
+           + (state.prefs.retryUntilCorrect ? 'Retry until correct' : 'Instant reveal')
+           + (st.tried && st.tried.length ? (' · ' + st.tried.length + ' wrong tried (try another)') : '')
            + '</button>';
       }else{
         var allOpen = st.ord.every(function(oi){ return Boolean(st.open[oi]); });
-        var firstTxt = st.ok ? '<span class="v ok">✓ ตอบถูกตั้งแต่ครั้งแรก</span>' : '<span class="v no">✗ ตอบผิดในครั้งแรก (เก็บไว้ทบทวนให้แล้ว)</span>';
+        var firstTxt = st.ok ? '<span class="v ok">✓ Correct on first try</span>' : '<span class="v no">✗ Wrong on first try (saved for review)</span>';
         h += firstTxt
            + '<button type="button" class="exp-all-btn" id="toggleExpAllBtn">'
-           + (allOpen ? '▴ ซ่อนคำอธิบายตัวเลือกอื่น' : '▾ โชว์คำอธิบายทุกช้อยส์')
+           + (allOpen ? '▴ Hide other options' : '▾ Show all explanations')
            + '</button>';
       }
       h += '</div>';
@@ -2355,35 +2404,35 @@ function renderQuiz(root){
     (it.parts || []).forEach(function(p, pi){
       h += '<div class="wpart">'
          + '<div class="wask">' + ((it.parts.length > 1) ? (pi + 1) + ". " : "") + fmtInline(p.ask || "") + '</div>'
-         + '<textarea class="textarea" data-wta="' + pi + '" placeholder="พิมพ์แนวคำตอบของคุณ (ไทยหรืออังกฤษก็ได้)..."' + (showAns ? " readonly" : "") + '>' + E((st.ta && st.ta[pi]) || "") + '</textarea>';
+         + '<textarea class="textarea" data-wta="' + pi + '" placeholder="Write your answer here (Thai or English)…"' + (showAns ? " readonly" : "") + '>' + E((st.ta && st.ta[pi]) || "") + '</textarea>';
       if(showAns && G){
         var rr = G.res[pi] || [];
         var gotP = rr.reduce(function(a,x){ return a + (x.hit ? x.pt : 0); }, 0);
         var totP = rr.reduce(function(a,x){ return a + x.pt; }, 0);
-        h += '<div style="margin-top:8px;font-size:13px;font-weight:700">' + gotP + ' / ' + totP + ' คะแนน <small style="font-weight:500;color:var(--muted)">(แตะ ✓/✗ เพื่อปรับคะแนนเอง)</small></div>'
+        h += '<div style="margin-top:8px;font-size:13px;font-weight:700">' + gotP + ' / ' + totP + ' pts <small style="font-weight:500;color:var(--muted)">(tap ✓/✗ to override)</small></div>'
            + '<ul class="wrub">' + (p.rubric || []).map(function(r, ri){
              var hit = rr[ri] && rr[ri].hit;
              return '<li class="' + (hit ? 'hit' : 'miss') + '"><button type="button" data-ov="' + pi + '_' + ri + '">' + (hit ? '✓' : '✗') + '</button><span>' + fmtInline(r.item) + ' <small style="color:var(--muted)">(' + (r.pt || 1) + ' pt)</small></span></li>';
            }).join("") + '</ul>'
-           + '<div class="wmodel"><b>คำตอบมาตรฐาน:</b><br>' + fmtInline(p.model || "") + '</div>';
+           + '<div class="wmodel"><b>Model answer:</b><br>' + fmtInline(p.model || "") + '</div>';
       }
       h += '</div>';
     });
     if(!showAns){
-      h += '<button type="button" class="btn pri full" id="wCheckBtn">' + (isExamLive ? 'บันทึกคำตอบ (ตรวจเมื่อส่งชุดสอบ)' : 'ตรวจคำตอบกับ Rubric') + '</button>';
+      h += '<button type="button" class="btn pri full" id="wCheckBtn">' + (isExamLive ? 'Save answer (graded on submit)' : 'Grade with Rubric') + '</button>';
     }else if(G){
       var pct = G.tot ? Math.round(G.got / G.tot * 100) : 0;
       h += '<div class="card" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between">'
-         + '<b>คะแนนรวมข้อนี้</b><span class="badge ' + (pct >= 60 ? 'ambu' : 'er') + '" style="font-size:13px">' + G.got + ' / ' + G.tot + ' (' + pct + '%)</span></div>';
+         + '<b>Question Score</b><span class="badge ' + (pct >= 60 ? 'ambu' : 'er') + '" style="font-size:13px">' + G.got + ' / ' + G.tot + ' (' + pct + '%)</span></div>';
     }
   }
 
   if(showAns){
     h += '<div class="exp-box">';
-    if(it.why) h += '<div class="exp-card"><div class="elbl">เหตุผลทางคลินิก</div>' + fmtInline(it.why) + '</div>';
+    if(it.why) h += '<div class="exp-card"><div class="elbl">Clinical Reasoning</div>' + fmtInline(it.why) + '</div>';
     if(it.pearl) h += '<div class="exp-card pearl"><div class="elbl">Clinical Pearl</div>' + fmtInline(it.pearl) + '</div>';
-    if(it.note) h += '<div class="exp-card note"><div class="elbl">หมายเหตุ &amp; ความต่าง Guideline</div>' + fmtInline(it.note) + '</div>';
-    if(it.ref) h += '<div class="ref-line"><b>อ้างอิง:</b> ' + E(it.ref) + '</div>';
+    if(it.note) h += '<div class="exp-card note"><div class="elbl">Notes &amp; Guideline Update</div>' + fmtInline(it.note) + '</div>';
+    if(it.ref) h += '<div class="ref-line"><b>Ref:</b> ' + E(it.ref) + '</div>';
     h += '</div>';
   }
 
@@ -2393,7 +2442,7 @@ function renderQuiz(root){
       return s && (s.picked !== null || (s.ta && s.ta.some(function(t){ return t.trim(); })));
     }).length;
     h += '<div style="margin-top:16px;display:flex;justify-content:flex-end">'
-       + '<button type="button" class="btn pri" id="submitExamBtn">ส่งข้อสอบ (' + answeredN + '/' + q.items.length + ')</button></div>';
+       + '<button type="button" class="btn pri" id="submitExamBtn">Submit exam (' + answeredN + '/' + q.items.length + ')</button></div>';
   }
 
   root.innerHTML = h;
@@ -2407,7 +2456,7 @@ function renderQuiz(root){
   $("qResetBtn").style.display = isExamLive ? "none" : "inline-flex";
   var answeredHere = showAns || (isExamLive && (st.picked !== null || (st.ta && st.ta.some(function(t){ return t.trim(); }))));
   $("qNextBtn").textContent = q.pos === q.items.length - 1
-    ? (isExamLive ? "ส่งข้อสอบ ›" : "Finish ›")
+    ? (isExamLive ? "Submit exam ›" : "Finish ›")
     : (answeredHere ? "Next ›" : "Skip ›");
 }
 
@@ -2469,7 +2518,7 @@ function resetCurrentQuestion(){
   st.picked = null; st.resolved = false; st.tried = []; st.struck = {}; st.open = {}; st.hintOn = false;
   persistActiveDeck();
   renderQuiz($("viewRoot"));
-  toast("รีเซ็ตข้อนี้แล้ว (คะแนนยังคงนับจากครั้งแรกที่ตอบ)");
+  toast("Question reset (score keeps your first try)");
 }
 
 function confirmSubmitExam(){
@@ -2479,12 +2528,12 @@ function confirmSubmitExam(){
     var s = q.ans[it.id];
     return !s || (s.picked === null && !(s.ta && s.ta.some(function(t){ return t.trim(); })));
   }).length;
-  var html = '<div class="sheet-head"><h3>ยืนยันส่งข้อสอบ</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
+  var html = '<div class="sheet-head"><h3>Submit Exam</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
     + '<p style="margin:0 0 14px;color:var(--ink-2)">'
-    + (unans > 0 ? ('ยังมีอีก <b>' + unans + ' ข้อ</b> ที่ยังไม่ได้ตอบ ต้องการส่งเลยไหมคะ?') : 'ตอบครบทุกข้อแล้ว พร้อมส่งตรวจคะแนนเลยนะคะ')
+    + (unans > 0 ? ('You still have <b>' + unans + ' unanswered</b> question' + (unans > 1 ? 's' : '') + '. Submit anyway?') : 'All questions answered. Ready to grade your exam?')
     + '</p><div style="display:flex;gap:8px;justify-content:flex-end">'
-    + '<button type="button" class="btn" data-close-modal="1">กลับไปเช็ก</button>'
-    + '<button type="button" class="btn pri" id="modConfirmSubmit">ส่งข้อสอบ</button></div>';
+    + '<button type="button" class="btn" data-close-modal="1">Review</button>'
+    + '<button type="button" class="btn pri" id="modConfirmSubmit">Submit</button></div>';
   openModal(html);
   $("modConfirmSubmit").onclick = function(){ closeModal(); finishExamSession(); };
 }
@@ -2582,9 +2631,9 @@ function renderExamSummary(root){
 
   h += '<div class="rbtns">';
   if(wrongIds.length) h += '<button type="button" class="btn pri" id="sumRetryWrongBtn">Review ' + wrongIds.length + ' open mistakes</button>';
-  else h += '<button type="button" class="btn pri" id="sumReviewAllBtn">ดูเฉลยทุกข้อ</button>';
+  else h += '<button type="button" class="btn pri" id="sumReviewAllBtn">Review all answers</button>';
   if(skippedIds.length) h += '<button type="button" class="btn" id="sumSkippedBtn">Back to skipped (' + skippedIds.length + ')</button>';
-  else if(wrongIds.length) h += '<button type="button" class="btn" id="sumReviewAllBtn">ดูเฉลยทุกข้อ</button>';
+  else if(wrongIds.length) h += '<button type="button" class="btn" id="sumReviewAllBtn">Review all answers</button>';
   if(wrongIds.length) h += '<button type="button" class="btn" id="sumFlashWrongBtn">⧉ Flashcards (' + wrongIds.length + ')</button>';
   h += '<button type="button" class="btn" id="sumNewSetBtn">＋ New set</button>'
      + '<button type="button" class="btn" id="sumHomeBtn">⌂ Home</button>'
@@ -2612,9 +2661,9 @@ function renderExamSummary(root){
     }, 1850);
   }
   if($("sumReviewAllBtn")) $("sumReviewAllBtn").onclick = function(){ q.viewSummary = false; q.pos = 0; renderQuiz(root); };
-  if($("sumRetryWrongBtn")) $("sumRetryWrongBtn").onclick = function(){ startDeckByIds(wrongIds, "แก้ตัวข้อผิด: " + q.title, wrongIds.length + " ข้อ", "study", 0); };
-  if($("sumSkippedBtn")) $("sumSkippedBtn").onclick = function(){ startDeckByIds(skippedIds, "ข้อที่ข้าม: " + q.title, skippedIds.length + " ข้อ", "study", 0); };
-  if($("sumFlashWrongBtn")) $("sumFlashWrongBtn").onclick = function(){ openFlashcards(wrongIds, "Flashcards ข้อที่ผิด"); };
+  if($("sumRetryWrongBtn")) $("sumRetryWrongBtn").onclick = function(){ startDeckByIds(wrongIds, "Review mistakes: " + q.title, wrongIds.length + " Qs", "study", 0); };
+  if($("sumSkippedBtn")) $("sumSkippedBtn").onclick = function(){ startDeckByIds(skippedIds, "Skipped: " + q.title, skippedIds.length + " Qs", "study", 0); };
+  if($("sumFlashWrongBtn")) $("sumFlashWrongBtn").onclick = function(){ openFlashcards(wrongIds, "Mistakes Flashcards"); };
   $("sumNewSetBtn").onclick = function(){ appUI.quiz = null; setView("bank"); };
   $("sumHomeBtn").onclick = function(){ appUI.quiz = null; setView("home"); };
 }
@@ -2636,7 +2685,7 @@ function renderFlashcards(root){
   var C = appUI.cards;
   if(!C || !C.ids.length){ setView("home"); return; }
   var it = itemCache[C.ids[C.pos]];
-  var h = '<div class="hero"><div><h1>' + E(C.title) + '</h1><p>ใบที่ ' + (C.pos + 1) + ' / ' + C.ids.length + ' · แตะการ์ดเพื่อพลิกดูเฉลย</p></div>'
+  var h = '<div class="hero"><div><h1>' + E(C.title) + '</h1><p>Card ' + (C.pos + 1) + ' / ' + C.ids.length + ' · Tap card to flip</p></div>'
         + '<button type="button" class="btn sm" id="fcHomeBtn">⌂ Home</button></div>';
   h += '<div class="card" id="fcCard" style="cursor:pointer;min-height:260px;padding:18px 20px">'
      + '<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">' + secBadge(it.sec) + '<span class="badge">' + E(it.id) + '</span>' + (it.ch ? '<span class="badge">' + E(it.ch) + '</span>' : '') + '</div>'
@@ -2646,18 +2695,18 @@ function renderFlashcards(root){
       h += '<div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;font-size:13.5px;color:var(--ink-2)">'
          + it.o.map(function(o, i){ return '<div><b>' + String.fromCharCode(65+i) + '.</b> ' + E(o) + '</div>'; }).join("") + '</div>';
     }
-    h += '<div style="margin-top:16px;text-align:center;font-size:12px;color:var(--faint)">แตะการ์ดเพื่อดูคำตอบและ Pearl</div>';
+    h += '<div style="margin-top:16px;text-align:center;font-size:12px;color:var(--faint)">Tap card to reveal answer &amp; clinical pearl</div>';
   }else{
     var ansTxt = (it.o && it.o[it.k] !== undefined) ? (String.fromCharCode(65+it.k) + ". " + it.o[it.k]) : ((it.parts && it.parts[0] && it.parts[0].model) || "");
-    h += '<div class="exp-card" style="margin-top:12px;border-color:var(--ok);background:var(--ok-bg)"><div class="elbl" style="color:var(--ok)">คำตอบ</div><b>' + fmtInline(ansTxt) + '</b></div>';
-    if(it.why) h += '<div class="exp-card" style="margin-top:8px"><div class="elbl">เหตุผล</div>' + fmtInline(it.why) + '</div>';
+    h += '<div class="exp-card" style="margin-top:12px;border-color:var(--ok);background:var(--ok-bg)"><div class="elbl" style="color:var(--ok)">Answer</div><b>' + fmtInline(ansTxt) + '</b></div>';
+    if(it.why) h += '<div class="exp-card" style="margin-top:8px"><div class="elbl">Reasoning</div>' + fmtInline(it.why) + '</div>';
     if(it.pearl) h += '<div class="exp-card pearl" style="margin-top:8px"><div class="elbl">Clinical Pearl</div>' + fmtInline(it.pearl) + '</div>';
   }
   h += '</div>';
   h += '<div style="display:flex;gap:8px;justify-content:center;margin-top:14px">'
-     + '<button type="button" class="btn no" id="fcAgainBtn">ยังจำไม่ได้</button>'
-     + '<button type="button" class="btn" id="fcFlipBtn">' + (C.flipped ? 'ซ่อนคำตอบ' : 'พลิกดูเฉลย') + '</button>'
-     + '<button type="button" class="btn ok" id="fcKnowBtn">จำแม่นแล้ว ✓</button></div>';
+     + '<button type="button" class="btn no" id="fcAgainBtn">Again</button>'
+     + '<button type="button" class="btn" id="fcFlipBtn">' + (C.flipped ? 'Hide answer' : 'Flip card') + '</button>'
+     + '<button type="button" class="btn ok" id="fcKnowBtn">Got it ✓</button></div>';
   root.innerHTML = h;
   syncTimerDisplays();
   $("fcHomeBtn").onclick = function(){ setView("home"); };
@@ -2681,9 +2730,9 @@ async function getOscePool(){
       return appUI.osceSec === "ALL" || f.block === appUI.osceSec || f.block === "Mixed";
     }).map(function(f){
       return {
-        kind:"fw", key:f.id, sec:f.block, title:f.title, subtitle:f.category + " · " + f.duration_min + " น.",
+        kind:"fw", key:f.id, sec:f.block, title:f.title, subtitle:f.category + " · " + f.duration_min + " min",
         when:f.when, steps:f.steps || [], pitfalls:f.pitfalls || [], ref:f.ref, itemIds:f.item_ids || [],
-        textBody:(f.steps || []).map(function(s,i){ return (i+1) + ". " + s.step + "\nพูด: " + s.phrase; }).join("\n\n")
+        textBody:(f.steps || []).map(function(s,i){ return (i+1) + ". " + s.step + "\nSay: " + s.phrase; }).join("\n\n")
       };
     });
   }
@@ -2753,16 +2802,16 @@ function buildClozeHTML(text, pct, revealAll, revealedMap){
 }
 
 async function renderOsceLab(root){
-  root.innerHTML = '<div class="card">กำลังเตรียม OSCE Active Lab...</div>';
+  root.innerHTML = '<div class="card">Loading OSCE Active Lab…</div>';
   var pool = await getOscePool();
-  if(!pool.length){ root.innerHTML = '<div class="card">ไม่พบรายการในหมวดที่เลือก</div>'; return; }
+  if(!pool.length){ root.innerHTML = '<div class="card">No items found in this category.</div>'; return; }
   if(appUI.osceIdx >= pool.length) appUI.osceIdx = 0;
 
-  var tabs = [["leitner","Leitner SR"],["scramble","เรียงขั้นตอน"],["cloze","ซ่อนคำ Recite"],["rapid","60s Rapid"],["bell","5-Min Bell"]];
-  var srcs = [["fw","12 โครงตอบ (FW)"],["osce","คลัง OSCE"],["crq","คลัง CRQ"]];
-  var secs = [["ALL","ทุกหมวด"],["Trauma","Trauma"],["ER","ER"],["Ambu","Ambu"],["Chronic","Chronic"],["Mixed","Mixed"]];
+  var tabs = [["leitner","Leitner SR"],["scramble","Step Scramble"],["cloze","Cloze Recite"],["rapid","60s Rapid"],["bell","5-Min Bell"]];
+  var srcs = [["fw","12 Frameworks"],["osce","OSCE Bank"],["crq","CRQ Bank"]];
+  var secs = [["ALL","All blocks"],["Trauma","Trauma"],["ER","ER"],["Ambu","Ambu"],["Chronic","Chronic"],["Mixed","Mixed"]];
 
-  var h = '<div class="hero"><div><h1>OSCE / ASCE Active Lab</h1><p>ฝึก 4 โหมด Active Recall พร้อมจำลองกริ่งสถานี 5 นาที</p></div></div>';
+  var h = '<div class="hero"><div><h1>OSCE / ASCE Active Lab</h1><p>4 active recall modes plus a 5-minute station bell simulator</p></div></div>';
   h += '<div class="pill-strip" style="margin-bottom:6px">' + tabs.map(function(t){
     return '<button type="button" class="pill' + (appUI.osceTab === t[0] ? ' on' : '') + '" data-otab="' + t[0] + '">' + t[1] + '</button>';
   }).join("") + '</div>';
@@ -2779,12 +2828,12 @@ async function renderOsceLab(root){
     var cs = state.srs[card.key] || { box: 1 };
     h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">'
        + secBadge(card.sec) + '<span class="badge">' + E(card.subtitle) + '</span><span class="badge hy">Box ' + cs.box + '</span>'
-       + '<span style="margin-left:auto;font-size:12px;color:var(--muted)">ใบที่ ' + (appUI.osceIdx + 1) + '/' + pool.length + '</span></div>'
+       + '<span style="margin-left:auto;font-size:12px;color:var(--muted)">Card ' + (appUI.osceIdx + 1) + '/' + pool.length + '</span></div>'
        + '<h3 style="margin:0 0 8px;font-size:16px">' + E(card.title) + '</h3>'
        + '<div style="font-size:14px;color:var(--ink-2);line-height:1.6;white-space:pre-wrap">' + E(card.when) + '</div>';
-    if(card.img){ var isrc = resolveImgSrc(card.img); if(isrc) h += '<div class="qimgs"><img src="' + E(isrc) + '" alt="ภาพประกอบ" data-zoom-img="1"></div>'; }
+    if(card.img){ var isrc = resolveImgSrc(card.img); if(isrc) h += '<div class="qimgs"><img src="' + E(isrc) + '" alt="OSCE figure" data-zoom-img="1"></div>'; }
     if(!appUI.osceFlipped){
-      h += '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn pri full" id="osceFlipBtn">เปิดดูเกณฑ์คะแนน &amp; คำตอบมาตรฐาน</button><button type="button" class="btn" id="osceNextCardBtn">ข้าม ›</button></div>';
+      h += '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn pri full" id="osceFlipBtn">Reveal Checklist &amp; Model Answer</button><button type="button" class="btn" id="osceNextCardBtn">Skip ›</button></div>';
     }else{
       h += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)">';
       if(card.kind === "fw"){
@@ -2795,9 +2844,9 @@ async function renderOsceLab(root){
       if(card.pearl) h += '<div class="exp-card pearl" style="margin-top:8px"><b>Pearl:</b> ' + fmtInline(card.pearl) + '</div>';
       if(card.ref) h += '<div class="ref-line" style="margin-top:6px"><b>Ref:</b> ' + E(card.ref) + '</div>';
       h += '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px">'
-         + '<button type="button" class="btn no" data-rate="1">ลืม (Box 1)</button>'
-         + '<button type="button" class="btn" data-rate="0">พอได้ (คงเดิม)</button>'
-         + '<button type="button" class="btn ok" data-rate="2">แม่น (+1 Box)</button></div></div>';
+         + '<button type="button" class="btn no" data-rate="1">Again (Box 1)</button>'
+         + '<button type="button" class="btn" data-rate="0">Hard (Stay)</button>'
+         + '<button type="button" class="btn ok" data-rate="2">Good (+1 Box)</button></div></div>';
     }
     h += '</div>';
   }else if(appUI.osceTab === "scramble"){
@@ -2814,37 +2863,37 @@ async function renderOsceLab(root){
     var SS = appUI.scrambleState;
     h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
        + secBadge(sc.sec) + '<b>' + E(sc.title) + '</b>'
-       + '<button type="button" class="btn sm" id="scramNextSet" style="margin-left:auto">เปลี่ยนชุด ›</button></div>'
-       + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">แตะขั้นตอนตามลำดับ (ขั้นที่ ' + Math.min(SS.nextExpected + 1, SS.orig.length) + ' / ' + SS.orig.length + ' · พลาด ' + SS.mistakes + ')</p><div class="scramble-list">';
+       + '<button type="button" class="btn sm" id="scramNextSet" style="margin-left:auto">Next set ›</button></div>'
+       + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">Tap steps in order (Step ' + Math.min(SS.nextExpected + 1, SS.orig.length) + ' / ' + SS.orig.length + ' · ' + SS.mistakes + ' mistakes)</p><div class="scramble-list">';
     SS.shuffled.forEach(function(item){
       var picked = item.i < SS.nextExpected, bad = SS.badIdx === item.i;
       h += '<button type="button" class="scram-item' + (picked ? ' picked' : '') + (bad ? ' bad' : '') + '" data-scram-i="' + item.i + '"' + (picked ? ' disabled' : '') + '>'
          + '<span class="badge">' + (picked ? (item.i + 1) : '?') + '</span><span>' + E(item.text) + '</span></button>';
     });
-    h += '</div>' + (SS.nextExpected >= SS.orig.length ? '<div class="exp-card pearl" style="margin-top:10px">เรียงครบสมบูรณ์! พลาดทั้งหมด ' + SS.mistakes + ' ครั้ง</div>' : '')
-       + '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn sm" id="scramHintBtn">ใบ้ขั้นถัดไป</button><button type="button" class="btn sm" id="scramResetBtn">สลับใหม่</button></div></div>';
+    h += '</div>' + (SS.nextExpected >= SS.orig.length ? '<div class="exp-card pearl" style="margin-top:10px">Complete! Total mistakes: ' + SS.mistakes + '</div>' : '')
+       + '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn sm" id="scramHintBtn">Hint next step</button><button type="button" class="btn sm" id="scramResetBtn">Reshuffle</button></div></div>';
   }else if(appUI.osceTab === "cloze"){
     var clText = card.kind === "fw" ? card.textBody : (card.modelText || card.when);
     h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
-       + secBadge(card.sec) + '<b>' + E(card.title) + '</b><button type="button" class="btn sm" id="clNextBtn" style="margin-left:auto">ข้อถัดไป ›</button></div>'
-       + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px"><span style="font-size:12px;color:var(--muted)">ระดับซ่อนคำ:</span>'
+       + secBadge(card.sec) + '<b>' + E(card.title) + '</b><button type="button" class="btn sm" id="clNextBtn" style="margin-left:auto">Next ›</button></div>'
+       + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px"><span style="font-size:12px;color:var(--muted)">Hide level:</span>'
        + [25,55,85].map(function(p){ return '<button type="button" class="pill' + (appUI.osceClozePct===p?' on':'') + '" data-cpct="' + p + '">' + p + '%</button>'; }).join("")
-       + '<button type="button" class="btn sm" id="clRevAllBtn">' + (appUI.osceClozeRevealAll ? 'ซ่อนกลับ' : 'เฉลยทั้งหมด') + '</button></div>'
+       + '<button type="button" class="btn sm" id="clRevAllBtn">' + (appUI.osceClozeRevealAll ? 'Hide all' : 'Reveal all') + '</button></div>'
        + '<div style="font-size:14px;line-height:1.75">' + buildClozeHTML(clText, appUI.osceClozePct, appUI.osceClozeRevealAll, appUI.osceClozeRevealed) + '</div></div>';
   }else if(appUI.osceTab === "rapid"){
     if(!appUI.rapidState) appUI.rapidState = { running:false, secLeft:60, idx:0, score:0, items:shuffle(pool) };
     var RS = appUI.rapidState, rItem = RS.items[RS.idx % RS.items.length];
     h += '<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
        + '<span class="badge hy" style="font-size:13px" id="rapidClock">' + RS.secLeft + 's</span>'
-       + '<span>คะแนน: <b id="rapidScore">' + RS.score + '</b> · สถิติสูงสุด: <b>' + state.rapidBest + '</b></span>'
-       + '<button type="button" class="btn sm pri" id="rapidToggleBtn" style="margin-left:auto">' + (RS.running ? 'หยุด' : 'เริ่ม 60 วินาที') + '</button></div>';
+       + '<span>Score: <b id="rapidScore">' + RS.score + '</b> · Best: <b>' + state.rapidBest + '</b></span>'
+       + '<button type="button" class="btn sm pri" id="rapidToggleBtn" style="margin-left:auto">' + (RS.running ? 'Stop' : 'Start 60s') + '</button></div>';
     if(RS.running){
       var ansPreview = rItem.kind === "fw" ? (rItem.steps[0] ? rItem.steps[0].phrase : "") : (rItem.pearl || (rItem.steps[0] ? rItem.steps[0].step : ""));
       h += '<h3 style="margin:4px 0 8px">' + E(rItem.title) + '</h3><p style="font-size:13.5px;color:var(--ink-2);margin:0 0 10px">' + E(rItem.when).slice(0, 220) + '</p>'
          + '<div class="exp-card pearl" style="margin-bottom:10px">' + E(ansPreview) + '</div>'
-         + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn" id="rapidSkipBtn">ข้าม</button><button type="button" class="btn ok" id="rapidHitBtn">จำได้ ✓ (+1)</button></div>';
+         + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn" id="rapidSkipBtn">Skip</button><button type="button" class="btn ok" id="rapidHitBtn">Got it ✓ (+1)</button></div>';
     }else{
-      h += '<p style="color:var(--muted);font-size:13px;margin:6px 0">กด "เริ่ม 60 วินาที" เพื่อสปีดทบทวนโครงตอบและ OSCE Pearl ให้ได้มากที่สุดใน 1 นาที</p>';
+      h += '<p style="color:var(--muted);font-size:13px;margin:6px 0">Press "Start 60s" to rapid-fire review OSCE frameworks and pearls in one minute.</p>';
     }
     h += '</div>';
   }else if(appUI.osceTab === "bell"){
@@ -2855,14 +2904,14 @@ async function renderOsceLab(root){
     var BS = appUI.bellState, curSt = BS.stations[BS.pos] || card;
     h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
        + '<span class="badge hy" style="font-size:14px" id="bellClock">' + fmtTime(BS.secLeft) + '</span>'
-       + '<span>ฐาน ' + (BS.pos + 1) + ' / ' + BS.stations.length + '</span>'
-       + '<button type="button" class="btn sm pri" id="bellStartBtn">' + (BS.running ? 'พักเวลา' : 'เริ่มจับ 5 นาที') + '</button>'
-       + '<button type="button" class="btn sm" id="bellNextStBtn">ฐานถัดไป ›</button>'
-       + '<button type="button" class="btn sm" id="bellResetBtn">จัดชุดใหม่</button></div>'
+       + '<span>Station ' + (BS.pos + 1) + ' / ' + BS.stations.length + '</span>'
+       + '<button type="button" class="btn sm pri" id="bellStartBtn">' + (BS.running ? 'Pause' : 'Start 5-Min') + '</button>'
+       + '<button type="button" class="btn sm" id="bellNextStBtn">Next station ›</button>'
+       + '<button type="button" class="btn sm" id="bellResetBtn">New circuit</button></div>'
        + '<h3 style="margin:0 0 6px">' + E(curSt.title) + '</h3>'
        + '<div style="font-size:13.5px;color:var(--ink-2);line-height:1.6;white-space:pre-wrap;margin-bottom:10px">' + E(curSt.when) + '</div>';
-    if(curSt.img){ var bsrc = resolveImgSrc(curSt.img); if(bsrc) h += '<div class="qimgs"><img src="' + E(bsrc) + '" alt="ภาพฐาน OSCE" data-zoom-img="1"></div>'; }
-    h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">เช็กลิสต์ให้คะแนนตัวเอง:</div><ul class="wrub">'
+    if(curSt.img){ var bsrc = resolveImgSrc(curSt.img); if(bsrc) h += '<div class="qimgs"><img src="' + E(bsrc) + '" alt="OSCE station figure" data-zoom-img="1"></div>'; }
+    h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">Self-scoring checklist:</div><ul class="wrub">'
        + (curSt.steps || []).slice(0, 10).map(function(s, si){
          var ckKey = BS.pos + "_" + si, hit = Boolean(BS.checks[ckKey]);
          return '<li class="' + (hit ? 'hit' : '') + '"><button type="button" data-bell-ck="' + ckKey + '">' + (hit ? '✓' : '○') + '</button><span>' + E(s.step) + '</span></li>';
@@ -2882,14 +2931,14 @@ async function renderOsceLab(root){
       var r = Number(b.getAttribute("data-rate")), cur = state.srs[card.key] || { box: 1 };
       var nextBox = r === 1 ? 1 : (r === 2 ? Math.min(6, cur.box + 1) : cur.box);
       state.srs[card.key] = { box: nextBox, last: Date.now(), due: Date.now() + LEITNER_DAYS[nextBox - 1] * 86400000 };
-      saveState(false, true); appUI.osceIdx = (appUI.osceIdx + 1) % pool.length; appUI.osceFlipped = false; toast("บันทึกแล้ว → Box " + nextBox); renderOsceLab(root);
+      saveState(false, true); appUI.osceIdx = (appUI.osceIdx + 1) % pool.length; appUI.osceFlipped = false; toast("Saved → Box " + nextBox); renderOsceLab(root);
     };
   });
   if(appUI.osceTab === "scramble"){
     root.querySelectorAll("[data-scram-i]").forEach(function(b){ b.onclick = function(){ var idx = Number(b.getAttribute("data-scram-i")), SS = appUI.scrambleState; if(idx === SS.nextExpected){ SS.nextExpected++; SS.badIdx = -1; }else{ SS.mistakes++; SS.badIdx = idx; } renderOsceLab(root); }; });
     if($("scramNextSet")) $("scramNextSet").onclick = function(){ appUI.osceIdx++; appUI.scrambleState = null; renderOsceLab(root); };
     if($("scramResetBtn")) $("scramResetBtn").onclick = function(){ appUI.scrambleState = null; renderOsceLab(root); };
-    if($("scramHintBtn")) $("scramHintBtn").onclick = function(){ var SS = appUI.scrambleState; if(SS && SS.orig[SS.nextExpected]) toast("ขั้นถัดไป: " + SS.orig[SS.nextExpected].text.slice(0, 60)); };
+    if($("scramHintBtn")) $("scramHintBtn").onclick = function(){ var SS = appUI.scrambleState; if(SS && SS.orig[SS.nextExpected]) toast("Next step: " + SS.orig[SS.nextExpected].text.slice(0, 60)); };
   }
   if(appUI.osceTab === "cloze"){
     root.querySelectorAll("[data-cpct]").forEach(function(b){ b.onclick = function(){ appUI.osceClozePct = Number(b.getAttribute("data-cpct")); appUI.osceClozeRevealed = {}; renderOsceLab(root); }; });
@@ -2910,7 +2959,7 @@ async function renderOsceLab(root){
           if(appUI.rapidState.secLeft <= 0){
             clearInterval(rapidTimerHandle); appUI.rapidState.running = false;
             if(appUI.rapidState.score > state.rapidBest){ state.rapidBest = appUI.rapidState.score; saveState(); }
-            playBellTone(true); toast("หมดเวลา! ได้ " + appUI.rapidState.score + " คะแนน"); renderOsceLab(root);
+            playBellTone(true); toast("Time up! Score: " + appUI.rapidState.score); renderOsceLab(root);
           }
         }, 1000);
       }
@@ -2929,8 +2978,8 @@ async function renderOsceLab(root){
           if(!appUI.bellState || !appUI.bellState.running || appUI.view !== "osce") return;
           appUI.bellState.secLeft--;
           var el = $("bellClock"); if(el) el.textContent = fmtTime(appUI.bellState.secLeft);
-          if(appUI.bellState.secLeft === 60){ playBellTone(false); toast("เหลืออีก 1 นาที"); }
-          if(appUI.bellState.secLeft <= 0){ clearInterval(bellTimerHandle); appUI.bellState.running = false; playBellTone(true); toast("หมดเวลา 5 นาที — ย้ายฐานถัดไปได้ค่ะ"); renderOsceLab(root); }
+          if(appUI.bellState.secLeft === 60){ playBellTone(false); toast("1 minute remaining"); }
+          if(appUI.bellState.secLeft <= 0){ clearInterval(bellTimerHandle); appUI.bellState.running = false; playBellTone(true); toast("5 minutes up — rotate to next station"); renderOsceLab(root); }
         }, 1000);
       }
       renderOsceLab(root);
@@ -2942,18 +2991,18 @@ async function renderOsceLab(root){
 
 /* ==================== VIEW 6: STUDY HUB ==================== */
 async function renderStudyHub(root){
-  root.innerHTML = '<div class="card">กำลังโหลดโพยสรุป โครงตอบ และ Guideline ใหม่...</div>';
+  root.innerHTML = '<div class="card">Loading cheat sheets, OSCE frameworks &amp; guidelines…</div>';
   var sm = await ensureStudyModules();
-  var tabs = [["cs","โพยสรุป (" + sm.cheat_sheets.length + ")"],["fw","โครงตอบ OSCE (" + sm.frameworks.length + ")"],["gd","Guideline ใหม่ (" + sm.guideline_diffs.length + ")"],["err","Error Log & แจ้งแก้"]];
-  var secs = [["ALL","ทุกหมวด"],["Trauma","Trauma"],["ER","ER"],["Ambu","Ambu"],["Chronic","Chronic"],["Mixed","Mixed"]];
+  var tabs = [["cs","Cheat Sheets (" + sm.cheat_sheets.length + ")"],["fw","OSCE Frameworks (" + sm.frameworks.length + ")"],["gd","Guideline Updates (" + sm.guideline_diffs.length + ")"],["err","Error Log & Appeals"]];
+  var secs = [["ALL","All blocks"],["Trauma","Trauma"],["ER","ER"],["Ambu","Ambu"],["Chronic","Chronic"],["Mixed","Mixed"]];
 
-  var h = '<div class="hero"><div><h1>โพยสรุป · โครงตอบ · แนวทางใหม่</h1><p>รวบรวมความแตกต่างที่ออกสอบบ่อยกับ Guideline ปัจจุบัน พร้อมกดทำข้อสอบที่เชื่อมไว้ได้ทันที</p></div></div>';
+  var h = '<div class="hero"><div><h1>Study Hub</h1><p>High-yield cheat sheets, OSCE frameworks, and exam key vs. current guideline diffs — all linked to real questions.</p></div></div>';
   h += '<div class="pill-strip" style="margin-bottom:8px">' + tabs.map(function(t){ return '<button type="button" class="pill' + (appUI.studyTab === t[0] ? ' on' : '') + '" data-stab="' + t[0] + '">' + t[1] + '</button>'; }).join("") + '</div>';
 
   if(appUI.studyTab !== "err"){
     h += '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">'
        + '<div class="pill-strip">' + secs.map(function(s){ return '<button type="button" class="pill' + (appUI.studySec === s[0] ? ' on' : '') + '" data-ssec="' + s[0] + '">' + s[1] + '</button>'; }).join("") + '</div>'
-       + '<input type="search" class="input" id="studySearchInput" style="max-width:240px;margin-left:auto" placeholder="ค้นหาโพย / หัวข้อ..." value="' + E(appUI.studyQuery) + '"></div>';
+       + '<input type="search" class="input" id="studySearchInput" style="max-width:240px;margin-left:auto" placeholder="Filter sheets / topics…" value="' + E(appUI.studyQuery) + '"></div>';
   }
   var sq = (appUI.studyQuery || "").trim().toLowerCase();
 
@@ -2965,14 +3014,14 @@ async function renderStudyHub(root){
     }).forEach(function(c){
       h += '<div class="card cs-card"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap">'
          + secBadge(c.block) + '<span class="badge">' + E(c.id) + '</span>'
-         + '<button type="button" class="btn sm pri" style="margin-left:auto" data-study-deck="' + E((c.item_ids||[]).join(",")) + '" data-study-title="' + E(c.title) + '">ฝึกข้อสอบ (' + (c.item_ids||[]).length + ' ข้อ)</button></div>'
+         + '<button type="button" class="btn sm pri" style="margin-left:auto" data-study-deck="' + E((c.item_ids||[]).join(",")) + '" data-study-title="' + E(c.title) + '">Practice (' + (c.item_ids||[]).length + ' Qs)</button></div>'
          + '<div><h3 style="margin:0;font-size:15.5px">' + E(c.title) + '</h3><div style="font-size:12px;color:var(--muted)">' + E(c.subtitle) + '</div></div>';
       (c.sections || []).forEach(function(sec){
         h += '<div class="cs-sec-h">' + E(sec.heading) + '</div><div class="cs-rows">';
         (sec.rows || []).forEach(function(r){ h += '<div class="cs-row"><div class="lbl">' + E(r.label) + '</div><div class="val">' + E(r.value) + '</div><div class="nt">' + E(r.note) + '</div></div>'; });
         h += '</div>';
       });
-      h += '<div class="exp-card pearl"><b>Pearl:</b> ' + E(c.pearl) + '</div><div class="ref-line"><b>อ้างอิง:</b> ' + E(c.ref) + '</div></div>';
+      h += '<div class="exp-card pearl"><b>Pearl:</b> ' + E(c.pearl) + '</div><div class="ref-line"><b>Ref:</b> ' + E(c.ref) + '</div></div>';
     });
   }else if(appUI.studyTab === "fw"){
     (sm.frameworks || []).filter(function(f){
@@ -2981,17 +3030,17 @@ async function renderStudyHub(root){
       return true;
     }).forEach(function(f){
       h += '<div class="card fw-card"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
-         + secBadge(f.block) + '<span class="badge">' + E(f.category) + '</span><span class="badge hy">' + f.duration_min + ' นาที</span>'
+         + secBadge(f.block) + '<span class="badge">' + E(f.category) + '</span><span class="badge hy">' + f.duration_min + ' min</span>'
          + '<div style="margin-left:auto;display:flex;gap:6px">'
-         + '<button type="button" class="btn sm" data-fw-lab="' + E(f.id) + '">ซ้อมใน OSCE Lab</button>'
-         + '<button type="button" class="btn sm pri" data-study-deck="' + E((f.item_ids||[]).join(",")) + '" data-study-title="' + E(f.title) + '">ฝึกข้อสอบ (' + (f.item_ids||[]).length + ')</button></div></div>'
-         + '<h3 style="margin:0;font-size:15.5px">' + E(f.title) + '</h3><div style="font-size:12.5px;color:var(--muted)"><b>ใช้เมื่อ:</b> ' + E(f.when) + '</div>';
+         + '<button type="button" class="btn sm" data-fw-lab="' + E(f.id) + '">Drill in OSCE Lab</button>'
+         + '<button type="button" class="btn sm pri" data-study-deck="' + E((f.item_ids||[]).join(",")) + '" data-study-title="' + E(f.title) + '">Practice (' + (f.item_ids||[]).length + ')</button></div></div>'
+         + '<h3 style="margin:0;font-size:15.5px">' + E(f.title) + '</h3><div style="font-size:12.5px;color:var(--muted)"><b>When to use:</b> ' + E(f.when) + '</div>';
       (f.steps || []).forEach(function(st){
         h += '<div class="step-card"><b>' + E(st.step) + '</b><ul style="margin:5px 0 0 18px;padding:0;font-size:12.5px;color:var(--ink-2)">'
            + (st.points || []).map(function(p){ return '<li>' + E(p) + '</li>'; }).join("") + '</ul><div class="step-phrase">💬 "' + E(st.phrase) + '"</div></div>';
       });
-      if(f.pitfalls && f.pitfalls.length) h += '<div class="exp-card note"><b>ข้อพลาดที่ต้องระวัง:</b><br>' + f.pitfalls.map(function(p){ return "• " + E(p); }).join("<br>") + '</div>';
-      h += '<div class="ref-line"><b>อ้างอิง:</b> ' + E(f.ref) + '</div></div>';
+      if(f.pitfalls && f.pitfalls.length) h += '<div class="exp-card note"><b>Common pitfalls:</b><br>' + f.pitfalls.map(function(p){ return "• " + E(p); }).join("<br>") + '</div>';
+      h += '<div class="ref-line"><b>Ref:</b> ' + E(f.ref) + '</div></div>';
     });
   }else if(appUI.studyTab === "gd"){
     (sm.guideline_diffs || []).filter(function(g){
@@ -3001,34 +3050,34 @@ async function renderStudyHub(root){
     }).forEach(function(g){
       h += '<div class="card gd-card"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
          + secBadge(g.block) + '<span class="badge">' + E(g.id) + '</span>'
-         + '<button type="button" class="btn sm pri" style="margin-left:auto" data-study-deck="' + E((g.item_ids||[]).join(",")) + '" data-study-title="' + E(g.topic) + '">ทำข้อที่เกี่ยวข้อง (' + (g.item_ids||[]).length + ')</button></div>'
+         + '<button type="button" class="btn sm pri" style="margin-left:auto" data-study-deck="' + E((g.item_ids||[]).join(",")) + '" data-study-title="' + E(g.topic) + '">Linked Qs (' + (g.item_ids||[]).length + ')</button></div>'
          + '<h3 style="margin:0;font-size:15px">' + E(g.topic) + '</h3>'
-         + '<div class="diff-split"><div class="diff-col old"><b>แนวตอบข้อสอบ</b><br>' + E(g.exam_key) + '</div><div class="diff-col new"><b>Guideline ปัจจุบัน</b><br>' + E(g.current_guideline) + '</div></div>'
-         + '<div style="font-size:12.5px;color:var(--ink-2)"><b>ผลต่อการดูแลจริง:</b> ' + E(g.clinical_impact) + '</div>'
-         + '<div class="ref-line"><b>อ้างอิง:</b> ' + E(g.ref) + '</div></div>';
+         + '<div class="diff-split"><div class="diff-col old"><b>Exam Key</b><br>' + E(g.exam_key) + '</div><div class="diff-col new"><b>Current Guideline</b><br>' + E(g.current_guideline) + '</div></div>'
+         + '<div style="font-size:12.5px;color:var(--ink-2)"><b>Clinical impact:</b> ' + E(g.clinical_impact) + '</div>'
+         + '<div class="ref-line"><b>Ref:</b> ' + E(g.ref) + '</div></div>';
     });
   }else{
     var wrongIds = Object.keys(state.stats).filter(function(id){ return state.stats[id].r === "x" && stubById[id]; });
-    h += '<div class="sec-h">Error Log (ข้อที่เคยตอบผิด: ' + wrongIds.length + ' ข้อ)' + (wrongIds.length ? '<button type="button" class="btn sm pri right" id="errRetryAllBtn">ทำข้อผิดทั้งหมดใหม่</button>' : '') + '</div>';
-    if(!wrongIds.length){ h += '<div class="card" style="color:var(--muted)">ยังไม่มีข้อผิดในบันทึกค่ะ</div>'; }
+    h += '<div class="sec-h">Error Log (' + wrongIds.length + ' open mistakes)' + (wrongIds.length ? '<button type="button" class="btn sm pri right" id="errRetryAllBtn">Retry all mistakes</button>' : '') + '</div>';
+    if(!wrongIds.length){ h += '<div class="card" style="color:var(--muted)">No open mistakes yet — keep it up!</div>'; }
     else{
       wrongIds.slice(0, 30).forEach(function(id){
         var st = stubById[id];
         h += '<div class="card" style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:6px">'
            + secBadge(st.s) + '<b>' + E(st.id) + '</b> <span style="font-size:12.5px;color:var(--muted)">' + E(st.t || "") + '</span>'
-           + '<button type="button" class="btn sm" style="margin-left:auto" data-open-single="' + E(st.id) + '">เปิดทำใหม่</button></div>'
-           + '<input type="text" class="input" data-err-note="' + E(st.id) + '" placeholder="จดสาเหตุที่ผิด หรือจุดที่ต้องจำเพิ่ม..." value="' + E(state.errNotes[st.id] || "") + '"></div>';
+           + '<button type="button" class="btn sm" style="margin-left:auto" data-open-single="' + E(st.id) + '">Retry</button></div>'
+           + '<input type="text" class="input" data-err-note="' + E(st.id) + '" placeholder="Note why you missed it or key takeaway…" value="' + E(state.errNotes[st.id] || "") + '"></div>';
       });
     }
-    h += '<div class="sec-h">กระดานแจ้งแก้ข้อสอบ &amp; เสนอรูปภาพ <button type="button" class="btn sm pri right" id="newAppealBtn">+ แจ้งแก้ข้อสอบ</button></div><div id="appealsBoard">';
-    if(!state.appeals.length){ h += '<div class="card" style="color:var(--muted)">ยังไม่มีรายการแจ้งแก้' + (window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() ? ' (เชื่อมต่อกระดานกลาง Supabase แล้ว)' : ' (ข้อมูลบันทึกในเครื่องและพร้อมซิงก์ขึ้น Supabase)') + '</div>'; }
+    h += '<div class="sec-h">Appeals &amp; Image Suggestions <button type="button" class="btn sm pri right" id="newAppealBtn">+ Submit appeal</button></div><div id="appealsBoard">';
+    if(!state.appeals.length){ h += '<div class="card" style="color:var(--muted)">No appeals yet' + (window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() ? ' (connected to Supabase board)' : ' (saved locally)') + '</div>'; }
     else{
       state.appeals.forEach(function(ap){
         var voted = Boolean(state.upvoted[ap.id]);
         h += '<div class="card" style="margin-bottom:8px;display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0">'
            + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge warn">' + E(ap.issue_type) + '</span><b>' + E(ap.item_id) + '</b><span class="badge">' + E(ap.status || "open") + '</span></div>'
            + '<div style="font-size:13px;margin-top:5px">' + E(ap.note) + '</div>'
-           + (ap.ref_url ? '<div class="ref-line" style="margin-top:3px">อ้างอิง: ' + E(ap.ref_url) + '</div>' : '')
+           + (ap.ref_url ? '<div class="ref-line" style="margin-top:3px">Ref: ' + E(ap.ref_url) + '</div>' : '')
            + '</div><button type="button" class="btn sm' + (voted ? ' pri' : '') + '" data-upvote-ap="' + E(ap.id) + '">+1 (' + (ap.votes || 1) + ')</button></div>';
       });
     }
@@ -3041,7 +3090,7 @@ async function renderStudyHub(root){
     $("studySearchInput").onkeydown = function(e){ if(e.key === "Enter") renderStudyHub(root); };
   }
   root.querySelectorAll("[data-err-note]").forEach(function(inp){
-    inp.onchange = function(){ state.errNotes[inp.getAttribute("data-err-note")] = inp.value; saveState(false, true); toast("บันทึกโน้ตแล้ว"); };
+    inp.onchange = function(){ state.errNotes[inp.getAttribute("data-err-note")] = inp.value; saveState(false, true); toast("Note saved"); };
   });
   if(appUI.studyTab === "err" && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()){
     window.MDCU_CLOUD.fetchAppeals().then(function(r){
@@ -3057,14 +3106,14 @@ async function renderStudyHub(root){
       var box = $("appealsBoard");
       if(!box) return;
       if(!merged.length){
-        box.innerHTML = '<div class="card" style="color:var(--muted)">ยังไม่มีรายการแจ้งแก้ (เชื่อมต่อกระดานกลาง Supabase แล้ว)</div>';
+        box.innerHTML = '<div class="card" style="color:var(--muted)">No appeals yet (connected to Supabase board)</div>';
       }else{
         box.innerHTML = merged.map(function(ap){
           var voted = Boolean(state.upvoted[ap.id]);
           return '<div class="card" style="margin-bottom:8px;display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0">'
-            + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge warn">' + E(ap.issue_type) + '</span><b>' + E(ap.item_id) + '</b><span class="badge">' + E(ap.status || "open") + '</span><span style="font-size:11.5px;color:var(--muted)">โดย ' + E(ap.author_name || "ผู้ใช้งาน") + '</span></div>'
+            + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge warn">' + E(ap.issue_type) + '</span><b>' + E(ap.item_id) + '</b><span class="badge">' + E(ap.status || "open") + '</span><span style="font-size:11.5px;color:var(--muted)">by ' + E(ap.author_name || "User") + '</span></div>'
             + '<div style="font-size:13px;margin-top:5px">' + E(ap.note) + '</div>'
-            + (ap.ref_url ? '<div class="ref-line" style="margin-top:3px">อ้างอิง: ' + E(ap.ref_url) + '</div>' : '')
+            + (ap.ref_url ? '<div class="ref-line" style="margin-top:3px">Ref: ' + E(ap.ref_url) + '</div>' : '')
             + '</div><button type="button" class="btn sm' + (voted ? ' pri' : '') + '" data-upvote-ap="' + E(ap.id) + '">+1 (' + (ap.votes || 1) + ')</button></div>';
         }).join("");
       }
@@ -3072,12 +3121,58 @@ async function renderStudyHub(root){
   }
 }
 
-/* ==================== VIEW 7: STATS & WEAKNESS DASHBOARD ==================== */
+/* ==================== VIEW 7: STATS & ANALYTICS DASHBOARD ==================== */
+function computeDailyStats(){
+  var byDay = {};
+  var fmtKey = function(ts){
+    var d = new Date(ts);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  };
+  Object.keys(state.stats).forEach(function(id){
+    var s = state.stats[id];
+    if(!s || !s.t) return;
+    var k = fmtKey(s.t);
+    if(!byDay[k]) byDay[k] = { o:0, x:0, n:0 };
+    byDay[k].n++;
+    if(s.r === "o") byDay[k].o++; else byDay[k].x++;
+  });
+  var streak = 0;
+  var d = new Date(); d.setHours(12,0,0,0);
+  if(!byDay[fmtKey(d.getTime())]) d.setDate(d.getDate() - 1);
+  while(byDay[fmtKey(d.getTime())]){ streak++; d.setDate(d.getDate() - 1); }
+
+  var days14 = [];
+  var today = new Date(); today.setHours(12,0,0,0);
+  for(var i = 13; i >= 0; i--){
+    var dt = new Date(today.getTime() - i * 86400000);
+    var key = fmtKey(dt.getTime());
+    var rec = byDay[key] || { o:0, x:0, n:0 };
+    days14.push({ key: key, lbl: dt.getDate(), o: rec.o, x: rec.x, n: rec.n });
+  }
+  return { streak: streak, activeDays: Object.keys(byDay).length, days14: days14 };
+}
+
+function fmtRelativeTime(iso){
+  if(!iso) return "—";
+  var diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if(diff < 60) return "just now";
+  if(diff < 3600) return Math.floor(diff / 60) + "m ago";
+  if(diff < 86400) return Math.floor(diff / 3600) + "h ago";
+  return Math.floor(diff / 86400) + "d ago";
+}
+
 function renderStats(root){
   var allStubs = manifest.items || [];
   var agg = aggregateStubs(allStubs);
-  var wrongN = Object.keys(state.stats).filter(function(id){ return state.stats[id].r === "x" && stubById[id]; }).length;
+  var wrongIds = Object.keys(state.stats).filter(function(id){ return state.stats[id].r === "x" && stubById[id]; });
+  var wrongN = wrongIds.length;
   var dueSrs = countDueSRS();
+  var daily = computeDailyStats();
+  var hyStubs = allStubs.filter(function(st){ return st.hy >= 2; });
+  var hyAgg = aggregateStubs(hyStubs);
+  var totalStudySec = (state.sessions || []).reduce(function(a, s){ return a + (s.durSec || 0); }, 0);
+  var totalSessQs = (state.sessions || []).reduce(function(a, s){ return a + (s.total || 0); }, 0);
+  var avgPace = totalSessQs > 0 ? Math.round(totalStudySec / totalSessQs) : null;
 
   var weakChapters = [];
   BLOCK_ORDER.forEach(function(sec){
@@ -3088,91 +3183,127 @@ function renderStats(root){
   });
   weakChapters.sort(function(a,b){ return a.acc - b.acc || b.x - a.x; });
 
-  var h = '<div class="hero"><div><h1>สถิติ &amp; จุดอ่อนรายบทเรียน</h1><p>ติดตามความคืบหน้าทั้ง ' + manifest.totalItems + ' ข้อและดึงบทที่ยังไม่แม่นมาติวซ้ำได้ทันที</p></div></div>';
-  h += '<div class="hero-kpis">'
-     + '<div class="kpi"><div class="k">ครอบคลุม</div><div class="v">' + agg.seen + '<small>/' + agg.total + '</small></div></div>'
-     + '<div class="kpi"><div class="k">ความแม่นยำ</div><div class="v">' + (agg.acc === null ? '—' : agg.acc + '%') + '</div></div>'
-     + '<div class="kpi"><div class="k">ข้อต้องแก้ตัว</div><div class="v">' + wrongN + '</div></div>'
-     + '<div class="kpi"><div class="k">OSCE SR Due</div><div class="v">' + dueSrs + '</div></div></div>';
+  var h = '<div class="hero"><div><h1>Stats &amp; Analytics</h1><p>Track mastery across all ' + manifest.totalItems + ' questions, daily pace, and weak spots.</p></div>'
+        + '<button type="button" class="btn sm pri" id="statsToLbBtn">🏆 Leaderboard ›</button></div>';
 
-  h += '<div class="sec-h">ความเชี่ยวชาญราย Block</div><div class="card">';
+  h += '<div class="stat-grid-6">'
+     + '<div class="kpi"><div class="k">Coverage</div><div class="v">' + agg.seen + '<small>/' + agg.total + '</small></div><div class="s">' + (agg.total ? Math.round(agg.seen / agg.total * 100) : 0) + '% of bank</div></div>'
+     + '<div class="kpi"><div class="k">Accuracy</div><div class="v">' + (agg.acc === null ? '—' : agg.acc + '%') + '</div><div class="s">' + agg.o + ' correct · ' + agg.x + ' wrong</div></div>'
+     + '<div class="kpi"><div class="k">Study Streak</div><div class="v">' + daily.streak + '<small>d</small></div><div class="s">' + daily.activeDays + ' active days</div></div>'
+     + '<div class="kpi"><div class="k">Study Time</div><div class="v">' + fmtDurShort(totalStudySec) + '</div><div class="s">' + (avgPace !== null ? (avgPace + 's / question') : ((state.sessions || []).length + ' sessions')) + '</div></div>'
+     + '<div class="kpi"><div class="k">High-Yield (≥2)</div><div class="v">' + (hyAgg.acc === null ? '—' : hyAgg.acc + '%') + '</div><div class="s">' + hyAgg.seen + '/' + hyAgg.total + ' seen</div></div>'
+     + '<div class="kpi"><div class="k">Open Mistakes</div><div class="v">' + wrongN + '</div><div class="s">OSCE Due: ' + dueSrs + '</div></div>'
+     + '</div>';
+
+  // 14-day activity bar chart
+  var maxDay = Math.max(1, daily.days14.reduce(function(m, d){ return Math.max(m, d.n); }, 0));
+  var sum14 = daily.days14.reduce(function(a, d){ return a + d.n; }, 0);
+  h += '<div class="sec-h">Last 14 Days Activity <small>' + sum14 + ' questions answered</small></div><div class="card">'
+     + '<div class="act-chart">' + daily.days14.map(function(d){
+       var okH = d.n ? Math.round(d.o / maxDay * 100) : 0;
+       var noH = d.n ? Math.round(d.x / maxDay * 100) : 0;
+       return '<div class="act-col" title="' + d.key + ': ' + d.o + ' correct, ' + d.x + ' wrong">'
+         + '<span class="act-cnt">' + (d.n || '') + '</span>'
+         + '<div class="act-bars">'
+         + (noH ? '<i class="no" style="height:' + noH + '%"></i>' : '')
+         + (okH ? '<i class="ok" style="height:' + okH + '%"></i>' : '')
+         + '</div><span class="act-lbl">' + d.lbl + '</span></div>';
+     }).join("") + '</div></div>';
+
+  // Block mastery
+  h += '<div class="sec-h">Mastery by Block</div><div class="card">';
   BLOCK_ORDER.forEach(function(sec){
     var ba = aggregateStubs(stubsBySec[sec] || []);
     h += '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-2)">'
        + secBadge(sec) + statBarHTML(ba)
-       + '<span style="margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">' + ba.seen + '/' + ba.total + (ba.acc !== null ? ' · <b>' + ba.acc + '%</b>' : '') + '</span></div>';
+       + '<span style="margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">' + ba.seen + '/' + ba.total + (ba.acc !== null ? ' · <b>' + ba.acc + '%</b>' : '') + '</span>'
+       + '<button type="button" class="btn sm" data-drill-sec="' + E(sec) + '">Drill</button></div>';
   });
   h += '</div>';
 
-  h += '<div class="sec-h">บทเรียนที่ควรทบทวนก่อน</div><div class="card">';
+  // Breakdown by Question Type & Priority
+  var priRows = [
+    ["High-Yield (≥2 papers)", hyStubs],
+    ["Recent MDCU 75–78", allStubs.filter(function(st){ return ["78","77","76","75"].indexOf(st.co) !== -1; })],
+    ["With Clinical Images", allStubs.filter(function(st){ return st.img; })],
+    ["Guideline Diffs", allStubs.filter(function(st){ return st.split || (st.gd && st.gd.length); })],
+    ["MCQ", allStubs.filter(function(st){ return st.ty === "mcq"; })],
+    ["CRQ", allStubs.filter(function(st){ return st.ty === "crq"; })],
+    ["OSCE / MEQ", allStubs.filter(function(st){ return st.ty === "osce" || st.ty === "meq"; })]
+  ];
+  h += '<div class="sec-h">By Priority &amp; Format</div><div class="card">';
+  priRows.forEach(function(pr){
+    var pa = aggregateStubs(pr[1]);
+    h += '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:13px">'
+       + '<span style="min-width:145px;font-weight:600">' + E(pr[0]) + '</span>'
+       + statBarHTML(pa)
+       + '<span style="margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">' + pa.seen + '/' + pa.total + (pa.acc !== null ? ' · <b>' + pa.acc + '%</b>' : '') + '</span></div>';
+  });
+  h += '</div>';
+
+  // Weakest chapters
+  h += '<div class="sec-h">Chapters to Review First</div><div class="card">';
   if(!weakChapters.length){
-    h += '<div style="color:var(--muted);font-size:13px">เริ่มทำข้อสอบก่อน แล้วระบบจะจัดอันดับบทที่ควรติวเพิ่มให้ที่นี่ค่ะ</div>';
+    h += '<div style="color:var(--muted);font-size:13px">Start practicing questions and your weakest chapters will be ranked here automatically.</div>';
   }else{
     weakChapters.slice(0, 12).forEach(function(wc){
       h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-2)">'
          + secBadge(wc.sec)
          + '<span style="flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + E(wc.ch) + '</span>'
          + '<span class="badge ' + (wc.acc < 60 ? 'er' : 'ambu') + '">' + wc.acc + '% (' + wc.o + '/' + wc.seen + ')</span>'
-         + '<button type="button" class="btn sm" data-hm-ch="' + E(wc.key) + '">ติวบทนี้</button></div>';
+         + '<button type="button" class="btn sm" data-hm-ch="' + E(wc.key) + '">Practice</button></div>';
     });
   }
   h += '</div>';
 
-  if(state.sessions.length){
-    h += '<div class="sec-h">ประวัติการทำข้อสอบล่าสุด</div><div class="card">';
-    state.sessions.slice(0, 10).forEach(function(se){
-      var p = se.total ? Math.round(se.ok / se.total * 100) : 0;
-      h += '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:12.5px">'
-         + '<span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + E(se.title) + '</span>'
-         + '<span class="badge">' + se.ok + '/' + se.total + ' (' + p + '%)</span>'
-         + '<span style="color:var(--muted)">' + fmtDurShort(se.durSec) + '</span></div>';
+  // Most missed questions
+  if(wrongIds.length){
+    var missedSorted = wrongIds.map(function(id){ return { id:id, st:stubById[id], s:state.stats[id] }; })
+      .sort(function(a,b){ return (b.s.n || 0) - (a.s.n || 0) || (b.s.lastErr || 0) - (a.s.lastErr || 0); });
+    h += '<div class="sec-h">Open Mistakes <button type="button" class="btn sm pri right" id="errRetryAllBtn">Fix all (' + wrongIds.length + ')</button></div><div class="card">';
+    missedSorted.slice(0, 8).forEach(function(m){
+      h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:12.5px">'
+         + secBadge(m.st.s)
+         + '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>' + E(m.id) + '</b> · ' + E(m.st.t || m.st.snip || "") + '</span>'
+         + '<span class="badge er">×' + (m.s.n || 1) + '</span>'
+         + '<button type="button" class="btn sm" data-open-single="' + E(m.id) + '">Retry</button></div>';
     });
     h += '</div>';
   }
 
-  h += '<div class="sec-h">Leaderboard แบบเรียลไทม์ <button type="button" class="btn sm right" id="lbRefreshBtn">↻ รีเฟรช</button></div>'
-     + '<div class="card" id="lbBox" style="margin-bottom:14px"><div style="color:var(--muted);font-size:13px">กำลังโหลดอันดับจาก Supabase...</div></div>';
+  if(state.sessions.length){
+    h += '<div class="sec-h">Recent Sessions</div><div class="card">';
+    state.sessions.slice(0, 10).forEach(function(se){
+      var p = se.total ? Math.round(se.ok / se.total * 100) : 0;
+      h += '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:12.5px">'
+         + '<span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + E(se.title) + '</span>'
+         + '<span class="badge ' + (p >= 75 ? 'ambu' : (p < 50 ? 'er' : '')) + '">' + se.ok + '/' + se.total + ' (' + p + '%)</span>'
+         + '<span style="color:var(--muted);font-variant-numeric:tabular-nums">' + fmtDurShort(se.durSec) + '</span></div>';
+    });
+    h += '</div>';
+  }
 
-  h += '<div class="sec-h">สำรองข้อมูลความคืบหน้า</div>'
+  h += '<div class="sec-h">Progress Backup</div>'
      + '<div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
-     + '<button type="button" class="btn" id="expJsonBtn">ส่งออกความคืบหน้า (JSON)</button>'
-     + '<label class="btn" style="cursor:pointer">นำเข้าความคืบหน้า<input type="file" id="impJsonFile" accept="application/json" style="display:none"></label>'
+     + '<button type="button" class="btn" id="expJsonBtn">Export JSON</button>'
+     + '<label class="btn" style="cursor:pointer">Import JSON<input type="file" id="impJsonFile" accept="application/json" style="display:none"></label>'
      + '</div>';
 
   root.innerHTML = h;
   syncTimerDisplays();
-  function loadLeaderboard(){
-    var lb = $("lbBox");
-    if(!lb) return;
-    if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured())){
-      lb.innerHTML = '<div style="color:var(--muted);font-size:13px">ยังไม่ได้เชื่อมต่อ Supabase</div>';
-      return;
-    }
-    lb.innerHTML = '<div style="color:var(--muted);font-size:13px">กำลังโหลดอันดับ...</div>';
-    window.MDCU_CLOUD.fetchLeaderboard().then(function(r){
-      var box = $("lbBox");
-      if(!box || appUI.view !== "stats") return;
-      if(!r.ok){
-        box.innerHTML = '<div style="color:var(--no);font-size:13px">โหลดอันดับไม่สำเร็จ: ' + E(r.error || "ลองใหม่อีกครั้ง") + '</div>';
-        return;
-      }
-      if(!r.rows || !r.rows.length){
-        box.innerHTML = '<div style="color:var(--muted);font-size:13px">ยังไม่มีผู้ลงทะเบียนบน Leaderboard แตะปุ่ม "บัญชี" ด้านบนเพื่อสร้างชื่อเล่นแล้วมาขึ้นอันดับแรกได้เลยค่ะ</div>';
-        return;
-      }
-      var medal = function(n){ return n === 1 ? "🥇" : (n === 2 ? "🥈" : (n === 3 ? "🥉" : "#" + n)); };
-      box.innerHTML = r.rows.map(function(row){
-        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:13px">'
-          + '<span style="min-width:30px;font-weight:750;font-variant-numeric:tabular-nums">' + medal(row.rank) + '</span>'
-          + '<span style="flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + E(row.display_label) + '</span>'
-          + '<span class="badge ambu">' + E(row.accuracy) + '%</span>'
-          + '<span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">' + E(row.correct) + '/' + E(row.attempted) + ' ข้อ</span>'
-          + '</div>';
-      }).join("");
-    });
-  }
-  loadLeaderboard();
-  if($("lbRefreshBtn")) $("lbRefreshBtn").onclick = loadLeaderboard;
+  if($("statsToLbBtn")) $("statsToLbBtn").onclick = function(){ setView("leaderboard"); };
+  root.querySelectorAll("[data-drill-sec]").forEach(function(b){
+    b.onclick = function(){
+      var sec = b.getAttribute("data-drill-sec");
+      var list = (stubsBySec[sec] || []).slice().sort(function(x,y){
+        var ax = state.stats[x.id] && state.stats[x.id].r === "x" ? 0 : (!state.stats[x.id] ? 1 : 2);
+        var ay = state.stats[y.id] && state.stats[y.id].r === "x" ? 0 : (!state.stats[y.id] ? 1 : 2);
+        return ax - ay;
+      });
+      var ids = list.slice(0, 25).map(function(x){ return x.id; });
+      startDeckByIds(ids, sec + " Priority Drill", ids.length + " Qs · Wrong & unseen first", "study", 0);
+    };
+  });
   $("expJsonBtn").onclick = function(){
     var blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
     var url = URL.createObjectURL(blob);
@@ -3189,11 +3320,137 @@ function renderStats(root){
       try{
         var obj = JSON.parse(rd.result);
         state = Object.assign({}, DEFAULT_STATE, obj);
-        saveState(true); renderStats(root); toast("นำเข้าข้อมูลเรียบร้อย");
-      }catch(_){ toast("ไฟล์ JSON ไม่ถูกต้อง"); }
+        saveState(true, true); renderStats(root); toast("Progress imported");
+      }catch(_){ toast("Invalid JSON file"); }
     };
     rd.readAsText(file);
   };
+}
+
+/* ==================== VIEW 8: DEDICATED LEADERBOARD ==================== */
+function renderLeaderboardView(root){
+  var sortBy = appUI.lbSort || "score";
+  var signedIn = Boolean(state.profile && state.profile.username);
+  var agg = aggregateStubs(manifest.items || []);
+  var daily = computeDailyStats();
+  var totalBank = (manifest.items || []).length || 1747;
+
+  var h = '<div class="hero"><div><h1>Leaderboard</h1><p>Live Supabase rankings across MDCU AC — compare accuracy, volume, and bank coverage.</p></div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button type="button" class="btn sm" id="lbAccountBtn">' + (signedIn ? ('@' + E(state.profile.username)) : 'Sign in') + '</button>'
+        + '<button type="button" class="btn sm pri" id="lbRefreshPageBtn">↻ Refresh</button>'
+        + '</div></div>';
+
+  // User personal summary card
+  h += '<div class="resume-card" style="margin-bottom:14px"><div class="info"><div class="t">'
+     + (signedIn ? (E(state.profile.displayName || state.profile.username) + ' · Your live standing') : 'Join the Leaderboard')
+     + '</div><div class="m">'
+     + (signedIn
+       ? ('Accuracy: ' + (agg.acc === null ? '—' : agg.acc + '%') + ' · ' + agg.o + '/' + agg.seen + ' solved (' + Math.round(agg.seen / totalBank * 100) + '% bank) · ' + daily.streak + 'd streak')
+       : 'Create a nickname + 4-digit PIN (or choose Anonymous) to sync progress & appear on the board.')
+     + '</div></div><div class="acts">'
+     + (signedIn ? '<button type="button" class="btn sm pri" id="lbSyncMeBtn">↻ Sync now</button>' : '<button type="button" class="btn sm pri" id="lbJoinBtn">Create account</button>')
+     + '</div></div>';
+
+  h += '<div class="hero-kpis" id="lbKpis">'
+     + '<div class="kpi"><div class="k">Ranked Players</div><div class="v">—</div><div class="s">Active on board</div></div>'
+     + '<div class="kpi"><div class="k">Class Volume</div><div class="v">—</div><div class="s">Total answers</div></div>'
+     + '<div class="kpi"><div class="k">Class Avg Acc</div><div class="v">—</div><div class="s">Across players</div></div>'
+     + '<div class="kpi"><div class="k">Top Score</div><div class="v">—</div><div class="s">XP (Correct×10 + Acc)</div></div>'
+     + '</div>';
+
+  var sorts = [["score","Composite Score"],["accuracy","Accuracy %"],["attempted","Most Practiced"],["correct","Most Correct"]];
+  h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+     + '<div class="pill-strip">' + sorts.map(function(s){
+       return '<button type="button" class="pill' + (sortBy === s[0] ? ' on' : '') + '" data-lb-sort="' + s[0] + '">' + s[1] + '</button>';
+     }).join("") + '</div>'
+     + '<span style="font-size:12px;color:var(--muted)">Score = Correct × 10 + Accuracy %</span></div>';
+
+  h += '<div class="card" id="lbPageList"><div style="color:var(--muted);font-size:13px">Loading live rankings from Supabase…</div></div>';
+
+  root.innerHTML = h;
+  syncTimerDisplays();
+
+  if($("lbAccountBtn")) $("lbAccountBtn").onclick = openProfileModal;
+  if($("lbJoinBtn")) $("lbJoinBtn").onclick = openProfileModal;
+  if($("lbSyncMeBtn")){
+    $("lbSyncMeBtn").onclick = async function(){
+      $("lbSyncMeBtn").disabled = true; $("lbSyncMeBtn").textContent = "Syncing…";
+      var sr = await syncCloudNow(true);
+      $("lbSyncMeBtn").disabled = false; $("lbSyncMeBtn").textContent = "↻ Sync now";
+      toast(sr.ok ? "Synced with Supabase" : ("Sync failed: " + (sr.error || "")));
+      loadPageBoard();
+    };
+  }
+  root.querySelectorAll("[data-lb-sort]").forEach(function(b){
+    b.onclick = function(){ appUI.lbSort = b.getAttribute("data-lb-sort"); renderLeaderboardView(root); };
+  });
+
+  function loadPageBoard(){
+    var box = $("lbPageList");
+    if(!box) return;
+    if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured())){
+      box.innerHTML = '<div style="color:var(--muted);font-size:13px">Supabase is not configured.</div>';
+      return;
+    }
+    window.MDCU_CLOUD.fetchLeaderboard().then(function(r){
+      var el = $("lbPageList"), kpis = $("lbKpis");
+      if(!el || appUI.view !== "leaderboard") return;
+      if(!r.ok){
+        el.innerHTML = '<div style="color:var(--no);font-size:13px">Failed to load leaderboard: ' + E(r.error || "Please try again") + '</div>';
+        return;
+      }
+      var rows = (r.rows || []).map(function(row){
+        var att = Number(row.attempted) || 0;
+        var cor = Number(row.correct) || 0;
+        var acc = Number(row.accuracy) || 0;
+        var score = cor * 10 + Math.round(acc);
+        var cov = Math.round(att / totalBank * 100);
+        return Object.assign({}, row, { attempted: att, correct: cor, accuracy: acc, score: score, cov: cov });
+      });
+
+      if(kpis){
+        var totVol = rows.reduce(function(a,x){ return a + x.attempted; }, 0);
+        var totCor = rows.reduce(function(a,x){ return a + x.correct; }, 0);
+        var avgAcc = totVol ? Math.round(totCor / totVol * 100) : null;
+        var topSc = rows.reduce(function(m,x){ return Math.max(m, x.score); }, 0);
+        kpis.innerHTML = ''
+          + '<div class="kpi"><div class="k">Ranked Players</div><div class="v">' + rows.length + '</div><div class="s">Active on board</div></div>'
+          + '<div class="kpi"><div class="k">Class Volume</div><div class="v">' + totVol + '</div><div class="s">Total answers</div></div>'
+          + '<div class="kpi"><div class="k">Class Avg Acc</div><div class="v">' + (avgAcc === null ? '—' : avgAcc + '%') + '</div><div class="s">' + totCor + ' correct</div></div>'
+          + '<div class="kpi"><div class="k">Top Score</div><div class="v">' + (rows.length ? topSc : '—') + '</div><div class="s">XP (Correct×10 + Acc)</div></div>';
+      }
+
+      if(!rows.length){
+        el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:6px 0">No ranked players yet — tap Account above to create your nickname and claim #1!</div>';
+        return;
+      }
+
+      rows.sort(function(a, b){
+        if(sortBy === "accuracy") return b.accuracy - a.accuracy || b.attempted - a.attempted;
+        if(sortBy === "attempted") return b.attempted - a.attempted || b.accuracy - a.accuracy;
+        if(sortBy === "correct") return b.correct - a.correct || b.accuracy - a.accuracy;
+        return b.score - a.score || b.accuracy - a.accuracy;
+      });
+
+      var myLabel = signedIn ? (state.profile.displayName || state.profile.username) : "";
+      var medal = function(n){ return n === 1 ? "🥇" : (n === 2 ? "🥈" : (n === 3 ? "🥉" : "#" + n)); };
+      el.innerHTML = rows.map(function(row, idx){
+        var isMe = Boolean(signedIn && state.profile.visibility === "public" && row.display_label === myLabel);
+        var accCls = row.accuracy >= 75 ? "ambu" : (row.accuracy < 50 ? "er" : "");
+        return '<div class="lb-row' + (isMe ? ' me' : '') + '">'
+          + '<div class="lb-rk">' + medal(idx + 1) + '</div>'
+          + '<div class="lb-name"><div class="nm">' + E(row.display_label) + (isMe ? ' <span class="badge hy">You</span>' : '') + '</div>'
+          + '<div class="sub">' + row.correct + '/' + row.attempted + ' Qs · ' + row.cov + '% bank · Active ' + fmtRelativeTime(row.updated_at) + '</div></div>'
+          + '<div class="lb-metrics">'
+          + '<span class="badge ' + accCls + '">' + row.accuracy + '%</span>'
+          + '<span class="badge" style="font-variant-numeric:tabular-nums">' + row.score + ' XP</span>'
+          + '</div></div>';
+      }).join("");
+    });
+  }
+  loadPageBoard();
+  if($("lbRefreshPageBtn")) $("lbRefreshPageBtn").onclick = loadPageBoard;
 }
 
 /* ==================== SETTINGS MODAL (AC.html IMG_0204–0206 EXACT!) ==================== */
@@ -3213,10 +3470,10 @@ function openSettingsModal(){
     + '<div class="set-sub">Answering</div>'
     + sw("swAdv", "Auto-advance", "Turn off to read the explanation first", P.autoAdvance)
     + sw("swRetry", "Retry until correct", "Keep picking after a wrong answer. Score counts your first try.", P.retryUntilCorrect)
-    + sw("swTimer", "Show timer", "ปิดจับเวลาได้ — ซ่อนและหยุดตัวจับเวลาในหน้าทำข้อสอบ", P.showTimer)
-    + sw("swShuf", "Shuffle choices", "สลับลำดับตัวเลือกอัตโนมัติในชุดใหม่", P.shuffleChoices)
-    + sw("swKw", "Highlight keywords", "เปิดไฮไลต์คำสำคัญในโจทย์อัตโนมัติ (แนะนำปิดไว้)", P.kwDefault)
-    + sw("swMute", "Mute OSCE bell", "ปิดเสียงกริ่งเตือน 5 นาทีใน OSCE Lab", P.muteBell)
+    + sw("swTimer", "Show timer", "Hide & disable the session and question timers", P.showTimer)
+    + sw("swShuf", "Shuffle choices", "Randomize choice order in new sets", P.shuffleChoices)
+    + sw("swKw", "Highlight keywords", "Auto-highlight stem keywords (recommended off)", P.kwDefault)
+    + sw("swMute", "Mute OSCE bell", "Silence the 5-minute bell tone in OSCE Lab", P.muteBell)
 
     + '<div class="set-sub">Appearance</div>'
     + '<div class="seg">'
@@ -3239,7 +3496,7 @@ function openSettingsModal(){
     + '<button type="button" data-set-ts="2" aria-pressed="' + (tsize === "2") + '">Large</button>'
     + '<button type="button" data-set-ts="3" aria-pressed="' + (tsize === "3") + '">Extra large</button>'
     + '</div>'
-    + '<div class="ts-prev" aria-hidden="true"><div class="tp-q">ผู้ป่วยชายอายุ 25 ปี BP 80/50 mmHg, PR 130/min การจัดการที่เหมาะสมที่สุดคือข้อใด</div><div class="tp-o"><span>A</span>Needle decompression</div></div>'
+    + '<div class="ts-prev" aria-hidden="true"><div class="tp-q">25-year-old man, BP 80/50 mmHg, PR 130/min, absent breath sounds on right. Most appropriate immediate management?</div><div class="tp-o"><span>A</span>Needle decompression</div></div>'
 
     + '<div class="set-sub">Data</div>'
     + '<div class="hold-box" id="rsBox">'
@@ -3319,7 +3576,7 @@ function openSettingsModal(){
       saveState(true);
       box.classList.remove("undoing");
       render();
-      toast("กู้คืนข้อมูลเรียบร้อยแล้ว");
+      toast("Data restored");
     };
   })();
 }
@@ -3374,7 +3631,7 @@ $("lightbox").onclick = function(e){ if(e.target === $("lightbox") || e.target =
 function openAnswerGridModal(){
   var q = appUI.quiz; if(!q) return;
   var isExamLive = (q.mode === "exam" && !q.submitted);
-  var h = '<div class="sheet-head"><h3>ตารางข้อสอบ (' + q.items.length + ' ข้อ)</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div><div class="ans-grid">';
+  var h = '<div class="sheet-head"><h3>Question Grid (' + q.items.length + ' Qs)</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div><div class="ans-grid">';
   q.items.forEach(function(it, idx){
     var st = q.ans[it.id] || {};
     var cls = "agbtn" + (idx === q.pos ? " cur" : "") + (state.flags[it.id] ? " f" : "");
@@ -3389,37 +3646,37 @@ async function openGuidelineQuickModal(gdId, item){
   var sm = await ensureStudyModules();
   var g = (gdId && gdById[gdId]) || (sm.guideline_diffs || []).find(function(x){ return (x.item_ids || []).indexOf(item.id) !== -1; });
   if(!g){
-    openModal('<div class="sheet-head"><h3>หมายเหตุความต่าง Guideline</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div><div style="font-size:13.5px;line-height:1.6">' + fmtInline(item.note || "") + '</div>');
+    openModal('<div class="sheet-head"><h3>Guideline Update Note</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div><div style="font-size:13.5px;line-height:1.6">' + fmtInline(item.note || "") + '</div>');
     return;
   }
   openModal('<div class="sheet-head"><h3>' + E(g.topic) + '</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
-    + '<div class="diff-col old" style="margin-bottom:8px"><b>ตอบข้อสอบ</b><br>' + E(g.exam_key) + '</div>'
-    + '<div class="diff-col new" style="margin-bottom:8px"><b>Guideline ปัจจุบัน</b><br>' + E(g.current_guideline) + '</div>'
-    + '<div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px"><b>ผลต่อการดูแลจริง:</b> ' + E(g.clinical_impact) + '</div>'
-    + '<div class="ref-line"><b>อ้างอิง:</b> ' + E(g.ref) + '</div>');
+    + '<div class="diff-col old" style="margin-bottom:8px"><b>Exam Key</b><br>' + E(g.exam_key) + '</div>'
+    + '<div class="diff-col new" style="margin-bottom:8px"><b>Current Guideline</b><br>' + E(g.current_guideline) + '</div>'
+    + '<div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px"><b>Clinical impact:</b> ' + E(g.clinical_impact) + '</div>'
+    + '<div class="ref-line"><b>Ref:</b> ' + E(g.ref) + '</div>');
 }
 
 function openAppealModal(defaultItemId){
-  var h = '<div class="sheet-head"><h3>แจ้งแก้ข้อสอบ / เสนอภาพประกอบ</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
+  var h = '<div class="sheet-head"><h3>Report Issue / Suggest Figure</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
     + '<div style="display:flex;flex-direction:column;gap:9px">'
-    + '<input type="text" class="input" id="apItemId" placeholder="รหัสข้อ (เช่น S07-TR-02)" value="' + E(defaultItemId || "") + '">'
-    + '<select class="select" id="apIssueType"><option value="เฉลยคลาดเคลื่อน">เฉลยคลาดเคลื่อน</option><option value="อยากให้เพิ่มรายละเอียดเฉลย">อยากให้เพิ่มรายละเอียดเฉลย</option><option value="Guideline อัปเดต">Guideline อัปเดต</option><option value="ขอเพิ่ม/เปลี่ยนรูปภาพ">ขอเพิ่ม/เปลี่ยนรูปภาพ</option><option value="พิมพ์ผิด/โจทย์ขาด">พิมพ์ผิด/โจทย์ขาด</option></select>'
-    + '<textarea class="textarea" id="apNote" placeholder="อธิบายเหตุผล จุดที่เสนอแก้ หรือระบุแหล่งอ้างอิง..."></textarea>'
-    + '<input type="text" class="input" id="apRef" placeholder="แหล่งอ้างอิง (ถ้ามี เช่น AHA 2025)">'
-    + '<button type="button" class="btn pri" id="apSubmitBtn">บันทึกคำร้อง</button></div>';
+    + '<input type="text" class="input" id="apItemId" placeholder="Item ID (e.g. S07-TR-02)" value="' + E(defaultItemId || "") + '">'
+    + '<select class="select" id="apIssueType"><option value="Key discrepancy">Key discrepancy</option><option value="Expand explanation">Expand explanation</option><option value="Guideline update">Guideline update</option><option value="Add / replace image">Add / replace image</option><option value="Typo / missing stem">Typo / missing stem</option></select>'
+    + '<textarea class="textarea" id="apNote" placeholder="Describe the issue, suggested edit, or source…"></textarea>'
+    + '<input type="text" class="input" id="apRef" placeholder="Reference (optional, e.g. AHA 2025)">'
+    + '<button type="button" class="btn pri" id="apSubmitBtn">Submit appeal</button></div>';
   openModal(h);
   $("apSubmitBtn").onclick = async function(){
     var iid = $("apItemId").value.trim() || "GENERAL", note = $("apNote").value.trim();
-    if(!note){ toast("กรุณากรอกรายละเอียดก่อนนะคะ"); return; }
+    if(!note){ toast("Please enter details first"); return; }
     var ap = {
       id: "ap_" + Date.now(), item_id: iid, issue_type: $("apIssueType").value,
       note: note, ref_url: $("apRef").value.trim(),
-      author_name: (state.profile && state.profile.displayName) || "ผู้ใช้งาน",
+      author_name: (state.profile && state.profile.displayName) || "User",
       votes: 1, status: "open", created_at: new Date().toISOString()
     };
     state.appeals.unshift(ap); state.upvoted[ap.id] = 1; saveState(true);
     if(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()) await window.MDCU_CLOUD.submitAppeal(ap);
-    closeModal(); toast("บันทึกคำร้องเข้ากระดานแล้วค่ะ");
+    closeModal(); toast("Appeal posted to board");
     if(appUI.view === "study") renderStudyHub($("viewRoot"));
   };
 }
@@ -3428,34 +3685,34 @@ function openProfileModal(){
   var prof = state.profile || { username:"", displayName:"", visibility:"public" };
   var signedIn = Boolean(state.profile && state.profile.username);
   var cloudReady = window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured();
-  var h = '<div class="sheet-head"><h3>บัญชีผู้ใช้ · ซิงก์ · Leaderboard</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
+  var h = '<div class="sheet-head"><h3>Account · Cloud Sync · Leaderboard</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
     + '<div class="exp-card" style="margin-bottom:10px">'
-    + (cloudReady ? '<span class="badge ambu">Supabase เชื่อมต่อแล้ว</span>' : '<span class="badge warn">โหมด Local-First (พร้อมเชื่อม Supabase)</span>')
+    + (cloudReady ? '<span class="badge ambu">Supabase Connected</span>' : '<span class="badge warn">Local-First Mode</span>')
     + (signedIn ? ' <span class="badge">@' + E(prof.username) + '</span>' : '')
-    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">ตั้งชื่อเล่นและรหัส 4 หลักเพื่อซิงก์ความคืบหน้าข้ามอุปกรณ์อัตโนมัติ (มือถือ · แท็บเล็ต · คอม) โดยไม่ต้องใช้อีเมล</div></div>'
+    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">Pick a username &amp; 4-digit PIN to auto-sync progress across phone, tablet, Mac, and Obsidian — no email required.</div></div>'
     + '<div style="display:flex;flex-direction:column;gap:8px">'
-    + '<input type="text" class="input" id="profUser" placeholder="Username (ภาษาอังกฤษตัวเล็ก)" value="' + E(prof.username) + '">'
-    + '<input type="password" class="input" id="profPin" maxlength="4" inputmode="numeric" placeholder="รหัส PIN 4 หลัก">'
-    + '<input type="text" class="input" id="profName" placeholder="ชื่อที่แสดงบน Leaderboard" value="' + E(prof.displayName) + '">'
-    + '<select class="select" id="profVis"><option value="public"' + (prof.visibility==="public"?' selected':'') + '>เปิดเผยชื่อบน Leaderboard</option>'
-    + '<option value="anon"' + (prof.visibility==="anon"?' selected':'') + '>แสดงคะแนนแบบไม่ระบุตัวตน</option>'
-    + '<option value="hidden"' + (prof.visibility==="hidden"?' selected':'') + '>ซ่อนจาก Leaderboard</option></select>'
-    + '<button type="button" class="btn pri" id="profSaveBtn">' + (signedIn ? 'บันทึก / เข้าสู่ระบบและซิงก์' : 'เข้าสู่ระบบ / สมัครและซิงก์') + '</button>'
-    + (signedIn && cloudReady ? '<div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" id="profSyncNowBtn">↻ ซิงก์ตอนนี้</button><button type="button" class="btn" id="profSignOutBtn">ออกจากระบบ</button></div>' : '')
+    + '<input type="text" class="input" id="profUser" placeholder="Username (lowercase letters/numbers)" value="' + E(prof.username) + '">'
+    + '<input type="password" class="input" id="profPin" maxlength="4" inputmode="numeric" placeholder="4-digit PIN">'
+    + '<input type="text" class="input" id="profName" placeholder="Display name on Leaderboard" value="' + E(prof.displayName) + '">'
+    + '<select class="select" id="profVis"><option value="public"' + (prof.visibility==="public"?' selected':'') + '>Show display name on Leaderboard</option>'
+    + '<option value="anon"' + (prof.visibility==="anon"?' selected':'') + '>Show anonymously on Leaderboard</option>'
+    + '<option value="hidden"' + (prof.visibility==="hidden"?' selected':'') + '>Hide from Leaderboard</option></select>'
+    + '<button type="button" class="btn pri" id="profSaveBtn">' + (signedIn ? 'Save / Sign in & Sync' : 'Sign in / Register & Sync') + '</button>'
+    + (signedIn && cloudReady ? '<div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" id="profSyncNowBtn">↻ Sync now</button><button type="button" class="btn" id="profSignOutBtn">Sign out</button></div>' : '')
     + '</div>';
   openModal(h);
   $("profSaveBtn").onclick = async function(){
     var u = $("profUser").value.trim().toLowerCase(), pin = $("profPin").value.trim(), dn = $("profName").value.trim() || u, vis = $("profVis").value;
-    if(!u){ toast("กรุณากรอก Username"); return; }
-    if(!/^[a-z0-9._-]{2,24}$/.test(u)){ toast("Username ใช้ภาษาอังกฤษตัวเล็ก ตัวเลข หรือ . _ - (2–24 ตัว)"); return; }
-    if(cloudReady && !/^\d{4}$/.test(pin)){ toast("กรุณากรอก PIN ตัวเลข 4 หลัก"); return; }
+    if(!u){ toast("Please enter a username"); return; }
+    if(!/^[a-z0-9._-]{2,24}$/.test(u)){ toast("Username: 2–24 lowercase letters, numbers, or . _ -"); return; }
+    if(cloudReady && !/^\d{4}$/.test(pin)){ toast("Please enter a 4-digit numeric PIN"); return; }
     $("profSaveBtn").disabled = true;
-    $("profSaveBtn").textContent = "กำลังเชื่อมต่อ...";
+    $("profSaveBtn").textContent = "Connecting…";
     var res = await window.MDCU_CLOUD.signInOrRegister(u, pin || "0000", dn, vis);
     if(!res.ok){
       $("profSaveBtn").disabled = false;
-      $("profSaveBtn").textContent = signedIn ? "บันทึก / เข้าสู่ระบบและซิงก์" : "เข้าสู่ระบบ / สมัครและซิงก์";
-      toast(res.error || "เข้าสู่ระบบไม่สำเร็จ");
+      $("profSaveBtn").textContent = signedIn ? "Save / Sign in & Sync" : "Sign in / Register & Sync";
+      toast(res.error || "Sign-in failed");
       return;
     }
     state.profile = res.profile;
@@ -3464,20 +3721,22 @@ function openProfileModal(){
     if(cloudReady){
       var sr = await syncCloudNow(true);
       closeModal();
-      toast(sr.ok ? (res.isExisting ? "เข้าสู่ระบบและซิงก์ความคืบหน้าเรียบร้อย" : "สร้างบัญชีและซิงก์ความคืบหน้าเรียบร้อย") : ("เข้าสู่ระบบแล้ว แต่ซิงก์ติดขัด: " + (sr.error || "")));
+      toast(sr.ok ? (res.isExisting ? "Signed in & progress synced" : "Account created & synced") : ("Signed in, sync warning: " + (sr.error || "")));
+      if(appUI.view === "leaderboard") renderLeaderboardView($("viewRoot"));
     }else{
       closeModal();
-      toast("บันทึกโปรไฟล์ในเครื่องแล้ว");
+      toast("Profile saved locally");
     }
   };
   if($("profSyncNowBtn")){
     $("profSyncNowBtn").onclick = async function(){
       $("profSyncNowBtn").disabled = true;
-      $("profSyncNowBtn").textContent = "กำลังซิงก์...";
+      $("profSyncNowBtn").textContent = "Syncing…";
       var sr = await syncCloudNow(true);
       $("profSyncNowBtn").disabled = false;
-      $("profSyncNowBtn").textContent = "↻ ซิงก์ตอนนี้";
-      toast(sr.ok ? "ซิงก์ข้อมูลกับ Supabase เรียบร้อยแล้ว" : ("ซิงก์ไม่สำเร็จ: " + (sr.error || "")));
+      $("profSyncNowBtn").textContent = "↻ Sync now";
+      toast(sr.ok ? "Synced with Supabase" : ("Sync failed: " + (sr.error || "")));
+      if(appUI.view === "leaderboard") renderLeaderboardView($("viewRoot"));
     };
   }
   if($("profSignOutBtn")){
@@ -3486,7 +3745,8 @@ function openProfileModal(){
       saveState(true);
       updateProfileBadge();
       closeModal();
-      toast("ออกจากระบบแล้ว (ข้อมูลในเครื่องยังอยู่ครบ)");
+      toast("Signed out (local progress kept)");
+      if(appUI.view === "leaderboard") renderLeaderboardView($("viewRoot"));
     };
   }
 }
@@ -3511,18 +3771,18 @@ $("cmdClose").onclick = closeCmdPalette;
 async function renderCmdResults(qRaw){
   var q = qRaw.trim().toLowerCase(), sm = await ensureStudyModules(), items = [];
   if(!q){
-    (manifest.papers || []).slice(0, 5).forEach(function(p){ items.push({ kind:"paper", id:p.sid, title:p.paper || p.sid, sub:"ฉบับข้อสอบ · " + p.count + " ข้อ" }); });
-    Object.keys(chapterByKey).slice(0, 5).forEach(function(k){ var c = chapterByKey[k]; items.push({ kind:"ch", id:k, title:c.ch, sub:"บทเรียน · " + SEC_META[c.sec].short + " · " + c.stubs.length + " ข้อ" }); });
-    (sm.cheat_sheets || []).slice(0, 4).forEach(function(c){ items.push({ kind:"cs", id:c.id, title:c.title, sub:"โพย · " + c.block }); });
+    (manifest.papers || []).slice(0, 5).forEach(function(p){ items.push({ kind:"paper", id:p.sid, title:p.paper || p.sid, sub:"Paper · " + p.count + " Qs" }); });
+    Object.keys(chapterByKey).slice(0, 5).forEach(function(k){ var c = chapterByKey[k]; items.push({ kind:"ch", id:k, title:c.ch, sub:"Chapter · " + SEC_META[c.sec].short + " · " + c.stubs.length + " Qs" }); });
+    (sm.cheat_sheets || []).slice(0, 4).forEach(function(c){ items.push({ kind:"cs", id:c.id, title:c.title, sub:"Sheet · " + c.block }); });
   }else{
     Object.keys(chapterByKey).forEach(function(k){
       var c = chapterByKey[k];
-      if((c.ch + " " + c.sec).toLowerCase().indexOf(q) !== -1) items.push({ kind:"ch", id:k, title:c.ch, sub:"บทเรียน · " + SEC_META[c.sec].short + " · " + c.stubs.length + " ข้อ" });
+      if((c.ch + " " + c.sec).toLowerCase().indexOf(q) !== -1) items.push({ kind:"ch", id:k, title:c.ch, sub:"Chapter · " + SEC_META[c.sec].short + " · " + c.stubs.length + " Qs" });
     });
-    (manifest.papers || []).forEach(function(p){ if((p.paper + " " + p.sid).toLowerCase().indexOf(q) !== -1) items.push({ kind:"paper", id:p.sid, title:p.paper || p.sid, sub:"ฉบับข้อสอบ · " + p.count + " ข้อ" }); });
-    (sm.cheat_sheets || []).forEach(function(c){ if((c.title + " " + c.subtitle + " " + (c.tags||[]).join(" ")).toLowerCase().indexOf(q) !== -1) items.push({ kind:"cs", id:c.id, title:c.title, sub:"โพยสรุป · " + c.block }); });
-    (sm.frameworks || []).forEach(function(f){ if((f.title + " " + f.when).toLowerCase().indexOf(q) !== -1) items.push({ kind:"fw", id:f.id, title:f.title, sub:"โครงตอบ OSCE · " + f.category }); });
-    (sm.guideline_diffs || []).forEach(function(g){ if((g.topic + " " + g.current_guideline).toLowerCase().indexOf(q) !== -1) items.push({ kind:"gd", id:g.id, title:g.topic, sub:"Guideline ใหม่ · " + g.block }); });
+    (manifest.papers || []).forEach(function(p){ if((p.paper + " " + p.sid).toLowerCase().indexOf(q) !== -1) items.push({ kind:"paper", id:p.sid, title:p.paper || p.sid, sub:"Paper · " + p.count + " Qs" }); });
+    (sm.cheat_sheets || []).forEach(function(c){ if((c.title + " " + c.subtitle + " " + (c.tags||[]).join(" ")).toLowerCase().indexOf(q) !== -1) items.push({ kind:"cs", id:c.id, title:c.title, sub:"Cheat Sheet · " + c.block }); });
+    (sm.frameworks || []).forEach(function(f){ if((f.title + " " + f.when).toLowerCase().indexOf(q) !== -1) items.push({ kind:"fw", id:f.id, title:f.title, sub:"OSCE Framework · " + f.category }); });
+    (sm.guideline_diffs || []).forEach(function(g){ if((g.topic + " " + g.current_guideline).toLowerCase().indexOf(q) !== -1) items.push({ kind:"gd", id:g.id, title:g.topic, sub:"Guideline Update · " + g.block }); });
     (manifest.items || []).forEach(function(st){
       if(items.length >= 28) return;
       if((st.id + " " + (st.t || "") + " " + (st.snip || "")).toLowerCase().indexOf(q) !== -1) items.push({ kind:"item", id:st.id, title:st.id + " · " + (st.t || ""), sub:st.snip || "" });
@@ -3532,7 +3792,7 @@ async function renderCmdResults(qRaw){
     return '<button type="button" class="pal-item" data-cmd-k="' + x.kind + '" data-cmd-id="' + E(x.id) + '">'
       + '<span class="badge">' + E(x.kind.toUpperCase()) + '</span>'
       + '<div class="ptx"><div class="pt">' + E(x.title) + '</div><div class="ps">' + E(x.sub) + '</div></div></button>';
-  }).join("") || '<div style="padding:18px;text-align:center;color:var(--muted)">ไม่พบผลลัพธ์ที่ตรงกัน</div>';
+  }).join("") || '<div style="padding:18px;text-align:center;color:var(--muted)">No matching results</div>';
 }
 $("cmdInput").oninput = function(e){ renderCmdResults(e.target.value); };
 $("cmdList").onclick = function(e){
@@ -3541,7 +3801,7 @@ $("cmdList").onclick = function(e){
   closeCmdPalette();
   if(k === "paper") startPaper(id);
   else if(k === "ch") startChapter(id);
-  else if(k === "item") startDeckByIds([id], "ค้นหา: " + id, "1 ข้อ", "study", 0);
+  else if(k === "item") startDeckByIds([id], "Search: " + id, "1 Q", "study", 0);
   else if(k === "cs" || k === "fw" || k === "gd"){ appUI.studyTab = k; appUI.studyQuery = id; setView("study"); }
 };
 
@@ -3577,15 +3837,15 @@ $("viewRoot").onclick = function(e){
     if(bid === "qaStudyBtn"){ setView("study"); return; }
     if(bid === "qaDueBtn"){
       var due = getDueQuestionIds();
-      if(due.length) startDeckByIds(shuffle(due), "Due today", due.length + " ข้อ · spaced 1/3/7/21d", "study", 0);
+      if(due.length) startDeckByIds(shuffle(due), "Due today", due.length + " Qs · spaced 1/3/7/21d", "study", 0);
       else{
         var hy = (manifest.items || []).filter(function(st){ return st.hy >= 2; }).map(function(st){ return st.id; });
-        startDeckByIds(shuffle(hy), "High-Yield ออกซ้ำ ≥2 ฉบับ", hy.length + " ข้อ · เน้นออกซ้ำบ่อย", "study", 0);
+        startDeckByIds(shuffle(hy), "High-Yield (≥2 papers)", hy.length + " Qs · Most repeated", "study", 0);
       }
       return;
     }
     if(bid === "resumeBtn"){ resumeSavedDeck(); return; }
-    if(bid === "discardResumeBtn"){ state.activeDeck = null; saveState(true); render(); toast("ล้างเซสชันค้างแล้ว"); return; }
+    if(bid === "discardResumeBtn"){ state.activeDeck = null; saveState(true); render(); toast("Active set cleared"); return; }
 
     // Bank buttons
     if(bid === "bfResetBtn"){
@@ -3595,13 +3855,13 @@ $("viewRoot").onclick = function(e){
     if(bid === "bfStartBtn"){
       var m1 = getFilteredStubs(), lim1 = appUI.bankFilter.limit || m1.length;
       var ids1 = m1.slice(0, lim1).map(function(x){ return x.id; });
-      startDeckByIds(ids1, "ชุดฝึกคัดกรอง", ids1.length + " ข้อ", "study", 0); return;
+      startDeckByIds(ids1, "Custom Practice Set", ids1.length + " Qs", "study", 0); return;
     }
     if(bid === "bfExamBtn"){
       var m2 = getFilteredStubs(), lim2 = appUI.bankFilter.limit || m2.length;
       var ids2 = m2.slice(0, lim2).map(function(x){ return x.id; });
       var useLimit = state.prefs.showTimer ? ids2.length * 75 : 0;
-      startDeckByIds(ids2, "สอบคัดกรอง", ids2.length + " ข้อ · เฉลยเมื่อส่ง", "exam", useLimit); return;
+      startDeckByIds(ids2, "Custom Exam", ids2.length + " Qs · Graded on submit", "exam", useLimit); return;
     }
 
     // Mock switches & launchers
@@ -3640,7 +3900,7 @@ $("viewRoot").onclick = function(e){
       if(bid === "toggleRetryInline"){
         state.prefs.retryUntilCorrect = !state.prefs.retryUntilCorrect;
         saveState();
-        toast(state.prefs.retryUntilCorrect ? "เปิดโหมด Retry until correct" : "เปลี่ยนเป็นโหมดเฉลยทันทีเมื่อตอบ");
+        toast(state.prefs.retryUntilCorrect ? "Retry until correct ON" : "Instant reveal mode ON");
         renderQuiz($("viewRoot")); return;
       }
       if(bid === "toggleExpAllBtn"){
@@ -3657,7 +3917,7 @@ $("viewRoot").onclick = function(e){
       if(bid === "wCheckBtn"){
         var isExamLive = (q.mode === "exam" && !q.submitted);
         if(isExamLive){
-          toast("บันทึกคำตอบแล้ว");
+          toast("Answer saved");
           if(q.pos < q.items.length - 1){ q.pos++; persistActiveDeck(); renderQuiz($("viewRoot")); $("mainView").scrollTop = 0; }
           return;
         }
@@ -3672,7 +3932,7 @@ $("viewRoot").onclick = function(e){
     // Study Hub error log buttons
     if(bid === "errRetryAllBtn"){
       var wIds = Object.keys(state.stats).filter(function(id){ return state.stats[id].r === "x" && stubById[id]; });
-      startDeckByIds(shuffle(wIds), "แก้ตัวข้อผิดทั้งหมด", wIds.length + " ข้อ", "study", 0); return;
+      startDeckByIds(shuffle(wIds), "Fix Open Mistakes", wIds.length + " Qs", "study", 0); return;
     }
     if(bid === "newAppealBtn"){ openAppealModal(""); return; }
   }
@@ -3687,7 +3947,7 @@ $("viewRoot").onclick = function(e){
     var oid = openId.getAttribute("data-open-id");
     var ids = getFilteredStubs().slice(0, 40).map(function(x){ return x.id; });
     if(ids.indexOf(oid) === -1) ids.unshift(oid);
-    startDeckByIds(ids, "คลังข้อสอบ", ids.length + " ข้อ", "study", 0, ids.indexOf(oid)); return;
+    startDeckByIds(ids, "Question Bank", ids.length + " Qs", "study", 0, ids.indexOf(oid)); return;
   }
 
   // Mock pool & per-block launchers
@@ -3697,7 +3957,7 @@ $("viewRoot").onclick = function(e){
     var parts = mBlk.getAttribute("data-mock-blk").split(",");
     var bMode = state.prefs.mockInstantReveal ? "study" : "exam";
     var bSec = (state.prefs.mockTimerOff || !state.prefs.showTimer) ? 0 : Number(parts[2]) * 60;
-    startDeckByIds(pickBlueprintIds(parts[0], "mcq", Number(parts[1]), appUI.mockPool), "Mock " + parts[0] + " · " + parts[1] + " MCQ", bSec ? (parts[2] + " นาที") : "ไม่จับเวลา", bMode, bSec);
+    startDeckByIds(pickBlueprintIds(parts[0], "mcq", Number(parts[1]), appUI.mockPool), "Mock " + parts[0] + " · " + parts[1] + " MCQ", bSec ? (parts[2] + " min") : "Untimed", bMode, bSec);
     return;
   }
 
@@ -3732,7 +3992,7 @@ $("viewRoot").onclick = function(e){
   var sDeck = t.closest("[data-study-deck]");
   if(sDeck){
     var dIds = sDeck.getAttribute("data-study-deck").split(",").filter(Boolean);
-    startDeckByIds(dIds, sDeck.getAttribute("data-study-title"), dIds.length + " ข้อที่เชื่อมไว้", "study", 0); return;
+    startDeckByIds(dIds, sDeck.getAttribute("data-study-title"), dIds.length + " linked Qs", "study", 0); return;
   }
   var fwLab = t.closest("[data-fw-lab]");
   if(fwLab){
@@ -3742,7 +4002,7 @@ $("viewRoot").onclick = function(e){
     appUI.osceIdx = Math.max(0, fidx); appUI.scrambleState = null; setView("osce"); return;
   }
   var openSingle = t.closest("[data-open-single]");
-  if(openSingle){ startDeckByIds([openSingle.getAttribute("data-open-single")], "ทบทวนข้อผิด", "1 ข้อ", "study", 0); return; }
+  if(openSingle){ startDeckByIds([openSingle.getAttribute("data-open-single")], "Review Mistake", "1 Q", "study", 0); return; }
   var upBtn = t.closest("[data-upvote-ap]");
   if(upBtn){
     var aid = upBtn.getAttribute("data-upvote-ap");
@@ -3810,7 +4070,7 @@ $("sbPauseBtn").onclick = toggleQuizPause;
     drag = false;
     if(sx >= max() * 0.85) done();
     else{
-      if(sx < 6){ T.classList.remove("nudge"); void T.offsetWidth; T.classList.add("nudge"); toast("เลื่อนปุ่มไปทางขวาสุดเพื่อจบชุดและดูสรุปผล"); }
+      if(sx < 6){ T.classList.remove("nudge"); void T.offsetWidth; T.classList.add("nudge"); toast("Slide all the way right to finish and see summary"); }
       back();
     }
   };
@@ -3902,7 +4162,7 @@ initData().then(function(){
     syncCloudNow(true);
   }
 }).catch(function(err){
-  $("viewRoot").innerHTML = '<div class="card"><b>โหลดข้อมูลไม่สำเร็จ</b><br>' + E(err && err.message ? err.message : err) + '</div>';
+  $("viewRoot").innerHTML = '<div class="card"><b>Failed to load data</b><br>' + E(err && err.message ? err.message : err) + '</div>';
 });
 })();
 
