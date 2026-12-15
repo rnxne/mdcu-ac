@@ -903,34 +903,33 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 
 
 <script>
-/* MDCU AC v2 — Cloud Sync, Leaderboard & Live Appeals (Supabase Free Plan Ready — Phase 3)
- *
- * Phase 3 Supabase Schema (PostgreSQL, $0 Free Tier):
- *   1. profiles (username text PK, pin_hash text, display_name text, visibility text CHECK ('public'|'anon'|'hidden'), updated_at timestamptz)
- *   2. user_progress (username text PK REFERENCES profiles, stats jsonb, flags jsonb, srs jsonb, error_notes jsonb, updated_at timestamptz)
- *   3. appeals (id uuid PK, item_id text, issue_type text, note text, ref_url text, author_name text, votes int DEFAULT 1, status text DEFAULT 'open', created_at timestamptz)
- *   4. leaderboard_view (rank, display_label, attempted, accuracy, streak, updated_at)
- */
+/* MDCU AC v2 — Cloud Sync, Leaderboard & Live Appeals (Supabase Free Plan) */
 (function(){
-  var SUPABASE_URL = "";
-  var SUPABASE_ANON_KEY = "";
+  var SUPABASE_URL = "https://mxpdroshejnlhuipdyng.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_b0c9HgRM638oGPXa6569qA_gg7D8EpX";
 
   function hasConfig(){
     return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
   }
 
   async function rest(path, opts){
-    if(!hasConfig()) return { ok:false, offline:true, error:"Cloud sync pending Phase 3 setup" };
-    var headers = Object.assign({
+    if(!hasConfig()) return { ok:false, offline:true, error:"ยังไม่ได้ตั้งค่า Supabase" };
+    var headers = {
       "apikey": SUPABASE_ANON_KEY,
-      "Authorization": "Bearer " + SUPABASE_ANON_KEY,
       "Content-Type": "application/json"
-    }, (opts && opts.headers) || {});
+    };
+    if(/^eyJ/.test(SUPABASE_ANON_KEY)){
+      headers["Authorization"] = "Bearer " + SUPABASE_ANON_KEY;
+    }
+    if(opts && opts.headers){
+      Object.assign(headers, opts.headers);
+    }
     try{
       var res = await fetch(SUPABASE_URL.replace(/\/+$/,"") + "/rest/v1/" + path, Object.assign({}, opts, { headers: headers }));
       var text = await res.text();
-      var data = text ? JSON.parse(text) : null;
-      return { ok: res.ok, status: res.status, data: data };
+      var data = null;
+      try{ data = text ? JSON.parse(text) : null; }catch(_){ data = text; }
+      return { ok: res.ok, status: res.status, data: data, error: res.ok ? null : ((data && data.message) || ("HTTP " + res.status)) };
     }catch(err){
       return { ok:false, error: String(err) };
     }
@@ -948,41 +947,67 @@ body[data-view="quiz"] .mob-nav{display:none!important}
   window.MDCU_CLOUD = {
     isConfigured: hasConfig,
     signInOrRegister: async function(username, pin4, displayName, visibility){
-      if(!hasConfig()) return { ok:true, localOnly:true, profile:{ username:username, displayName:displayName||username, visibility:visibility||"public" } };
-      var pinHash = await hashPin(username, pin4);
-      var existing = await rest("profiles?username=eq." + encodeURIComponent(username) + "&select=username,pin_hash,display_name,visibility");
+      var u = String(username || "").trim().toLowerCase();
+      var vis = visibility || "public";
+      var dn = String(displayName || "").trim() || u;
+      if(!hasConfig()) return { ok:true, localOnly:true, profile:{ username:u, displayName:dn, visibility:vis } };
+      var pinHash = await hashPin(u, pin4);
+      var existing = await rest("profiles?username=eq." + encodeURIComponent(u) + "&select=username,pin_hash,display_name,visibility");
       if(!existing.ok) return existing;
       if(existing.data && existing.data.length){
-        if(existing.data[0].pin_hash !== pinHash) return { ok:false, error:"รหัส 4 หลักไม่ถูกต้อง" };
-        return { ok:true, profile:{ username:username, displayName:existing.data[0].display_name, visibility:existing.data[0].visibility } };
+        var row = existing.data[0];
+        if(row.pin_hash !== pinHash) return { ok:false, error:"รหัส PIN 4 หลักไม่ถูกต้อง" };
+        var nextDn = String(displayName || "").trim() || row.display_name || u;
+        var nextVis = visibility || row.visibility || "public";
+        if(nextDn !== row.display_name || nextVis !== row.visibility){
+          await rest("profiles?username=eq." + encodeURIComponent(u), {
+            method:"PATCH",
+            body: JSON.stringify({ display_name: nextDn, visibility: nextVis, updated_at: new Date().toISOString() })
+          });
+        }
+        return { ok:true, isExisting:true, profile:{ username:u, displayName:nextDn, visibility:nextVis } };
       }
       var created = await rest("profiles", {
         method:"POST",
         headers:{ "Prefer":"return=representation" },
-        body: JSON.stringify({ username:username, pin_hash:pinHash, display_name:displayName||username, visibility:visibility||"public" })
+        body: JSON.stringify({ username:u, pin_hash:pinHash, display_name:dn, visibility:vis, updated_at:new Date().toISOString() })
       });
       if(!created.ok) return created;
-      return { ok:true, profile:{ username:username, displayName:displayName||username, visibility:visibility||"public" } };
+      return { ok:true, isExisting:false, profile:{ username:u, displayName:dn, visibility:vis } };
     },
     pushProgress: async function(username, payload){
-      if(!hasConfig() || !username) return { ok:false, localOnly:true };
+      var u = String(username || "").trim().toLowerCase();
+      if(!hasConfig() || !u) return { ok:false, localOnly:true };
       return rest("user_progress?on_conflict=username", {
         method:"POST",
         headers:{ "Prefer":"resolution=merge-duplicates" },
-        body: JSON.stringify({ username:username, stats:payload.stats, flags:payload.flags, srs:payload.srs, error_notes:payload.errNotes, updated_at:new Date().toISOString() })
+        body: JSON.stringify({
+          username: u,
+          stats: payload.stats || {},
+          flags: payload.flags || {},
+          srs: payload.srs || {},
+          error_notes: payload.errNotes || {},
+          sessions: payload.sessions || [],
+          updated_at: new Date().toISOString()
+        })
       });
     },
     pullProgress: async function(username){
-      if(!hasConfig() || !username) return { ok:false, localOnly:true };
-      return rest("user_progress?username=eq." + encodeURIComponent(username) + "&select=*");
+      var u = String(username || "").trim().toLowerCase();
+      if(!hasConfig() || !u) return { ok:false, localOnly:true };
+      var r = await rest("user_progress?username=eq." + encodeURIComponent(u) + "&select=*");
+      if(!r.ok) return r;
+      return { ok:true, row: (r.data && r.data[0]) || null };
     },
     fetchLeaderboard: async function(){
       if(!hasConfig()) return { ok:true, localOnly:true, rows:[] };
-      return rest("leaderboard_view?select=*&order=accuracy.desc,attempted.desc&limit=50");
+      var r = await rest("leaderboard_view?select=*&limit=50");
+      return { ok:r.ok, rows: (r.ok && Array.isArray(r.data)) ? r.data : [], error:r.error };
     },
     fetchAppeals: async function(){
       if(!hasConfig()) return { ok:true, localOnly:true, rows:[] };
-      return rest("appeals?select=*&order=votes.desc,created_at.desc&limit=100");
+      var r = await rest("appeals?select=*&order=votes.desc,created_at.desc&limit=100");
+      return { ok:r.ok, rows: (r.ok && Array.isArray(r.data)) ? r.data : [], error:r.error };
     },
     submitAppeal: async function(appeal){
       if(!hasConfig()) return { ok:true, localOnly:true };
@@ -1086,16 +1111,94 @@ var DEFAULT_STATE = {
 
 var state = loadAndMigrateState();
 var _saveTimer = null;
+var _cloudPushTimer = null;
+var _cloudDirty = false;
+var _cloudSyncing = false;
+var _lastCloudSync = 0;
 
 function flushStateNow(){
   clearTimeout(_saveTimer);
   _saveTimer = null;
   Store.set(KEYS.STATE, JSON.stringify(state));
 }
-function saveState(immediate){
-  if(immediate){ flushStateNow(); return; }
-  clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(flushStateNow, 140);
+function saveState(immediate, syncCloud){
+  if(syncCloud) _cloudDirty = true;
+  if(immediate){ flushStateNow(); }
+  else{
+    clearTimeout(_saveTimer);
+    _saveTimer = setTimeout(flushStateNow, 140);
+  }
+  if(_cloudDirty) scheduleCloudPush();
+}
+function scheduleCloudPush(){
+  if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username)) return;
+  clearTimeout(_cloudPushTimer);
+  _cloudPushTimer = setTimeout(function(){
+    syncCloudNow(false);
+  }, 1800);
+}
+function mergeCloudProgress(remote){
+  if(!remote) return false;
+  var changed = false;
+  var rStats = remote.stats || {};
+  Object.keys(rStats).forEach(function(id){
+    var loc = state.stats[id], rem = rStats[id];
+    if(!rem) return;
+    if(!loc || (rem.t || 0) > (loc.t || 0) || ((rem.t || 0) === (loc.t || 0) && (rem.n || 0) > (loc.n || 0))){
+      state.stats[id] = rem;
+      changed = true;
+    }
+  });
+  var rFlags = remote.flags || {};
+  Object.keys(rFlags).forEach(function(id){
+    if(rFlags[id] && !state.flags[id]){ state.flags[id] = 1; changed = true; }
+  });
+  var rSrs = remote.srs || {};
+  Object.keys(rSrs).forEach(function(k){
+    var loc = state.srs[k], rem = rSrs[k];
+    if(!rem) return;
+    if(!loc || (rem.last || 0) > (loc.last || 0)){ state.srs[k] = rem; changed = true; }
+  });
+  var rNotes = remote.error_notes || {};
+  Object.keys(rNotes).forEach(function(id){
+    if(rNotes[id] && !state.errNotes[id]){ state.errNotes[id] = rNotes[id]; changed = true; }
+  });
+  var rSess = Array.isArray(remote.sessions) ? remote.sessions : [];
+  if(rSess.length){
+    var byId = {};
+    (state.sessions || []).forEach(function(s){ byId[s.id] = s; });
+    rSess.forEach(function(s){
+      if(s && s.id && !byId[s.id]){ byId[s.id] = s; changed = true; }
+    });
+    state.sessions = Object.keys(byId).map(function(k){ return byId[k]; }).sort(function(a,b){ return (b.id || 0) - (a.id || 0); }).slice(0, 40);
+  }
+  return changed;
+}
+async function syncCloudNow(pullFirst){
+  if(_cloudSyncing) return { ok:false, busy:true };
+  if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username)){
+    return { ok:false, localOnly:true };
+  }
+  _cloudSyncing = true;
+  try{
+    var pulledChanged = false;
+    if(pullFirst){
+      var pulled = await window.MDCU_CLOUD.pullProgress(state.profile.username);
+      if(pulled.ok && pulled.row){
+        pulledChanged = mergeCloudProgress(pulled.row);
+        if(pulledChanged) flushStateNow();
+      }
+    }
+    var pushed = await window.MDCU_CLOUD.pushProgress(state.profile.username, state);
+    if(pushed.ok){
+      _cloudDirty = false;
+      _lastCloudSync = Date.now();
+    }
+    if(pulledChanged && appUI.view !== "quiz") render();
+    return { ok: Boolean(pushed.ok), pulledChanged: pulledChanged, error: pushed.error };
+  }finally{
+    _cloudSyncing = false;
+  }
 }
 window.addEventListener("pagehide", flushStateNow);
 window.addEventListener("beforeunload", flushStateNow);
@@ -2022,6 +2125,7 @@ function recordItemStat(id, ok){
     due: Date.now() + days * 86400000,
     lastErr: ok ? prev.lastErr : Date.now()
   };
+  _cloudDirty = true;
 }
 
 function scoreFirstTry(it, st, ok){
@@ -2422,7 +2526,7 @@ function finishExamSession(){
   });
   state.sessions = state.sessions.slice(0, 40);
   state.activeDeck = null;
-  saveState(true);
+  saveState(true, true);
   renderQuiz($("viewRoot"));
   $("mainView").scrollTop = 0;
 }
@@ -2778,7 +2882,7 @@ async function renderOsceLab(root){
       var r = Number(b.getAttribute("data-rate")), cur = state.srs[card.key] || { box: 1 };
       var nextBox = r === 1 ? 1 : (r === 2 ? Math.min(6, cur.box + 1) : cur.box);
       state.srs[card.key] = { box: nextBox, last: Date.now(), due: Date.now() + LEITNER_DAYS[nextBox - 1] * 86400000 };
-      saveState(); appUI.osceIdx = (appUI.osceIdx + 1) % pool.length; appUI.osceFlipped = false; toast("บันทึกแล้ว → Box " + nextBox); renderOsceLab(root);
+      saveState(false, true); appUI.osceIdx = (appUI.osceIdx + 1) % pool.length; appUI.osceFlipped = false; toast("บันทึกแล้ว → Box " + nextBox); renderOsceLab(root);
     };
   });
   if(appUI.osceTab === "scramble"){
@@ -2916,8 +3020,8 @@ async function renderStudyHub(root){
            + '<input type="text" class="input" data-err-note="' + E(st.id) + '" placeholder="จดสาเหตุที่ผิด หรือจุดที่ต้องจำเพิ่ม..." value="' + E(state.errNotes[st.id] || "") + '"></div>';
       });
     }
-    h += '<div class="sec-h">กระดานแจ้งแก้ข้อสอบ &amp; เสนอรูปภาพ <button type="button" class="btn sm pri right" id="newAppealBtn">+ แจ้งแก้ข้อสอบ</button></div>';
-    if(!state.appeals.length){ h += '<div class="card" style="color:var(--muted)">ยังไม่มีรายการแจ้งแก้ (ข้อมูลบันทึกในเครื่องและพร้อมซิงก์ขึ้น Supabase)</div>'; }
+    h += '<div class="sec-h">กระดานแจ้งแก้ข้อสอบ &amp; เสนอรูปภาพ <button type="button" class="btn sm pri right" id="newAppealBtn">+ แจ้งแก้ข้อสอบ</button></div><div id="appealsBoard">';
+    if(!state.appeals.length){ h += '<div class="card" style="color:var(--muted)">ยังไม่มีรายการแจ้งแก้' + (window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() ? ' (เชื่อมต่อกระดานกลาง Supabase แล้ว)' : ' (ข้อมูลบันทึกในเครื่องและพร้อมซิงก์ขึ้น Supabase)') + '</div>'; }
     else{
       state.appeals.forEach(function(ap){
         var voted = Boolean(state.upvoted[ap.id]);
@@ -2928,6 +3032,7 @@ async function renderStudyHub(root){
            + '</div><button type="button" class="btn sm' + (voted ? ' pri' : '') + '" data-upvote-ap="' + E(ap.id) + '">+1 (' + (ap.votes || 1) + ')</button></div>';
       });
     }
+    h += '</div>';
   }
   root.innerHTML = h;
   syncTimerDisplays();
@@ -2936,8 +3041,35 @@ async function renderStudyHub(root){
     $("studySearchInput").onkeydown = function(e){ if(e.key === "Enter") renderStudyHub(root); };
   }
   root.querySelectorAll("[data-err-note]").forEach(function(inp){
-    inp.onchange = function(){ state.errNotes[inp.getAttribute("data-err-note")] = inp.value; saveState(); toast("บันทึกโน้ตแล้ว"); };
+    inp.onchange = function(){ state.errNotes[inp.getAttribute("data-err-note")] = inp.value; saveState(false, true); toast("บันทึกโน้ตแล้ว"); };
   });
+  if(appUI.studyTab === "err" && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()){
+    window.MDCU_CLOUD.fetchAppeals().then(function(r){
+      if(!r.ok || !r.rows || appUI.view !== "study" || appUI.studyTab !== "err") return;
+      var map = {};
+      (state.appeals || []).forEach(function(a){ map[a.id] = a; });
+      r.rows.forEach(function(a){ map[a.id] = a; });
+      var merged = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+        return (b.votes || 0) - (a.votes || 0) || String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      });
+      state.appeals = merged;
+      flushStateNow();
+      var box = $("appealsBoard");
+      if(!box) return;
+      if(!merged.length){
+        box.innerHTML = '<div class="card" style="color:var(--muted)">ยังไม่มีรายการแจ้งแก้ (เชื่อมต่อกระดานกลาง Supabase แล้ว)</div>';
+      }else{
+        box.innerHTML = merged.map(function(ap){
+          var voted = Boolean(state.upvoted[ap.id]);
+          return '<div class="card" style="margin-bottom:8px;display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0">'
+            + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge warn">' + E(ap.issue_type) + '</span><b>' + E(ap.item_id) + '</b><span class="badge">' + E(ap.status || "open") + '</span><span style="font-size:11.5px;color:var(--muted)">โดย ' + E(ap.author_name || "ผู้ใช้งาน") + '</span></div>'
+            + '<div style="font-size:13px;margin-top:5px">' + E(ap.note) + '</div>'
+            + (ap.ref_url ? '<div class="ref-line" style="margin-top:3px">อ้างอิง: ' + E(ap.ref_url) + '</div>' : '')
+            + '</div><button type="button" class="btn sm' + (voted ? ' pri' : '') + '" data-upvote-ap="' + E(ap.id) + '">+1 (' + (ap.votes || 1) + ')</button></div>';
+        }).join("");
+      }
+    });
+  }
 }
 
 /* ==================== VIEW 7: STATS & WEAKNESS DASHBOARD ==================== */
@@ -2998,6 +3130,9 @@ function renderStats(root){
     h += '</div>';
   }
 
+  h += '<div class="sec-h">Leaderboard แบบเรียลไทม์ <button type="button" class="btn sm right" id="lbRefreshBtn">↻ รีเฟรช</button></div>'
+     + '<div class="card" id="lbBox" style="margin-bottom:14px"><div style="color:var(--muted);font-size:13px">กำลังโหลดอันดับจาก Supabase...</div></div>';
+
   h += '<div class="sec-h">สำรองข้อมูลความคืบหน้า</div>'
      + '<div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
      + '<button type="button" class="btn" id="expJsonBtn">ส่งออกความคืบหน้า (JSON)</button>'
@@ -3006,6 +3141,38 @@ function renderStats(root){
 
   root.innerHTML = h;
   syncTimerDisplays();
+  function loadLeaderboard(){
+    var lb = $("lbBox");
+    if(!lb) return;
+    if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured())){
+      lb.innerHTML = '<div style="color:var(--muted);font-size:13px">ยังไม่ได้เชื่อมต่อ Supabase</div>';
+      return;
+    }
+    lb.innerHTML = '<div style="color:var(--muted);font-size:13px">กำลังโหลดอันดับ...</div>';
+    window.MDCU_CLOUD.fetchLeaderboard().then(function(r){
+      var box = $("lbBox");
+      if(!box || appUI.view !== "stats") return;
+      if(!r.ok){
+        box.innerHTML = '<div style="color:var(--no);font-size:13px">โหลดอันดับไม่สำเร็จ: ' + E(r.error || "ลองใหม่อีกครั้ง") + '</div>';
+        return;
+      }
+      if(!r.rows || !r.rows.length){
+        box.innerHTML = '<div style="color:var(--muted);font-size:13px">ยังไม่มีผู้ลงทะเบียนบน Leaderboard แตะปุ่ม "บัญชี" ด้านบนเพื่อสร้างชื่อเล่นแล้วมาขึ้นอันดับแรกได้เลยค่ะ</div>';
+        return;
+      }
+      var medal = function(n){ return n === 1 ? "🥇" : (n === 2 ? "🥈" : (n === 3 ? "🥉" : "#" + n)); };
+      box.innerHTML = r.rows.map(function(row){
+        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:13px">'
+          + '<span style="min-width:30px;font-weight:750;font-variant-numeric:tabular-nums">' + medal(row.rank) + '</span>'
+          + '<span style="flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + E(row.display_label) + '</span>'
+          + '<span class="badge ambu">' + E(row.accuracy) + '%</span>'
+          + '<span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">' + E(row.correct) + '/' + E(row.attempted) + ' ข้อ</span>'
+          + '</div>';
+      }).join("");
+    });
+  }
+  loadLeaderboard();
+  if($("lbRefreshBtn")) $("lbRefreshBtn").onclick = loadLeaderboard;
   $("expJsonBtn").onclick = function(){
     var blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
     var url = URL.createObjectURL(blob);
@@ -3259,11 +3426,13 @@ function openAppealModal(defaultItemId){
 
 function openProfileModal(){
   var prof = state.profile || { username:"", displayName:"", visibility:"public" };
+  var signedIn = Boolean(state.profile && state.profile.username);
   var cloudReady = window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured();
   var h = '<div class="sheet-head"><h3>บัญชีผู้ใช้ · ซิงก์ · Leaderboard</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div>'
     + '<div class="exp-card" style="margin-bottom:10px">'
     + (cloudReady ? '<span class="badge ambu">Supabase เชื่อมต่อแล้ว</span>' : '<span class="badge warn">โหมด Local-First (พร้อมเชื่อม Supabase)</span>')
-    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">ตั้งชื่อเล่นและรหัส 4 หลักเพื่อบันทึกความคืบหน้าข้ามอุปกรณ์โดยไม่ต้องใช้อีเมล</div></div>'
+    + (signedIn ? ' <span class="badge">@' + E(prof.username) + '</span>' : '')
+    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">ตั้งชื่อเล่นและรหัส 4 หลักเพื่อซิงก์ความคืบหน้าข้ามอุปกรณ์อัตโนมัติ (มือถือ · แท็บเล็ต · คอม) โดยไม่ต้องใช้อีเมล</div></div>'
     + '<div style="display:flex;flex-direction:column;gap:8px">'
     + '<input type="text" class="input" id="profUser" placeholder="Username (ภาษาอังกฤษตัวเล็ก)" value="' + E(prof.username) + '">'
     + '<input type="password" class="input" id="profPin" maxlength="4" inputmode="numeric" placeholder="รหัส PIN 4 หลัก">'
@@ -3271,17 +3440,55 @@ function openProfileModal(){
     + '<select class="select" id="profVis"><option value="public"' + (prof.visibility==="public"?' selected':'') + '>เปิดเผยชื่อบน Leaderboard</option>'
     + '<option value="anon"' + (prof.visibility==="anon"?' selected':'') + '>แสดงคะแนนแบบไม่ระบุตัวตน</option>'
     + '<option value="hidden"' + (prof.visibility==="hidden"?' selected':'') + '>ซ่อนจาก Leaderboard</option></select>'
-    + '<button type="button" class="btn pri" id="profSaveBtn">บันทึกบัญชีผู้ใช้</button></div>';
+    + '<button type="button" class="btn pri" id="profSaveBtn">' + (signedIn ? 'บันทึก / เข้าสู่ระบบและซิงก์' : 'เข้าสู่ระบบ / สมัครและซิงก์') + '</button>'
+    + (signedIn && cloudReady ? '<div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" id="profSyncNowBtn">↻ ซิงก์ตอนนี้</button><button type="button" class="btn" id="profSignOutBtn">ออกจากระบบ</button></div>' : '')
+    + '</div>';
   openModal(h);
   $("profSaveBtn").onclick = async function(){
-    var u = $("profUser").value.trim(), pin = $("profPin").value.trim(), dn = $("profName").value.trim() || u, vis = $("profVis").value;
+    var u = $("profUser").value.trim().toLowerCase(), pin = $("profPin").value.trim(), dn = $("profName").value.trim() || u, vis = $("profVis").value;
     if(!u){ toast("กรุณากรอก Username"); return; }
+    if(!/^[a-z0-9._-]{2,24}$/.test(u)){ toast("Username ใช้ภาษาอังกฤษตัวเล็ก ตัวเลข หรือ . _ - (2–24 ตัว)"); return; }
     if(cloudReady && !/^\d{4}$/.test(pin)){ toast("กรุณากรอก PIN ตัวเลข 4 หลัก"); return; }
+    $("profSaveBtn").disabled = true;
+    $("profSaveBtn").textContent = "กำลังเชื่อมต่อ...";
     var res = await window.MDCU_CLOUD.signInOrRegister(u, pin || "0000", dn, vis);
-    if(!res.ok){ toast(res.error || "เข้าสู่ระบบไม่สำเร็จ"); return; }
-    state.profile = res.profile; saveState(true); updateProfileBadge(); closeModal();
-    toast(cloudReady ? "เชื่อมต่อบัญชีและซิงก์สำเร็จ" : "บันทึกโปรไฟล์ในเครื่องแล้ว");
+    if(!res.ok){
+      $("profSaveBtn").disabled = false;
+      $("profSaveBtn").textContent = signedIn ? "บันทึก / เข้าสู่ระบบและซิงก์" : "เข้าสู่ระบบ / สมัครและซิงก์";
+      toast(res.error || "เข้าสู่ระบบไม่สำเร็จ");
+      return;
+    }
+    state.profile = res.profile;
+    saveState(true);
+    updateProfileBadge();
+    if(cloudReady){
+      var sr = await syncCloudNow(true);
+      closeModal();
+      toast(sr.ok ? (res.isExisting ? "เข้าสู่ระบบและซิงก์ความคืบหน้าเรียบร้อย" : "สร้างบัญชีและซิงก์ความคืบหน้าเรียบร้อย") : ("เข้าสู่ระบบแล้ว แต่ซิงก์ติดขัด: " + (sr.error || "")));
+    }else{
+      closeModal();
+      toast("บันทึกโปรไฟล์ในเครื่องแล้ว");
+    }
   };
+  if($("profSyncNowBtn")){
+    $("profSyncNowBtn").onclick = async function(){
+      $("profSyncNowBtn").disabled = true;
+      $("profSyncNowBtn").textContent = "กำลังซิงก์...";
+      var sr = await syncCloudNow(true);
+      $("profSyncNowBtn").disabled = false;
+      $("profSyncNowBtn").textContent = "↻ ซิงก์ตอนนี้";
+      toast(sr.ok ? "ซิงก์ข้อมูลกับ Supabase เรียบร้อยแล้ว" : ("ซิงก์ไม่สำเร็จ: " + (sr.error || "")));
+    };
+  }
+  if($("profSignOutBtn")){
+    $("profSignOutBtn").onclick = function(){
+      state.profile = null;
+      saveState(true);
+      updateProfileBadge();
+      closeModal();
+      toast("ออกจากระบบแล้ว (ข้อมูลในเครื่องยังอยู่ครบ)");
+    };
+  }
 }
 
 function applyTheme(mode){
@@ -3419,7 +3626,7 @@ $("viewRoot").onclick = function(e){
       var q = appUI.quiz, it = q.items[q.pos], st = q.ans[it.id];
       if(bid === "quizTimerPill"){ toggleQuizPause(); return; }
       if(bid === "qtHint"){ st.hintOn = !st.hintOn; persistActiveDeck(); renderQuiz($("viewRoot")); return; }
-      if(bid === "qtFlag"){ if(state.flags[it.id]) delete state.flags[it.id]; else state.flags[it.id] = 1; saveState(); renderQuiz($("viewRoot")); return; }
+      if(bid === "qtFlag"){ if(state.flags[it.id]) delete state.flags[it.id]; else state.flags[it.id] = 1; saveState(false, true); renderQuiz($("viewRoot")); return; }
       if(bid === "qtKw"){
         st.kwOn = !st.kwOn;
         // Apply user's keyword preference to remaining unanswered items so it doesn't snap back!
@@ -3691,6 +3898,9 @@ document.addEventListener("keydown", function(e){
 /* ==================== BOOT ==================== */
 initData().then(function(){
   setView("home");
+  if(state.profile && state.profile.username && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()){
+    syncCloudNow(true);
+  }
 }).catch(function(err){
   $("viewRoot").innerHTML = '<div class="card"><b>โหลดข้อมูลไม่สำเร็จ</b><br>' + E(err && err.message ? err.message : err) + '</div>';
 });
