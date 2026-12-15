@@ -522,6 +522,12 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 .status-bar .pulse{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
 .status-bar .v{font-weight:700}
 .status-bar .v.ok{color:var(--ok)}.status-bar .v.no{color:var(--no)}
+.status-bar .exp-all-btn{
+  margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+  border-radius:999px;padding:4px 11px;font-size:12px;font-weight:650;cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s;
+}
+.status-bar .exp-all-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 
 .exp-box{margin-top:12px;display:flex;flex-direction:column;gap:9px}
 .exp-card{
@@ -2231,8 +2237,12 @@ function renderQuiz(root){
            + (st.tried && st.tried.length ? (' · ลองผิดแล้ว ' + st.tried.length + ' ตัวเลือก (ลองเลือกใหม่ได้เลย)') : '')
            + '</button>';
       }else{
+        var allOpen = st.ord.every(function(oi){ return Boolean(st.open[oi]); });
         var firstTxt = st.ok ? '<span class="v ok">✓ ตอบถูกตั้งแต่ครั้งแรก</span>' : '<span class="v no">✗ ตอบผิดในครั้งแรก (เก็บไว้ทบทวนให้แล้ว)</span>';
-        h += firstTxt + '<span>· แตะตัวเลือกอื่นเพื่อเปิดดูคำอธิบาย</span>';
+        h += firstTxt
+           + '<button type="button" class="exp-all-btn" id="toggleExpAllBtn">'
+           + (allOpen ? '▴ ซ่อนคำอธิบายตัวเลือกอื่น' : '▾ โชว์คำอธิบายทุกช้อยส์')
+           + '</button>';
       }
       h += '</div>';
     }
@@ -3424,6 +3434,17 @@ $("viewRoot").onclick = function(e){
         state.prefs.retryUntilCorrect = !state.prefs.retryUntilCorrect;
         saveState();
         toast(state.prefs.retryUntilCorrect ? "เปิดโหมด Retry until correct" : "เปลี่ยนเป็นโหมดเฉลยทันทีเมื่อตอบ");
+        renderQuiz($("viewRoot")); return;
+      }
+      if(bid === "toggleExpAllBtn"){
+        var allOpenNow = st.ord.every(function(oi){ return Boolean(st.open[oi]); });
+        st.open = {};
+        if(!allOpenNow){
+          st.ord.forEach(function(oi){ st.open[oi] = true; });
+        }else{
+          st.open[it.k] = true;
+        }
+        persistActiveDeck();
         renderQuiz($("viewRoot")); return;
       }
       if(bid === "wCheckBtn"){
