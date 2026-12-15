@@ -159,10 +159,30 @@ body.sb-collapsed .sb{display:none}
 .sb-head{padding:14px 14px 11px;border-bottom:1px solid var(--line-2)}
 .sb-title{font-size:13.5px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
-.sb-prog{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sb-prog .bar{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden;display:flex}
-.sb-prog .bar i{display:block;height:100%}
-.sb-prog .bar .o{background:var(--ok)}.sb-prog .bar .x{background:var(--no)}
+.sb-score{
+  margin-top:9px;padding:9px 10px;border-radius:10px;
+  background:var(--surface-2);border:1px solid var(--line-2);
+  font-variant-numeric:tabular-nums;
+}
+.sbs-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sbs-lbl{font-size:11.5px;font-weight:650;color:var(--muted)}
+.sbs-pct{font-size:18px;font-weight:780;line-height:1.1;color:var(--ink)}
+.sbs-pct.ok{color:var(--ok)}.sbs-pct.no{color:var(--no)}
+.sbs-bar{height:5px;border-radius:999px;background:var(--line);overflow:hidden;display:flex;margin:7px 0 8px}
+.sbs-bar i{display:block;height:100%;transition:width .2s ease}
+.sbs-bar .o{background:var(--ok)}.sbs-bar .x{background:var(--no)}
+.sbs-rows{display:flex;flex-direction:column;gap:3px}
+.sbs-row{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.sbs-row b{font-weight:700;color:var(--ink)}
+.ag-score{
+  margin-top:14px;padding:13px 15px;border-radius:12px;
+  background:var(--surface-2);border:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+.ag-score .sbs-lbl{font-size:12.5px}
+.ag-score .sbs-pct{font-size:26px;margin-top:4px;display:block}
+.ag-score .sbs-bar{height:6px;margin:10px 0 10px}
+.ag-score .sbs-row{font-size:13px;padding:2px 0}
 .sb-actions{display:flex;gap:6px;margin-top:10px}
 .sb-actions .btn{flex:1;min-width:0}
 #sbGridBtn{flex:0 0 34px;padding:0}
@@ -699,16 +719,18 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 .step-phrase{margin-top:6px;padding:7px 9px;border-radius:7px;background:var(--accent-soft);font-size:12.5px;color:var(--ink)}
 
 /* Grid Sheet, Modals, Command Palette, Lightbox, Toast */
-.ans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;margin-top:10px}
+.ans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:8px;margin-top:10px;max-height:46vh;overflow-y:auto;padding:4px 2px}
 .agbtn{
-  height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);
-  font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;
+  width:36px;height:36px;margin:0 auto;border-radius:50%;border:1.5px solid var(--accent-soft);background:var(--surface);
+  color:var(--accent);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+  display:grid;place-items:center;position:relative;transition:transform .12s,background .12s,border-color .12s;
 }
-.agbtn.cur{outline:2px solid var(--accent);outline-offset:1px}
+.agbtn:hover{border-color:var(--accent);background:var(--accent-soft)}
+.agbtn.cur{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);font-weight:800}
 .agbtn.o{background:var(--ok);border-color:var(--ok);color:#fff}
 .agbtn.x{background:var(--no);border-color:var(--no);color:#fff}
 .agbtn.a{background:var(--accent);border-color:var(--accent);color:#fff}
-.agbtn.f::after{content:"⚑";font-size:9px;margin-left:2px}
+.agbtn.f::after{content:"";position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--warn);border:1.5px solid var(--surface)}
 
 .modal-scrim,.cmd-scrim{
   position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.48);
@@ -857,9 +879,16 @@ body[data-view="quiz"] .mob-nav{display:none!important}
       <div class="sb-head">
         <div class="sb-title" id="sbTitle">Question Set</div>
         <div class="sb-sub" id="sbSub"></div>
-        <div class="sb-prog">
-          <div class="bar"><i class="o" id="sbBarO"></i><i class="x" id="sbBarX"></i></div>
-          <span id="sbProgTxt">0/0</span>
+        <div class="sb-score" id="sbScoreCard">
+          <div class="sbs-top">
+            <span class="sbs-lbl">Score (this set)</span>
+            <b class="sbs-pct" id="sbScorePct">—</b>
+          </div>
+          <div class="sbs-bar"><i class="o" id="sbBarO"></i><i class="x" id="sbBarX"></i></div>
+          <div class="sbs-rows">
+            <div class="sbs-row"><span>Correct</span><b id="sbScoreCor">0</b></div>
+            <div class="sbs-row"><span>Answered</span><b id="sbProgTxt">0 / 0</b></div>
+          </div>
         </div>
         <div class="sb-actions">
           <button type="button" class="btn sm" id="sbHomeBtn">⌂ Home</button>
@@ -2243,7 +2272,14 @@ function updateQuizSidebar(forceFull){
   var tot = q.items.length || 1;
   $("sbBarO").style.width = (cs.o / tot * 100).toFixed(1) + "%";
   $("sbBarX").style.width = (cs.x / tot * 100).toFixed(1) + "%";
-  $("sbProgTxt").textContent = cs.done + "/" + q.items.length + (cs.acc !== null ? (" · " + cs.acc + "%") : "");
+  $("sbProgTxt").textContent = cs.done + " / " + q.items.length;
+  var pctEl = $("sbScorePct");
+  if(pctEl){
+    pctEl.textContent = cs.acc === null ? "—" : (cs.acc + "%");
+    pctEl.className = "sbs-pct" + (cs.acc === null ? "" : (cs.acc >= 75 ? " ok" : (cs.acc < 50 ? " no" : "")));
+  }
+  var corEl = $("sbScoreCor");
+  if(corEl) corEl.textContent = isExamLive ? "—" : String(cs.o);
 
   var listEl = $("sbList");
   if(forceFull || lastSbDeckId !== q.deckId || listEl.children.length !== q.items.length){
@@ -3693,7 +3729,10 @@ $("lightbox").onclick = function(e){ if(e.target === $("lightbox") || e.target =
 function openAnswerGridModal(){
   var q = appUI.quiz; if(!q) return;
   var isExamLive = (q.mode === "exam" && !q.submitted);
-  var h = '<div class="sheet-head"><h3>Question Grid (' + q.items.length + ' Qs)</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div><div class="ans-grid">';
+  var cs = getCurrentSetStats(q);
+  var tot = q.items.length || 1;
+  var pctCls = cs.acc === null ? "" : (cs.acc >= 75 ? " ok" : (cs.acc < 50 ? " no" : ""));
+  var h = '<div class="sheet-head"><h3>Answer sheet · tap to jump</h3><button type="button" class="xbtn" data-close-modal="1">✕</button></div><div class="ans-grid">';
   q.items.forEach(function(it, idx){
     var st = q.ans[it.id] || {};
     var cls = "agbtn" + (idx === q.pos ? " cur" : "") + (state.flags[it.id] ? " f" : "");
@@ -3701,7 +3740,16 @@ function openAnswerGridModal(){
     else if(st.scored || st.resolved){ cls += st.ok ? " o" : " x"; }
     h += '<button type="button" class="' + cls + '" data-ag="' + idx + '">' + (idx + 1) + '</button>';
   });
-  openModal(h + '</div>');
+  h += '</div>'
+    + '<div class="ag-score">'
+    + '<div class="sbs-lbl">Score (this set)</div>'
+    + '<b class="sbs-pct' + pctCls + '">' + (cs.acc === null ? "—" : (cs.acc + "%")) + '</b>'
+    + '<div class="sbs-bar"><i class="o" style="width:' + (cs.o / tot * 100).toFixed(1) + '%"></i><i class="x" style="width:' + (cs.x / tot * 100).toFixed(1) + '%"></i></div>'
+    + '<div class="sbs-rows">'
+    + '<div class="sbs-row"><span>Correct</span><b>' + (isExamLive ? "—" : cs.o) + '</b></div>'
+    + '<div class="sbs-row"><span>Answered</span><b>' + cs.done + ' / ' + q.items.length + '</b></div>'
+    + '</div></div>';
+  openModal(h);
 }
 
 async function openGuidelineQuickModal(gdId, item){
