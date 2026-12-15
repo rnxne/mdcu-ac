@@ -435,6 +435,7 @@ body[data-view="quiz"] .mob-nav{display:none!important}
   border-radius:999px;background:var(--surface-sunk);color:var(--ink-2);font-size:12px;border:none;
 }
 .quiz-top .timer-pill.low{background:var(--no-bg);color:var(--no)}
+.quiz-top .timer-pill.paused{color:var(--muted);opacity:.78}
 .stem{
   font-size:var(--fs-stem);line-height:1.68;white-space:pre-wrap;overflow-wrap:anywhere;
   color:var(--ink);margin-bottom:10px;
@@ -832,7 +833,7 @@ body[data-view="quiz"] .mob-nav{display:none!important}
       <div class="sb-list" id="sbList"></div>
       <div class="sb-foot" id="sbFoot">
         <div class="timers" id="sbTimers">
-          <span class="tm"><b id="tSess">0h 00m</b><i id="tSessLbl">Session</i></span>
+          <span class="tm"><b id="tSess">00:00</b><i id="tSessLbl">Session</i></span>
           <span class="tm"><b id="tQ">00:00</b><i>Question</i></span>
           <button type="button" class="pz" id="sbPauseBtn" title="หยุด/เริ่มจับเวลา" aria-label="หยุดหรือเริ่มจับเวลา">❚❚</button>
         </div>
@@ -1092,6 +1093,12 @@ function saveState(immediate){
 }
 window.addEventListener("pagehide", flushStateNow);
 window.addEventListener("beforeunload", flushStateNow);
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden){
+    if(appUI.view === "quiz" && appUI.quiz && !appUI.quiz.submitted) persistActiveDeck();
+    flushStateNow();
+  }
+});
 
 function loadAndMigrateState(){
   var saved = Store.getJSON(KEYS.STATE, null);
@@ -1394,6 +1401,7 @@ function statBarHTML(a){
 function setView(v){
   clearTimeout(advTimerHandle);
   if(appUI.view === "quiz" && v !== "quiz"){
+    if(appUI.quiz && !appUI.quiz.submitted) persistActiveDeck();
     stopQuizTimer();
     document.body.classList.remove("sb-open");
   }
@@ -1551,6 +1559,7 @@ function renderHome(root){
   });
 
   root.innerHTML = h;
+  syncTimerDisplays();
 }
 
 /* ==================== VIEW 2: BANK & SMART FILTER ==================== */
@@ -1657,6 +1666,7 @@ function renderBank(root){
   }
 
   root.innerHTML = h;
+  syncTimerDisplays();
   $("bfCh").onchange = function(e){ appUI.bankFilter.ch = e.target.value; renderBank(root); };
   $("bfTopic").oninput = function(e){ appUI.bankFilter.topic = e.target.value; };
   $("bfTopic").onkeydown = function(e){ if(e.key === "Enter") renderBank(root); };
@@ -1720,6 +1730,7 @@ function renderMock(root){
      + '</div>';
 
   root.innerHTML = h;
+  syncTimerDisplays();
 }
 
 /* ==================== QUIZ DECK LAUNCHER & SMOOTH TIMERS ==================== */
@@ -1840,19 +1851,61 @@ function stopQuizTimer(){
   quizTimerHandle = null;
 }
 
+function isReadingExplanation(q){
+  if(!q || q.submitted || q.viewSummary) return true;
+  if(q.mode === "exam" && !q.submitted) return false;
+  var curIt = q.items[q.pos];
+  var st = curIt ? q.ans[curIt.id] : null;
+  return Boolean(st && st.resolved);
+}
+
+function isTimerPaused(q){
+  return Boolean(!q || q.paused || isReadingExplanation(q));
+}
+
+function formatTimerPillText(q){
+  var it = q.items[q.pos];
+  var st = it ? q.ans[it.id] : null;
+  var qTxt = fmtTime(st ? st.qSec : 0);
+  var sTxt = q.limitSec > 0 ? fmtTime(q.remSec) : fmtTime(q.elapsedSec);
+  var prefix = isTimerPaused(q) ? "❚❚ " : "";
+  return prefix + "ข้อ " + qTxt + (q.limitSec > 0 ? " · เหลือ " : " · รวม ") + sTxt;
+}
+
+function toggleQuizPause(){
+  var q = appUI.quiz;
+  if(!q || q.submitted || q.viewSummary) return;
+  if(isReadingExplanation(q)){
+    if(q.paused){
+      q.paused = false;
+      syncTimerDisplays();
+      toast("ปลดล็อกพักเวลาแล้ว (จะจับต่อเมื่อไปข้อใหม่)");
+    }else{
+      toast("หยุดจับเวลาอัตโนมัติระหว่างอ่านเฉลยแล้ว (จะจับต่อเมื่อไปข้อใหม่)");
+    }
+    return;
+  }
+  q.paused = !q.paused;
+  syncTimerDisplays();
+  toast(q.paused ? "หยุดจับเวลาชั่วคราว" : "เริ่มจับเวลาต่อ");
+}
+
 function syncTimerDisplays(){
   var q = appUI.quiz;
   var wrap = $("sbTimers");
   if(!wrap || !q) return;
   var show = Boolean(state.prefs.showTimer || q.limitSec > 0);
+  var readingExp = isReadingExplanation(q);
+  var effPaused = Boolean(q.paused || readingExp);
   wrap.classList.toggle("hide", !show);
-  wrap.classList.toggle("paused", Boolean(q.paused));
-  $("sbPauseBtn").textContent = q.paused ? "▶" : "❚❚";
+  wrap.classList.toggle("paused", effPaused);
+  $("sbPauseBtn").textContent = effPaused ? "▶" : "❚❚";
+  $("sbPauseBtn").title = readingExp && !q.paused ? "หยุดอัตโนมัติระหว่างอ่านเฉลย" : (q.paused ? "เริ่มจับเวลาต่อ" : "หยุดจับเวลาชั่วคราว");
   if(!show) return;
 
   var it = q.items[q.pos];
   var st = it ? q.ans[it.id] : null;
-  var sessTxt = q.limitSec > 0 ? fmtTime(q.remSec) : fmtSessHM(q.elapsedSec);
+  var sessTxt = q.limitSec > 0 ? fmtTime(q.remSec) : fmtTime(q.elapsedSec);
   $("tSess").textContent = sessTxt;
   $("tSess").classList.toggle("low", q.limitSec > 0 && q.remSec <= 300);
   $("tSessLbl").textContent = q.limitSec > 0 ? "Remaining" : "Session";
@@ -1860,8 +1913,10 @@ function syncTimerDisplays(){
 
   var tp = $("quizTimerPill");
   if(tp){
-    tp.textContent = (q.paused ? "❚❚ " : "") + (q.limitSec > 0 ? fmtTime(q.remSec) : fmtTime(q.elapsedSec));
+    tp.textContent = formatTimerPillText(q);
     tp.classList.toggle("low", q.limitSec > 0 && q.remSec <= 300);
+    tp.classList.toggle("paused", effPaused);
+    tp.title = readingExp && !q.paused ? "หยุดอัตโนมัติระหว่างอ่านเฉลย (จะจับต่อเมื่อไปข้อใหม่)" : "แตะเพื่อหยุด/เริ่มจับเวลา";
   }
 }
 
@@ -1871,16 +1926,17 @@ function startQuizTimer(){
   if(!q || q.submitted || q.viewSummary) return;
   syncTimerDisplays();
   quizTimerHandle = setInterval(function(){
-    if(!appUI.quiz || appUI.view !== "quiz" || appUI.quiz.submitted || appUI.quiz.viewSummary || appUI.quiz.paused) return;
-    if(!state.prefs.showTimer && appUI.quiz.limitSec <= 0) return;
-    appUI.quiz.elapsedSec++;
-    var curIt = appUI.quiz.items[appUI.quiz.pos];
-    if(curIt && appUI.quiz.ans[curIt.id] && !appUI.quiz.ans[curIt.id].resolved){
-      appUI.quiz.ans[curIt.id].qSec++;
+    var curQ = appUI.quiz;
+    if(!curQ || appUI.view !== "quiz" || document.hidden || isTimerPaused(curQ)) return;
+    if(!state.prefs.showTimer && curQ.limitSec <= 0) return;
+    curQ.elapsedSec++;
+    var curIt = curQ.items[curQ.pos];
+    if(curIt && curQ.ans[curIt.id]){
+      curQ.ans[curIt.id].qSec++;
     }
-    if(appUI.quiz.limitSec > 0){
-      appUI.quiz.remSec = Math.max(0, appUI.quiz.remSec - 1);
-      if(appUI.quiz.remSec === 0){
+    if(curQ.limitSec > 0){
+      curQ.remSec = Math.max(0, curQ.remSec - 1);
+      if(curQ.remSec === 0){
         toast("หมดเวลาสอบแล้ว กำลังสรุปผล...");
         finishExamSession();
         return;
@@ -2080,8 +2136,9 @@ function renderQuiz(root){
   if(stub.disp) h += '<span class="badge warn">แย้งโพยเดิม</span>';
   if(it.conf === "low") h += '<span class="badge">จดแอคไม่ชัด</span>';
   if(q.limitSec > 0 || state.prefs.showTimer){
-    var tTxt = (q.paused ? "❚❚ " : "") + (q.limitSec > 0 ? fmtTime(q.remSec) : fmtTime(q.elapsedSec));
-    h += '<button type="button" class="timer-pill' + (q.limitSec > 0 && q.remSec <= 300 ? ' low' : '') + '" id="quizTimerPill" title="แตะเพื่อหยุด/เริ่มจับเวลา">' + tTxt + '</button>';
+    var effPaused = isTimerPaused(q);
+    var tTxt = formatTimerPillText(q);
+    h += '<button type="button" class="timer-pill' + (q.limitSec > 0 && q.remSec <= 300 ? ' low' : '') + (effPaused ? ' paused' : '') + '" id="quizTimerPill" title="แตะเพื่อหยุด/เริ่มจับเวลา">' + tTxt + '</button>';
   }
   h += '</div>';
 
@@ -2142,7 +2199,7 @@ function renderQuiz(root){
       else if(showAns && (isPicked || isTried) && !isRight) rowCls += " wrong";
       else if(!showAns && isTried) rowCls += " tried";
       if(st.struck[origIdx]) rowCls += " struck";
-      var openExp = (showAns && (st.open[origIdx] || (isRight && Object.keys(st.open).length === 0))) || (!showAns && isTried && st.open[origIdx]);
+      var openExp = Boolean(showAns && (st.open[origIdx] || (isRight && Object.keys(st.open).length === 0)));
       if(openExp) rowCls += " open";
 
       var ow = (it.opt_why && it.opt_why[origIdx]) ? it.opt_why[origIdx] : "";
@@ -2159,7 +2216,7 @@ function renderQuiz(root){
          + '</button>'
          + '<button type="button" class="strike" data-strike="' + origIdx + '" title="ขีดฆ่าตัวเลือก">✕</button>'
          + '</div>'
-         + ((showAns || isTried) ? '<div class="oexp">' + (ow ? fmtInline(ow) : '<span style="color:var(--muted)">ไม่มีคำอธิบายตัวเลือกนี้เพิ่มเติม</span>') + '</div>' : '')
+         + (showAns ? '<div class="oexp">' + (ow ? fmtInline(ow) : '<span style="color:var(--muted)">ไม่มีคำอธิบายตัวเลือกนี้เพิ่มเติม</span>') + '</div>' : '')
          + '</div>';
     });
     h += '</div>';
@@ -2226,6 +2283,7 @@ function renderQuiz(root){
   }
 
   root.innerHTML = h;
+  syncTimerDisplays();
 
   // Footer controls (AC.html layout)
   $("qPrevBtn").disabled = q.pos === 0;
@@ -2259,8 +2317,6 @@ function handlePickChoice(origIdx){
   }
   // Study / Practice mode
   if(st.tried.indexOf(origIdx) !== -1){
-    st.open[origIdx] = !st.open[origIdx];
-    renderQuiz($("viewRoot"));
     return;
   }
   var ok = (origIdx === it.k);
@@ -2268,7 +2324,6 @@ function handlePickChoice(origIdx){
 
   if(state.prefs.retryUntilCorrect && !ok){
     st.tried.push(origIdx);
-    st.open[origIdx] = true;
     persistActiveDeck();
     renderQuiz($("viewRoot"));
     return;
@@ -2434,6 +2489,7 @@ function renderExamSummary(root){
   h += '</div>';
 
   root.innerHTML = h;
+  syncTimerDisplays();
   if(fresh){
     setTimeout(function(){
       var ic = $("prIc"), st = $("prSt");
@@ -2489,6 +2545,7 @@ function renderFlashcards(root){
      + '<button type="button" class="btn" id="fcFlipBtn">' + (C.flipped ? 'ซ่อนคำตอบ' : 'พลิกดูเฉลย') + '</button>'
      + '<button type="button" class="btn ok" id="fcKnowBtn">จำแม่นแล้ว ✓</button></div>';
   root.innerHTML = h;
+  syncTimerDisplays();
   $("fcHomeBtn").onclick = function(){ setView("home"); };
   $("fcCard").onclick = function(){ C.flipped = !C.flipped; renderFlashcards(root); };
   $("fcFlipBtn").onclick = function(){ C.flipped = !C.flipped; renderFlashcards(root); };
@@ -2698,6 +2755,7 @@ async function renderOsceLab(root){
        }).join("") + '</ul></div>';
   }
   root.innerHTML = h;
+  syncTimerDisplays();
 
   // Bind OSCE active tab controls
   root.querySelectorAll("[data-otab]").forEach(function(b){ b.onclick = function(){ clearInterval(rapidTimerHandle); clearInterval(bellTimerHandle); appUI.osceTab = b.getAttribute("data-otab"); appUI.osceFlipped = false; renderOsceLab(root); }; });
@@ -2862,6 +2920,7 @@ async function renderStudyHub(root){
     }
   }
   root.innerHTML = h;
+  syncTimerDisplays();
   if($("studySearchInput")){
     $("studySearchInput").oninput = function(e){ appUI.studyQuery = e.target.value; };
     $("studySearchInput").onkeydown = function(e){ if(e.key === "Enter") renderStudyHub(root); };
@@ -2936,6 +2995,7 @@ function renderStats(root){
      + '</div>';
 
   root.innerHTML = h;
+  syncTimerDisplays();
   $("expJsonBtn").onclick = function(){
     var blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
     var url = URL.createObjectURL(blob);
@@ -3347,7 +3407,7 @@ $("viewRoot").onclick = function(e){
     // Quiz toolbar & inline controls
     if(appUI.view === "quiz" && appUI.quiz && !appUI.quiz.viewSummary){
       var q = appUI.quiz, it = q.items[q.pos], st = q.ans[it.id];
-      if(bid === "quizTimerPill"){ q.paused = !q.paused; syncTimerDisplays(); toast(q.paused ? "หยุดจับเวลาชั่วคราว" : "เริ่มจับเวลาต่อ"); return; }
+      if(bid === "quizTimerPill"){ toggleQuizPause(); return; }
       if(bid === "qtHint"){ st.hintOn = !st.hintOn; persistActiveDeck(); renderQuiz($("viewRoot")); return; }
       if(bid === "qtFlag"){ if(state.flags[it.id]) delete state.flags[it.id]; else state.flags[it.id] = 1; saveState(); renderQuiz($("viewRoot")); return; }
       if(bid === "qtKw"){
@@ -3489,11 +3549,7 @@ $("sbList").onclick = function(e){
   $("mainView").scrollTop = 0;
 };
 
-$("sbPauseBtn").onclick = function(){
-  if(!appUI.quiz) return;
-  appUI.quiz.paused = !appUI.quiz.paused;
-  syncTimerDisplays();
-};
+$("sbPauseBtn").onclick = toggleQuizPause;
 
 (function wireSlideToEnd(){
   var T = $("exitSlide"), B = $("exitBtn");
