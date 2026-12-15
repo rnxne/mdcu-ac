@@ -1010,6 +1010,12 @@ body[data-view="quiz"] .mob-nav{display:none!important}
     pushProgress: async function(username, payload){
       var u = String(username || "").trim().toLowerCase();
       if(!hasConfig() || !u) return { ok:false, localOnly:true };
+      var errNotesOut = Object.assign({}, payload.errNotes || {});
+      if(payload.resetAt){
+        errNotesOut.__reset_at = Number(payload.resetAt) || 0;
+      }else{
+        delete errNotesOut.__reset_at;
+      }
       return rest("user_progress?on_conflict=username", {
         method:"POST",
         headers:{ "Prefer":"resolution=merge-duplicates" },
@@ -1018,7 +1024,7 @@ body[data-view="quiz"] .mob-nav{display:none!important}
           stats: payload.stats || {},
           flags: payload.flags || {},
           srs: payload.srs || {},
-          error_notes: payload.errNotes || {},
+          error_notes: errNotesOut,
           sessions: payload.sessions || [],
           updated_at: new Date().toISOString()
         })
@@ -1137,6 +1143,7 @@ var DEFAULT_STATE = {
   },
   profile: null,
   rapidBest: 0,
+  resetAt: 0,
   migratedV1: false,
   migratedV21: false
 };
@@ -1172,6 +1179,22 @@ function scheduleCloudPush(){
 function mergeCloudProgress(remote){
   if(!remote) return false;
   var changed = false;
+  var rNotesRaw = remote.error_notes || {};
+  var remResetAt = Number(rNotesRaw.__reset_at) || 0;
+  var locResetAt = Number(state.resetAt) || 0;
+  if(remResetAt > locResetAt){
+    state.stats = {};
+    state.flags = {};
+    state.srs = {};
+    state.errNotes = {};
+    state.sessions = [];
+    state.activeDeck = null;
+    state.rapidBest = 0;
+    state.resetAt = remResetAt;
+    changed = true;
+  }else if(locResetAt > remResetAt){
+    return false;
+  }
   var rStats = remote.stats || {};
   Object.keys(rStats).forEach(function(id){
     var loc = state.stats[id], rem = rStats[id];
@@ -1191,9 +1214,9 @@ function mergeCloudProgress(remote){
     if(!rem) return;
     if(!loc || (rem.last || 0) > (loc.last || 0)){ state.srs[k] = rem; changed = true; }
   });
-  var rNotes = remote.error_notes || {};
-  Object.keys(rNotes).forEach(function(id){
-    if(rNotes[id] && !state.errNotes[id]){ state.errNotes[id] = rNotes[id]; changed = true; }
+  Object.keys(rNotesRaw).forEach(function(id){
+    if(id === "__reset_at") return;
+    if(rNotesRaw[id] && !state.errNotes[id]){ state.errNotes[id] = rNotesRaw[id]; changed = true; }
   });
   var rSess = Array.isArray(remote.sessions) ? remote.sessions : [];
   if(rSess.length){
@@ -1205,6 +1228,29 @@ function mergeCloudProgress(remote){
     state.sessions = Object.keys(byId).map(function(k){ return byId[k]; }).sort(function(a,b){ return (b.id || 0) - (a.id || 0); }).slice(0, 40);
   }
   return changed;
+}
+async function forcePushCloudNow(){
+  clearTimeout(_cloudPushTimer);
+  _cloudPushTimer = null;
+  if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username)){
+    return { ok:false, localOnly:true };
+  }
+  var waitMs = 0;
+  while(_cloudSyncing && waitMs < 4000){
+    await new Promise(function(r){ setTimeout(r, 80); });
+    waitMs += 80;
+  }
+  _cloudSyncing = true;
+  try{
+    var pushed = await window.MDCU_CLOUD.pushProgress(state.profile.username, state);
+    if(pushed.ok){
+      _cloudDirty = false;
+      _lastCloudSync = Date.now();
+    }
+    return { ok: Boolean(pushed.ok), error: pushed.error };
+  }finally{
+    _cloudSyncing = false;
+  }
 }
 async function syncCloudNow(pullFirst){
   if(_cloudSyncing) return { ok:false, busy:true };
@@ -3407,7 +3453,7 @@ function renderLeaderboardView(root){
         var score = cor * 10 + Math.round(acc);
         var cov = Math.round(att / totalBank * 100);
         return Object.assign({}, row, { attempted: att, correct: cor, accuracy: acc, score: score, cov: cov });
-      });
+      }).filter(function(row){ return row.attempted > 0; });
 
       if(kpis){
         var totVol = rows.reduce(function(a,x){ return a + x.attempted; }, 0);
@@ -3503,7 +3549,7 @@ function openSettingsModal(){
     + '<button type="button" class="hold" id="rsHoldBtn"><span class="hold-lb">Hold to reset everything</span><span class="hold-ov" aria-hidden="true">Hold to reset everything</span></button>'
     + '<div class="undo" id="rsUndo"><span class="ut">✓ Everything reset</span><button type="button" class="btn sm" id="rsUndoBtn">Undo</button><i class="ubar"></i></div>'
     + '</div>'
-    + '<div class="set-note">Deletes answer history, stats, all sessions, the unfinished set and flags. Theme and settings stay.</div>'
+    + '<div class="set-note">Deletes answer history, stats, all sessions, the unfinished set, flags, notes, and cloud/Leaderboard progress for this account. Theme and settings stay.</div>'
 
     + '<div class="set-sub">Keyboard shortcuts</div>'
     + '<div class="keys">'
@@ -3551,15 +3597,25 @@ function openSettingsModal(){
     if(!b || !box) return;
     var t = null, ut = null, snap = null;
     var cancel = function(){ if(!t) return; clearTimeout(t); t = null; b.classList.remove("holding"); };
-    var trigger = function(){
+    var trigger = async function(){
       t = null; b.classList.remove("holding");
       snap = JSON.stringify(state);
       var keepPrefs = Object.assign({}, state.prefs), keepProf = state.profile;
-      state = Object.assign({}, DEFAULT_STATE, { prefs: keepPrefs, profile: keepProf, migratedV1: true, migratedV21: true });
+      state = Object.assign({}, DEFAULT_STATE, {
+        stats: {}, flags: {}, srs: {}, errNotes: {}, appeals: [], upvoted: {}, sessions: [], activeDeck: null,
+        prefs: keepPrefs, profile: keepProf, rapidBest: 0, resetAt: Date.now(), migratedV1: true, migratedV21: true
+      });
       appUI.quiz = null;
-      saveState(true);
+      flushStateNow();
       box.classList.add("undoing");
       render();
+      if(keepProf && keepProf.username && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()){
+        var pr = await forcePushCloudNow();
+        toast(pr.ok ? "Account & Leaderboard reset" : ("Local reset done, cloud sync failed: " + (pr.error || "")));
+        if(appUI.view === "leaderboard") renderLeaderboardView($("viewRoot"));
+      }else{
+        toast("All local progress reset");
+      }
       ut = setTimeout(function(){ box.classList.remove("undoing"); snap = null; }, 6000);
     };
     b.addEventListener("pointerdown", function(e){
@@ -3568,15 +3624,21 @@ function openSettingsModal(){
       t = setTimeout(trigger, 1600);
     });
     ["pointerup","pointercancel","pointerleave"].forEach(function(ev){ b.addEventListener(ev, cancel); });
-    if(undoBtn) undoBtn.onclick = function(){
+    if(undoBtn) undoBtn.onclick = async function(){
       if(!snap) return;
       clearTimeout(ut);
       state = JSON.parse(snap);
       snap = null;
-      saveState(true);
+      flushStateNow();
       box.classList.remove("undoing");
       render();
-      toast("Data restored");
+      if(state.profile && state.profile.username && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured()){
+        var pr = await forcePushCloudNow();
+        toast(pr.ok ? "Data & cloud progress restored" : "Data restored locally");
+        if(appUI.view === "leaderboard") renderLeaderboardView($("viewRoot"));
+      }else{
+        toast("Data restored");
+      }
     };
   })();
 }
@@ -3714,6 +3776,10 @@ function openProfileModal(){
       $("profSaveBtn").textContent = signedIn ? "Save / Sign in & Sync" : "Sign in / Register & Sync";
       toast(res.error || "Sign-in failed");
       return;
+    }
+    var prevUser = (state.profile && state.profile.username) ? state.profile.username : "";
+    if(prevUser && prevUser !== res.profile.username){
+      state.stats = {}; state.flags = {}; state.srs = {}; state.errNotes = {}; state.sessions = []; state.activeDeck = null; state.rapidBest = 0; state.resetAt = 0;
     }
     state.profile = res.profile;
     saveState(true);
