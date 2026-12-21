@@ -467,6 +467,14 @@ body[data-view="quiz"] .mob-nav{display:none!important}
 .filter-box{display:flex;flex-direction:column;gap:10px}
 .frow{display:flex;flex-direction:column;gap:5px}
 .flbl{font-size:11.5px;font-weight:700;color:var(--muted)}
+.flbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.st-match{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted)}
+.st-match-btn{
+  border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+  height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:650;cursor:pointer;
+}
+.st-match-btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.bf-hint{font-size:11.5px;color:var(--warn);margin-top:2px}
 .fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .input,.select,.textarea{
   width:100%;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);
@@ -1196,28 +1204,42 @@ body[data-view="quiz"] .mob-nav{display:none!important}
       if(!created.ok) return created;
       return { ok:true, isExisting:false, profile:{ username:u, displayName:dn, visibility:vis } };
     },
-    pushProgress: async function(username, payload){
+    pushProgress: async function(username, payload, opts){
       var u = String(username || "").trim().toLowerCase();
       if(!hasConfig() || !u) return { ok:false, localOnly:true };
-      var errNotesOut = Object.assign({}, payload.errNotes || {});
+      var errNotesOut = {};
+      var srcNotes = payload.errNotes || {};
+      Object.keys(srcNotes).forEach(function(k){
+        if(k === "__reset_at" || k === "__saved_decks" || k === "__deleted_decks") return;
+        errNotesOut[k] = srcNotes[k];
+      });
       if(payload.resetAt){
         errNotesOut.__reset_at = Number(payload.resetAt) || 0;
-      }else{
-        delete errNotesOut.__reset_at;
       }
-      return rest("user_progress?on_conflict=username", {
+      if(payload.packedSavedDecks && typeof payload.packedSavedDecks === "object" && Object.keys(payload.packedSavedDecks).length){
+        errNotesOut.__saved_decks = payload.packedSavedDecks;
+      }
+      if(payload.deletedDecks && typeof payload.deletedDecks === "object" && Object.keys(payload.deletedDecks).length){
+        errNotesOut.__deleted_decks = payload.deletedDecks;
+      }
+      var bodyStr = JSON.stringify({
+        username: u,
+        stats: payload.stats || {},
+        flags: payload.flags || {},
+        srs: payload.srs || {},
+        error_notes: errNotesOut,
+        sessions: payload.sessions || [],
+        updated_at: new Date().toISOString()
+      });
+      var fetchOpts = {
         method:"POST",
         headers:{ "Prefer":"resolution=merge-duplicates" },
-        body: JSON.stringify({
-          username: u,
-          stats: payload.stats || {},
-          flags: payload.flags || {},
-          srs: payload.srs || {},
-          error_notes: errNotesOut,
-          sessions: payload.sessions || [],
-          updated_at: new Date().toISOString()
-        })
-      });
+        body: bodyStr
+      };
+      if(opts && opts.keepalive && bodyStr.length < 60000){
+        fetchOpts.keepalive = true;
+      }
+      return rest("user_progress?on_conflict=username", fetchOpts);
     },
     pullProgress: async function(username){
       var u = String(username || "").trim().toLowerCase();
@@ -1321,6 +1343,7 @@ var DEFAULT_STATE = {
   sessions: [],     // [{ id, title, date, ok, total, mode, durSec, blockScores }]
   activeDeck: null, // latest in-progress quiz/mock session (kept for compat)
   savedDecks: {},   // { [deckKey]: serialized per-set progress so every unfinished set can always continue }
+  deletedDecks: {}, // { [deckKey]: deletedAt timestamp tombstones for cross-device set reset sync }
   prefs: {
     autoAdvance: false,
     retryUntilCorrect: true,
@@ -1366,9 +1389,85 @@ function scheduleCloudPush(){
     syncCloudNow(false);
   }, 1800);
 }
+function isAnswerTouched(st){
+  if(!st) return false;
+  if(st.scored || st.resolved || st.picked !== null) return true;
+  if(Array.isArray(st.tried) && st.tried.length) return true;
+  if(Array.isArray(st.ta) && st.ta.some(function(t){ return String(t || "").trim(); })) return true;
+  if(st.struck && Object.keys(st.struck).length) return true;
+  if(st.open && Object.keys(st.open).length) return true;
+  if(st.ov && Object.keys(st.ov).length) return true;
+  if(st.hintOn || st.showOrig) return true;
+  return false;
+}
+function pruneDeletedDecks(){
+  state.deletedDecks = (state.deletedDecks && typeof state.deletedDecks === "object" && !Array.isArray(state.deletedDecks)) ? state.deletedDecks : {};
+  var cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+  var keys = Object.keys(state.deletedDecks).filter(function(k){
+    var ts = Number(state.deletedDecks[k]) || 0;
+    if(ts < cutoff){ delete state.deletedDecks[k]; return false; }
+    return true;
+  });
+  if(keys.length > 60){
+    keys.sort(function(a, b){ return (Number(state.deletedDecks[a]) || 0) - (Number(state.deletedDecks[b]) || 0); });
+    while(keys.length > 60){ delete state.deletedDecks[keys.shift()]; }
+  }
+}
+function packSavedDecksForCloud(){
+  var map = state.savedDecks || {};
+  var keys = Object.keys(map).filter(function(k){
+    var d = map[k];
+    return d && Array.isArray(d.itemIds) && d.itemIds.length;
+  });
+  keys.sort(function(a, b){
+    var da = map[a], db = map[b];
+    var pa = countDeckProgress(da), pb = countDeckProgress(db);
+    var ua = (pa.done > 0 && pa.remaining > 0) ? 1 : 0;
+    var ub = (pb.done > 0 && pb.remaining > 0) ? 1 : 0;
+    if(ua !== ub) return ub - ua;
+    return (db.updatedAt || db.startTs || 0) - (da.updatedAt || da.startTs || 0);
+  });
+  var out = {};
+  keys.slice(0, 30).forEach(function(k){
+    var d = map[k];
+    var compactAns = {};
+    var srcAns = d.ans || {};
+    Object.keys(srcAns).forEach(function(id){
+      var s = srcAns[id];
+      if(!isAnswerTouched(s)) return;
+      compactAns[id] = s;
+    });
+    out[k] = {
+      deckKey: d.deckKey || k,
+      deckId: d.deckId,
+      title: d.title,
+      subtitle: d.subtitle,
+      mode: d.mode || "study",
+      itemIds: d.itemIds,
+      pos: d.pos || 0,
+      ans: compactAns,
+      elapsedSec: d.elapsedSec || 0,
+      limitSec: d.limitSec || 0,
+      remSec: d.remSec || 0,
+      startTs: d.startTs || 0,
+      ended: Boolean(d.ended),
+      updatedAt: d.updatedAt || d.startTs || 0
+    };
+  });
+  return out;
+}
+function buildCloudPayload(){
+  pruneDeletedDecks();
+  return Object.assign({}, state, {
+    packedSavedDecks: packSavedDecksForCloud(),
+    deletedDecks: state.deletedDecks || {}
+  });
+}
 function mergeCloudProgress(remote){
   if(!remote) return false;
   var changed = false;
+  var quizKeyChanged = false;
+  var curQuizKey = (appUI.view === "quiz" && appUI.quiz) ? appUI.quiz.deckKey : null;
   var rNotesRaw = remote.error_notes || {};
   var remResetAt = Number(rNotesRaw.__reset_at) || 0;
   var locResetAt = Number(state.resetAt) || 0;
@@ -1380,6 +1479,7 @@ function mergeCloudProgress(remote){
     state.sessions = [];
     state.activeDeck = null;
     state.savedDecks = {};
+    state.deletedDecks = {};
     state.rapidBest = 0;
     state.resetAt = remResetAt;
     changed = true;
@@ -1406,9 +1506,51 @@ function mergeCloudProgress(remote){
     if(!loc || (rem.last || 0) > (loc.last || 0)){ state.srs[k] = rem; changed = true; }
   });
   Object.keys(rNotesRaw).forEach(function(id){
-    if(id === "__reset_at") return;
+    if(id === "__reset_at" || id === "__saved_decks" || id === "__deleted_decks") return;
     if(rNotesRaw[id] && !state.errNotes[id]){ state.errNotes[id] = rNotesRaw[id]; changed = true; }
   });
+  // Merge deletedDecks tombstones (newest reset wins across devices)
+  state.deletedDecks = (state.deletedDecks && typeof state.deletedDecks === "object" && !Array.isArray(state.deletedDecks)) ? state.deletedDecks : {};
+  var rDel = (rNotesRaw.__deleted_decks && typeof rNotesRaw.__deleted_decks === "object") ? rNotesRaw.__deleted_decks : {};
+  Object.keys(rDel).forEach(function(k){
+    var rTs = Number(rDel[k]) || 0;
+    var lTs = Number(state.deletedDecks[k]) || 0;
+    if(rTs > lTs){ state.deletedDecks[k] = rTs; changed = true; }
+  });
+  pruneDeletedDecks();
+  // Merge savedDecks (newest updatedAt wins; respect tombstones)
+  state.savedDecks = (state.savedDecks && typeof state.savedDecks === "object" && !Array.isArray(state.savedDecks)) ? state.savedDecks : {};
+  var rDecks = (rNotesRaw.__saved_decks && typeof rNotesRaw.__saved_decks === "object") ? rNotesRaw.__saved_decks : {};
+  Object.keys(rDecks).forEach(function(k){
+    var rem = rDecks[k];
+    if(!rem || !Array.isArray(rem.itemIds) || !rem.itemIds.length) return;
+    var remTs = Number(rem.updatedAt || rem.startTs) || 0;
+    var delTs = Number(state.deletedDecks[k]) || 0;
+    if(delTs && delTs >= remTs) return;
+    var loc = state.savedDecks[k];
+    var locTs = loc ? (Number(loc.updatedAt || loc.startTs) || 0) : 0;
+    if(!loc || remTs > locTs){
+      rem.deckKey = rem.deckKey || k;
+      state.savedDecks[k] = rem;
+      changed = true;
+      if(curQuizKey && k === curQuizKey && remTs > locTs + 2000){
+        quizKeyChanged = true;
+      }
+    }
+  });
+  Object.keys(state.savedDecks).forEach(function(k){
+    var loc = state.savedDecks[k];
+    var locTs = loc ? (Number(loc.updatedAt || loc.startTs) || 0) : 0;
+    var delTs = Number(state.deletedDecks[k]) || 0;
+    if(delTs && delTs >= locTs){
+      delete state.savedDecks[k];
+      changed = true;
+      if(curQuizKey && k === curQuizKey) quizKeyChanged = true;
+    }
+  });
+  pruneSavedDecks();
+  state.activeDeck = getInProgressDecks()[0] || null;
+
   var rSess = Array.isArray(remote.sessions) ? remote.sessions : [];
   if(rSess.length){
     var byId = {};
@@ -1418,9 +1560,19 @@ function mergeCloudProgress(remote){
     });
     state.sessions = Object.keys(byId).map(function(k){ return byId[k]; }).sort(function(a,b){ return (b.id || 0) - (a.id || 0); }).slice(0, 40);
   }
+  if(quizKeyChanged){
+    if(state.savedDecks[curQuizKey]){
+      resumeSavedDeck(curQuizKey);
+      toast("Synced newer set progress from another device");
+    }else{
+      appUI.quiz = null;
+      setView("home");
+      toast("This set was reset on another device");
+    }
+  }
   return changed;
 }
-async function forcePushCloudNow(){
+async function forcePushCloudNow(useKeepalive){
   clearTimeout(_cloudPushTimer);
   _cloudPushTimer = null;
   if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username)){
@@ -1433,7 +1585,7 @@ async function forcePushCloudNow(){
   }
   _cloudSyncing = true;
   try{
-    var pushed = await window.MDCU_CLOUD.pushProgress(state.profile.username, state);
+    var pushed = await window.MDCU_CLOUD.pushProgress(state.profile.username, buildCloudPayload(), { keepalive: Boolean(useKeepalive) });
     if(pushed.ok){
       _cloudDirty = false;
       _lastCloudSync = Date.now();
@@ -1443,7 +1595,7 @@ async function forcePushCloudNow(){
     _cloudSyncing = false;
   }
 }
-async function syncCloudNow(pullFirst){
+async function syncCloudNow(pullFirst, skipPushIfClean){
   if(_cloudSyncing) return { ok:false, busy:true };
   if(!(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username)){
     return { ok:false, localOnly:true };
@@ -1451,14 +1603,21 @@ async function syncCloudNow(pullFirst){
   _cloudSyncing = true;
   try{
     var pulledChanged = false;
+    var hadRemoteRow = false;
     if(pullFirst){
       var pulled = await window.MDCU_CLOUD.pullProgress(state.profile.username);
       if(pulled.ok && pulled.row){
+        hadRemoteRow = true;
         pulledChanged = mergeCloudProgress(pulled.row);
         if(pulledChanged) flushStateNow();
       }
+      _lastCloudSync = Date.now();
     }
-    var pushed = await window.MDCU_CLOUD.pushProgress(state.profile.username, state);
+    if(skipPushIfClean && hadRemoteRow && !_cloudDirty){
+      if(pulledChanged && appUI.view !== "quiz") render();
+      return { ok:true, pulledChanged: pulledChanged, skippedPush:true };
+    }
+    var pushed = await window.MDCU_CLOUD.pushProgress(state.profile.username, buildCloudPayload());
     if(pushed.ok){
       _cloudDirty = false;
       _lastCloudSync = Date.now();
@@ -1469,12 +1628,23 @@ async function syncCloudNow(pullFirst){
     _cloudSyncing = false;
   }
 }
-window.addEventListener("pagehide", flushStateNow);
+window.addEventListener("pagehide", function(){
+  flushStateNow();
+  if(_cloudDirty && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username){
+    window.MDCU_CLOUD.pushProgress(state.profile.username, buildCloudPayload(), { keepalive:true });
+  }
+});
 window.addEventListener("beforeunload", flushStateNow);
 document.addEventListener("visibilitychange", function(){
   if(document.hidden){
-    if(appUI.view === "quiz" && appUI.quiz) persistActiveDeck();
     flushStateNow();
+    if(_cloudDirty && window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username){
+      forcePushCloudNow(true);
+    }
+  }else if(window.MDCU_CLOUD && window.MDCU_CLOUD.isConfigured() && state.profile && state.profile.username){
+    if(!_cloudSyncing && (Date.now() - _lastCloudSync > 12000)){
+      syncCloudNow(true, true);
+    }
   }
 });
 
@@ -1500,6 +1670,7 @@ function loadAndMigrateState(){
   s.upvoted = s.upvoted || {};
   s.sessions = Array.isArray(s.sessions) ? s.sessions : [];
   s.savedDecks = (s.savedDecks && typeof s.savedDecks === "object" && !Array.isArray(s.savedDecks)) ? s.savedDecks : {};
+  s.deletedDecks = (s.deletedDecks && typeof s.deletedDecks === "object" && !Array.isArray(s.deletedDecks)) ? s.deletedDecks : {};
   if(s.activeDeck && s.activeDeck.itemIds && s.activeDeck.itemIds.length){
     var ak = s.activeDeck.deckKey || s.activeDeck.deckId || ("legacy_" + (s.activeDeck.title || "set"));
     if(!s.savedDecks[ak]){
@@ -1583,7 +1754,7 @@ var RC_CLIP = (function(){
 var appUI = {
   view: "home",
   hmMetric: Store.get(KEYS.HM, "acc") === "cov" ? "cov" : "acc",
-  bankFilter: { sec:"ALL", ty:"ALL", co:"ALL", status:"all", ch:"ALL", topic:"", limit:40, order:"shuffle" },
+  bankFilter: { sec:"ALL", ty:"ALL", co:"ALL", statuses:[], stMatch:"and", ch:"ALL", topic:"", limit:40, order:"shuffle" },
   mockPool: "all",
   studyTab: "cs",
   studySec: "ALL",
@@ -1942,7 +2113,7 @@ function renderHome(root){
        + '<button type="button" class="btn sm" data-reset-deck="' + E(d0.deckKey) + '" title="Reset this set">↺ Reset</button></div></div>';
     if(inProg.length > 1){
       h += '<div class="resume-list"><div class="resume-list-head"><span>Other sets in progress (' + (inProg.length - 1) + ')</span><span>Saved until reset</span></div>';
-      inProg.slice(1, 8).forEach(function(dk){
+      inProg.slice(1, 20).forEach(function(dk){
         var pk = countDeckProgress(dk);
         h += '<div class="resume-item"><div class="ri-info"><div class="ri-t">' + E(dk.title) + '</div>'
            + '<div class="ri-m">' + pk.done + ' / ' + pk.total + ' answered · ' + pk.remaining + ' left' + (dk.mode === "exam" ? " · Exam" : "") + '</div></div>'
@@ -2001,8 +2172,19 @@ function renderHome(root){
 }
 
 /* ==================== VIEW 2: BANK & SMART FILTER ==================== */
+function matchesStatusTag(st, tag){
+  if(tag === "unseen") return !state.stats[st.id];
+  if(tag === "wrong") return Boolean(state.stats[st.id] && state.stats[st.id].r === "x");
+  if(tag === "flag") return Boolean(state.flags[st.id]);
+  if(tag === "hy") return st.hy >= 2;
+  if(tag === "img") return Boolean(st.img);
+  if(tag === "gd") return Boolean(st.split || (st.gd && st.gd.length));
+  return true;
+}
 function getFilteredStubs(){
   var f = appUI.bankFilter;
+  var tags = Array.isArray(f.statuses) ? f.statuses : (f.status && f.status !== "all" ? [f.status] : []);
+  var matchMode = f.stMatch === "or" ? "or" : "and";
   var q = (f.topic || "").trim().toLowerCase();
   var pool = f.sec !== "ALL" ? (stubsBySec[f.sec] || []) : (manifest.items || []);
   var list = pool.filter(function(st){
@@ -2013,12 +2195,12 @@ function getFilteredStubs(){
       else if(f.co === "71-65"){ if(["71","70","69","68","67","66","65"].indexOf(st.co) === -1) return false; }
       else if(st.co !== f.co) return false;
     }
-    if(f.status === "unseen" && state.stats[st.id]) return false;
-    if(f.status === "wrong" && !(state.stats[st.id] && state.stats[st.id].r === "x")) return false;
-    if(f.status === "flag" && !state.flags[st.id]) return false;
-    if(f.status === "hy" && st.hy < 2) return false;
-    if(f.status === "img" && !st.img) return false;
-    if(f.status === "gd" && !st.split && !(st.gd && st.gd.length)) return false;
+    if(tags.length){
+      var okTag = matchMode === "or"
+        ? tags.some(function(tg){ return matchesStatusTag(st, tg); })
+        : tags.every(function(tg){ return matchesStatusTag(st, tg); });
+      if(!okTag) return false;
+    }
     if(q){
       var hay = (st.id + " " + (st.ch || "") + " " + (st.t || "") + " " + (st.snip || "")).toLowerCase();
       if(hay.indexOf(q) === -1) return false;
@@ -2039,6 +2221,8 @@ function getFilteredStubs(){
 
 function renderBank(root){
   var f = appUI.bankFilter;
+  var selTags = Array.isArray(f.statuses) ? f.statuses : [];
+  var stMatch = f.stMatch === "or" ? "or" : "and";
   var matched = getFilteredStubs();
   var take = f.limit === 0 ? matched.length : Math.min(f.limit, matched.length);
 
@@ -2057,6 +2241,22 @@ function renderBank(root){
       return '<button type="button" class="pill' + (val === o[0] ? ' on' : '') + '" ' + attr + '="' + E(o[0]) + '">' + E(o[1]) + '</button>';
     }).join("") + '</div>';
   };
+  var mkMultiPills = function(opts, selected, attr){
+    return '<div class="pill-strip">' + opts.map(function(o){
+      var isOn = o[0] === "all" ? !selected.length : selected.indexOf(o[0]) !== -1;
+      var lbl = (o[0] !== "all" && isOn ? "✓ " : "") + o[1];
+      return '<button type="button" class="pill' + (isOn ? ' on' : '') + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" ' + attr + '="' + E(o[0]) + '">' + E(lbl) + '</button>';
+    }).join("") + '</div>';
+  };
+  var overlapWarn = stMatch === "and" && selTags.indexOf("unseen") !== -1 && selTags.indexOf("wrong") !== -1;
+  var stRowHead = '<div class="flbl-row"><div class="flbl">Status &amp; tags (multi-select)</div>'
+    + (selTags.length >= 2
+      ? '<div class="st-match">Match:'
+        + '<button type="button" class="st-match-btn' + (stMatch === "and" ? " on" : "") + '" data-bf-stmatch="and">All (AND)</button>'
+        + '<button type="button" class="st-match-btn' + (stMatch === "or" ? " on" : "") + '" data-bf-stmatch="or">Any (OR)</button>'
+        + '</div>'
+      : '')
+    + '</div>';
 
   var h = '<div class="hero"><div><h1>Question Bank &amp; New Set</h1><p>Build custom MCQ, CRQ, OSCE, and MEQ sets from ' + manifest.totalItems + ' verified questions</p></div></div>';
   h += '<div class="card filter-box">'
@@ -2066,7 +2266,9 @@ function renderBank(root){
      + '</select></div>'
      + '<div class="frow"><div class="flbl">Question type</div>' + mkPills(tyOpts, f.ty, "data-bf-ty") + '</div>'
      + '<div class="frow"><div class="flbl">Cohort</div>' + mkPills(coOpts, f.co, "data-bf-co") + '</div>'
-     + '<div class="frow"><div class="flbl">Status &amp; tags</div>' + mkPills(stOpts, f.status, "data-bf-st") + '</div>'
+     + '<div class="frow">' + stRowHead + mkMultiPills(stOpts, selTags, "data-bf-st")
+     + (overlapWarn ? '<div class="bf-hint">Unseen + Wrong can’t both match one question — tap <b>Any (OR)</b> above to combine them.</div>' : '')
+     + '</div>'
      + '<div class="fgrid">'
      + '<div><div class="flbl" style="margin-bottom:4px">Topic / ID search</div><input type="search" class="input" id="bfTopic" placeholder="e.g. ACS, ASIA, SPIKES…" value="' + E(f.topic) + '"></div>'
      + '<div><div class="flbl" style="margin-bottom:4px">Set size</div><select class="select" id="bfLimit">'
@@ -2222,11 +2424,14 @@ function pruneSavedDecks(){
 function deleteSavedDeck(deckKey){
   if(!deckKey || !state.savedDecks) return;
   delete state.savedDecks[deckKey];
+  state.deletedDecks = state.deletedDecks || {};
+  state.deletedDecks[deckKey] = Date.now();
+  pruneDeletedDecks();
   if(state.activeDeck && (state.activeDeck.deckKey === deckKey || state.activeDeck.deckId === deckKey)){
     var next = getInProgressDecks()[0] || null;
     state.activeDeck = next;
   }
-  saveState(true);
+  saveState(true, true);
 }
 
 function confirmResetDeck(deckKey, restartCurrent){
@@ -2355,20 +2560,25 @@ function initQuizItemOrders(q){
   });
 }
 
-function persistActiveDeck(){
+function persistActiveDeck(skipCloud){
   var q = appUI.quiz;
   if(!q || !q.items || !q.items.length) return;
   var key = q.deckKey || q.deckId || ("dk_" + q.startTs);
   q.deckKey = key;
+  var prevSaved = state.savedDecks && state.savedDecks[key];
+  var nextUpdated = skipCloud && prevSaved && prevSaved.updatedAt ? prevSaved.updatedAt : Date.now();
   var serialized = {
     deckKey: key, deckId: q.deckId, title: q.title, subtitle: q.subtitle, mode: q.mode,
     itemIds: q.items.map(function(x){ return x.id; }),
     pos: q.pos, ans: q.ans, elapsedSec: q.elapsedSec,
     limitSec: q.limitSec, remSec: q.remSec, startTs: q.startTs,
-    ended: Boolean(q.ended), updatedAt: Date.now()
+    ended: Boolean(q.ended), updatedAt: nextUpdated
   };
   state.savedDecks = state.savedDecks || {};
   state.savedDecks[key] = serialized;
+  if(!skipCloud && state.deletedDecks && state.deletedDecks[key]){
+    delete state.deletedDecks[key];
+  }
   pruneSavedDecks();
   var prog = countDeckProgress(serialized);
   if(prog.done > 0 && prog.remaining > 0){
@@ -2376,7 +2586,7 @@ function persistActiveDeck(){
   }else if(state.activeDeck && state.activeDeck.deckKey === key){
     state.activeDeck = getInProgressDecks()[0] || null;
   }
-  saveState();
+  saveState(false, !skipCloud);
 }
 
 async function resumeSavedDeck(deckKey, overridePos){
@@ -2418,7 +2628,7 @@ async function resumeSavedDeck(deckKey, overridePos){
   };
   initQuizItemOrders(appUI.quiz);
   lastSbDeckId = "";
-  persistActiveDeck();
+  persistActiveDeck(true);
   startQuizTimer();
   setView("quiz");
 }
@@ -4152,7 +4362,7 @@ function openSettingsModal(){
       snap = JSON.stringify(state);
       var keepPrefs = Object.assign({}, state.prefs), keepProf = state.profile;
       state = Object.assign({}, DEFAULT_STATE, {
-        stats: {}, flags: {}, srs: {}, errNotes: {}, appeals: [], upvoted: {}, sessions: [], activeDeck: null, savedDecks: {},
+        stats: {}, flags: {}, srs: {}, errNotes: {}, appeals: [], upvoted: {}, sessions: [], activeDeck: null, savedDecks: {}, deletedDecks: {},
         prefs: keepPrefs, profile: keepProf, rapidBest: 0, resetAt: Date.now(), migratedV1: true, migratedV21: true
       });
       appUI.quiz = null;
@@ -4346,7 +4556,7 @@ function openProfileModal(){
     }
     var prevUser = (state.profile && state.profile.username) ? state.profile.username : "";
     if(prevUser && prevUser !== res.profile.username){
-      state.stats = {}; state.flags = {}; state.srs = {}; state.errNotes = {}; state.sessions = []; state.activeDeck = null; state.savedDecks = {}; state.rapidBest = 0; state.resetAt = 0;
+      state.stats = {}; state.flags = {}; state.srs = {}; state.errNotes = {}; state.sessions = []; state.activeDeck = null; state.savedDecks = {}; state.deletedDecks = {}; state.rapidBest = 0; state.resetAt = 0;
     }
     state.profile = res.profile;
     saveState(true);
@@ -4486,21 +4696,25 @@ $("viewRoot").onclick = function(e){
 
     // Bank buttons
     if(bid === "bfResetBtn"){
-      appUI.bankFilter = { sec:"ALL", ty:"ALL", co:"ALL", status:"all", ch:"ALL", topic:"", limit:40, order:"shuffle" };
+      appUI.bankFilter = { sec:"ALL", ty:"ALL", co:"ALL", statuses:[], stMatch:"and", ch:"ALL", topic:"", limit:40, order:"shuffle" };
       renderBank($("viewRoot")); return;
     }
     if(bid === "bfStartBtn"){
-      var m1 = getFilteredStubs(), lim1 = appUI.bankFilter.limit || m1.length;
+      var f1 = appUI.bankFilter, tags1 = Array.isArray(f1.statuses) ? f1.statuses.slice().sort() : [];
+      var stKey1 = tags1.length ? (tags1.join("+") + ":" + (f1.stMatch === "or" ? "or" : "and")) : "all";
+      var m1 = getFilteredStubs(), lim1 = f1.limit || m1.length;
       var ids1 = m1.slice(0, lim1).map(function(x){ return x.id; });
-      var lbl1 = (appUI.bankFilter.sec !== "ALL" ? appUI.bankFilter.sec + " · " : "") + "Practice Set (" + ids1.length + " Qs)";
-      startDeckByIds(ids1, lbl1, ids1.length + " Qs", "study", 0, 0, { deckKey: "bank:study:" + appUI.bankFilter.sec + ":" + appUI.bankFilter.ty + ":" + appUI.bankFilter.co + ":" + appUI.bankFilter.ch + ":" + ids1.length }); return;
+      var lbl1 = (f1.sec !== "ALL" ? f1.sec + " · " : "") + (tags1.length ? tags1.join(f1.stMatch === "or" ? "/" : "+") + " · " : "") + "Practice Set (" + ids1.length + " Qs)";
+      startDeckByIds(ids1, lbl1, ids1.length + " Qs", "study", 0, 0, { deckKey: "bank:study:" + f1.sec + ":" + f1.ty + ":" + f1.co + ":" + f1.ch + ":" + stKey1 + ":" + ids1.length }); return;
     }
     if(bid === "bfExamBtn"){
-      var m2 = getFilteredStubs(), lim2 = appUI.bankFilter.limit || m2.length;
+      var f2 = appUI.bankFilter, tags2 = Array.isArray(f2.statuses) ? f2.statuses.slice().sort() : [];
+      var stKey2 = tags2.length ? (tags2.join("+") + ":" + (f2.stMatch === "or" ? "or" : "and")) : "all";
+      var m2 = getFilteredStubs(), lim2 = f2.limit || m2.length;
       var ids2 = m2.slice(0, lim2).map(function(x){ return x.id; });
       var useLimit = state.prefs.showTimer ? ids2.length * 75 : 0;
-      var lbl2 = (appUI.bankFilter.sec !== "ALL" ? appUI.bankFilter.sec + " · " : "") + "Custom Exam (" + ids2.length + " Qs)";
-      startDeckByIds(ids2, lbl2, ids2.length + " Qs · Graded on submit", "exam", useLimit, 0, { deckKey: "bank:exam:" + appUI.bankFilter.sec + ":" + appUI.bankFilter.ty + ":" + appUI.bankFilter.co + ":" + appUI.bankFilter.ch + ":" + ids2.length }); return;
+      var lbl2 = (f2.sec !== "ALL" ? f2.sec + " · " : "") + (tags2.length ? tags2.join(f2.stMatch === "or" ? "/" : "+") + " · " : "") + "Custom Exam (" + ids2.length + " Qs)";
+      startDeckByIds(ids2, lbl2, ids2.length + " Qs · Graded on submit", "exam", useLimit, 0, { deckKey: "bank:exam:" + f2.sec + ":" + f2.ty + ":" + f2.co + ":" + f2.ch + ":" + stKey2 + ":" + ids2.length }); return;
     }
 
     // Mock switches & launchers
@@ -4591,7 +4805,24 @@ $("viewRoot").onclick = function(e){
   var bfSec = t.closest("[data-bf-sec]"); if(bfSec){ appUI.bankFilter.sec = bfSec.getAttribute("data-bf-sec"); appUI.bankFilter.ch = "ALL"; renderBank($("viewRoot")); return; }
   var bfTy  = t.closest("[data-bf-ty]");  if(bfTy){  appUI.bankFilter.ty = bfTy.getAttribute("data-bf-ty"); renderBank($("viewRoot")); return; }
   var bfCo  = t.closest("[data-bf-co]");  if(bfCo){  appUI.bankFilter.co = bfCo.getAttribute("data-bf-co"); renderBank($("viewRoot")); return; }
-  var bfSt  = t.closest("[data-bf-st]");  if(bfSt){  appUI.bankFilter.status = bfSt.getAttribute("data-bf-st"); renderBank($("viewRoot")); return; }
+  var bfSt  = t.closest("[data-bf-st]");
+  if(bfSt){
+    var tag = bfSt.getAttribute("data-bf-st");
+    if(!Array.isArray(appUI.bankFilter.statuses)) appUI.bankFilter.statuses = [];
+    if(tag === "all"){
+      appUI.bankFilter.statuses = [];
+    }else{
+      var idx = appUI.bankFilter.statuses.indexOf(tag);
+      if(idx === -1) appUI.bankFilter.statuses.push(tag);
+      else appUI.bankFilter.statuses.splice(idx, 1);
+    }
+    renderBank($("viewRoot")); return;
+  }
+  var bfStM = t.closest("[data-bf-stmatch]");
+  if(bfStM){
+    appUI.bankFilter.stMatch = bfStM.getAttribute("data-bf-stmatch") === "or" ? "or" : "and";
+    renderBank($("viewRoot")); return;
+  }
   var openId = t.closest("[data-open-id]");
   if(openId){
     var oid = openId.getAttribute("data-open-id");
