@@ -722,6 +722,7 @@
     const cs = l.crash_sheet || {};
     const qCount = l.id === 0 ? DATA.qbank.length : DATA.qbank.filter(q => q.ch === l.id).length;
     const isDone = !!ST.readChs[l.id];
+    const readAction = `<button type="button" class="btn ${isDone ? 'ok' : ''}" aria-pressed="${isDone}" data-toggle-read="${l.id}">${isDone ? '✓ Completed' : 'Mark as read'}</button>`;
     const er = l.exam_rules;
 
     const ch0Hero = l.id === 0 ? `<div class="hero">
@@ -793,7 +794,7 @@
         <h1 class="ch-title">${esc(l.id === 0 ? l.title : `Chapter ${l.id} · ${l.title}`)}</h1>
         <p class="ch-sub">${esc(l.th || '')}</p>
         <div class="ch-actions">
-          <button type="button" class="btn ${isDone ? 'ok' : ''}" data-toggle-read="${l.id}">${isDone ? '✓ Completed' : 'Mark as read'}</button>
+          ${readAction}
           ${l.id > 0 && qCount ? `<button type="button" class="btn pri" data-go-sba-ch="${l.id}">Practice chapter (${qCount})</button>` : `<button type="button" class="btn pri" data-go-sba-past="1">Go to QBank (Past 72–77)</button>`}
         </div>
         ${l.freq_chips && l.freq_chips.length ? `<div class="ch-chips">${l.freq_chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
@@ -807,6 +808,7 @@
       ${l.id === 14 ? renderCh14Extras() : ''}
       ${recap}
 
+      <div style="display:flex;justify-content:center;margin-top:20px">${readAction}</div>
       <div class="ch-foot-cta">
         <div>${prevCh ? `<button type="button" class="btn" data-pick-ch="${prevCh.id}">‹ Chapter ${prevCh.id}</button>` : ''}</div>
         <div>${l.id > 0 && qCount ? `<button type="button" class="btn pri" data-go-sba-ch="${l.id}">Practice Ch ${l.id} (${qCount} Qs)</button>` : ''}</div>
@@ -2362,7 +2364,21 @@
       const id = Number(readBtn.dataset.toggleRead);
       ST.readChs[id] = !ST.readChs[id];
       saveState();
-      render(false);
+      const done=ST.readChs[id];
+      document.querySelectorAll('[data-toggle-read="'+id+'"]').forEach(btn=>{
+        btn.classList.toggle('ok',done);
+        btn.setAttribute('aria-pressed',String(done));
+        btn.textContent=done?'✓ Completed':'Mark as read';
+      });
+      const count=DATA.lessons.filter(l=>ST.readChs[l.id]).length;
+      const summary=count+'/'+DATA.lessons.length, percent=Math.round(100*count/DATA.lessons.length)+'%';
+      document.querySelectorAll('.rail-mini-prog,#mobTocBtn .chip').forEach(el=>el.textContent=summary);
+      document.querySelectorAll('.rail-prog').forEach(el=>el.textContent=summary+' ('+percent+')');
+      document.querySelectorAll('#chRail .prog-fill').forEach(el=>el.style.width=percent);
+      document.querySelectorAll('.rail-item[data-pick-ch="'+id+'"]').forEach(el=>{
+        el.classList.toggle('done',done);
+        el.querySelector('.ri-num').textContent=done?'✓':String(id);
+      });
       toast(ST.readChs[id] ? `Chapter ${id} marked complete` : `Chapter ${id} unmarked`);
       return;
     }
