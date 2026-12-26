@@ -770,7 +770,7 @@
     const gFilter = ST.grpFilter || 'ALL';
     const dFilter = ST.qaDayFilter || 'ALL';
     const shownGroups = gFilter === 'ALL' ? groups : groups.filter(g => g.design_cat === gFilter);
-    const cats = ['ALL', 'RCT', 'SR/MA', 'Observational', 'Diagnostic'];
+    const cats = ['ALL', 'RCT', 'SR/MA', 'Observational', 'Diagnostic', 'Surgical'];
     const allQa = gw.prof_qa || [];
     const shownQa = dFilter === 'ALL' ? allQa : allQa.filter(r => r.day === dFilter);
 
@@ -807,7 +807,7 @@
         <div class="grp-top"><span class="grp-name">${esc(w.title || w.name || '')}</span><span class="chip accent">${esc(w.id || w.code || 'Workshop')}</span></div>
         ${w.citation ? `<div class="grp-kv" style="font-size:11.8px;color:var(--muted)">${esc(w.citation)}</div>` : ''}
         ${w.summary ? `<div class="grp-kv">${linkGloss(esc(w.summary))}</div>` : ''}
-        ${concepts.length ? `<div class="grp-kv" style="margin-top:7px"><b>Key concepts:</b></div><ul style="margin:3px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2)">${concepts.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul>` : ''}
+        ${concepts.length ? `<div class="grp-kv" style="margin-top:7px"><b>Key concepts:</b></div><ul style="margin:3px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2)">${concepts.map(x => typeof x === 'string' ? `<li>${linkGloss(esc(x))}</li>` : `<li><b>${esc(x.term || '')}:</b> ${linkGloss(esc(x.explain || ''))}</li>`).join('')}</ul>` : ''}
         ${takes.length ? `<div class="grp-kv" style="margin-top:7px"><b>Exam takeaways:</b></div><ul style="margin:3px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2)">${takes.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul>` : ''}
       </div>`;
     }).join('');
@@ -932,7 +932,7 @@
       </div>
 
       ${objBox}
-      ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(l.id === 0 ? 'เน้นความหมายของศัพท์และวิธีเลือกเครื่องมือทางสถิติ ส่วนการท่องสมการยาว ๆ เป็นเรื่องรองในบทนี้' : cs.skip_note)}</div></div>` : ''}
+      ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(cs.skip_note)}</div></div>` : ''}
       ${sections}
       ${renderTables(cs.decision_tables)}
       ${m77Box}
