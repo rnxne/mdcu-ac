@@ -892,7 +892,7 @@
       <div class="es-row"><b>Mandatory Hurdles</b>${esc(er.hurdles)}</div>
     </div>` : '';
 
-    const sections = (l.deep_sections || []).map((s, idx) => `<article class="sec-card" id="sec-${l.id}-${idx}">
+    const sections = (l.deep_sections || []).map(s => `<article class="sec-card">
       <div class="sec-h-row">
         <h3 class="sec-h"><span class="sec-num">${esc(s.num || '')}</span>${esc(s.title)}</h3>
         ${s.cite ? `<span class="sec-cite">${esc(s.cite)}</span>` : ''}
@@ -908,11 +908,6 @@
       ${cs.one_liner ? `<p class="ci-lead">${linkGloss(esc(cs.one_liner))}</p>` : ''}
       ${cs.intuition ? `<p class="ci-sub">${linkGloss(esc(cs.intuition))}</p>` : ''}
     </section>` : '';
-
-    const secJump = (l.deep_sections || []).length >= 3 ? `<nav class="sec-jump" aria-label="In this chapter">
-      <span class="sec-jump-lbl">In this chapter</span>
-      <div class="sec-jump-pills">${l.deep_sections.map((s, idx) => `<button type="button" class="sec-jump-btn" data-jump-sec="sec-${l.id}-${idx}"><b>${esc(s.num || (idx + 1))}</b> ${esc(s.title)}</button>`).join('')}</div>
-    </nav>` : '';
 
     const qChecks = (l.quick_checks || []);
     const quickCheckBox = qChecks.length ? `<section class="qcheck-card" aria-label="Quick check">
@@ -982,7 +977,6 @@
       ${coreIdeaBox}
       ${objBox}
       ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(cs.skip_note)}</div></div>` : ''}
-      ${secJump}
       ${sections}
       ${renderTables(cs.decision_tables)}
       ${m77Box}
@@ -3256,12 +3250,6 @@
       return;
     }
     if (t.closest('#mobTocBtn')) { openMobileToc(); return; }
-    const jumpSecBtn = t.closest('[data-jump-sec]');
-    if (jumpSecBtn) {
-      const targetEl = document.getElementById(jumpSecBtn.dataset.jumpSec);
-      if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
     const qCheckItem = t.closest('[data-qcheck-item]');
     if (qCheckItem) {
       const isOpen = qCheckItem.classList.toggle('open');
