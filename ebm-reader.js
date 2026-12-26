@@ -906,6 +906,8 @@
     const l = getLesson(ST.ch);
     const doneCnt = DATA.lessons.filter(x => ST.readChs[x.id]).length;
     const pct = Math.round((doneCnt / DATA.lessons.length) * 100);
+    const lesRem = tabTimes().lesRem;
+    const lesEstTxt = lesRem > 0 ? `${fmtDur(lesRem)} left` : 'All read';
     const collapsed = !!ST.railCollapsed;
     const root = $('viewRoot');
     root.innerHTML = `<div class="lessons-layout${animate ? ' view-enter' : ''}${collapsed ? ' rail-collapsed' : ''}" id="lessonsLayout">
@@ -922,16 +924,22 @@
               </div>
             </div>
             <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
-            <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'Showing all 15 chapters'}</button>
+            <div class="rail-sub-row">
+              <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'All 15 chapters'}</button>
+              <span class="rail-est" title="Estimated reading time remaining">${lesEstTxt}</span>
+            </div>
           </div>
           <div class="rail-list">${railListHTML()}</div>
         </div>
-        <button type="button" class="rail-mini" id="railExpandBtn" title="Show chapters ([)" aria-label="Show chapters sidebar" aria-hidden="${!collapsed}">
+        <button type="button" class="rail-mini" id="railExpandBtn" title="Show chapters ([) · Ch ${l.id}: ${esc(l.title)} · ${lesEstTxt}" aria-label="Show chapters sidebar" aria-hidden="${!collapsed}">
           <span class="rail-mini-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/><path d="M13 9l3 3-3 3"/></svg>
           </span>
-          <span class="rail-mini-lbl">Chapters</span>
-          <span class="rail-mini-prog">${doneCnt}/${DATA.lessons.length}</span>
+          <span class="rail-mini-lbl">Ch ${l.id} · ${esc(l.title)}</span>
+          <span class="rail-mini-meta">
+            <span class="rail-mini-est">${lesEstTxt}</span>
+            <span class="rail-mini-prog">${doneCnt}/${DATA.lessons.length}</span>
+          </span>
         </button>
       </aside>
       <div class="lesson-pane" id="lessonPane">
@@ -1348,8 +1356,19 @@
     const totalCor = Object.keys(ST.ans).filter(k => { const q = DATA.qbank[Number(k) - 1]; return q && ST.ans[k] === q.answer; }).length;
     const totalPct = totalAns ? Math.round((totalCor / totalAns) * 100) : null;
 
-    // Compact MDCU AC grain-gradient hero
-    const heroHTML = `<div class="hero">
+    // Compact single-line header in active study/mock view to keep QBank scroll-free
+    const isWorkspaceMode = ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
+    const qbEstTxt = tabTimes().qbRem > 0 ? ` · ${fmtDur(tabTimes().qbRem)} left` : '';
+    const heroHTML = isWorkspaceMode ? `<div class="qb-slim-hdr">
+      <div class="qb-slim-l">
+        <h1>EBM Question Bank</h1>
+        <span class="qb-slim-sub">${DATA.qbank.length} MCQs · ${pastCnt} past · ${newCnt} new · ${predCnt} pred</span>
+      </div>
+      <div class="hero-right">
+        ${examCountdownPillHTML()}
+        <span class="hero-pill"><span class="pdot"></span>${totalAns}/${DATA.qbank.length} done${totalPct !== null ? ` · ${totalPct}%` : ''}${qbEstTxt}</span>
+      </div>
+    </div>` : `<div class="hero">
       <div class="hero-left">
         <div class="hero-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
         <div>
@@ -1359,7 +1378,7 @@
       </div>
       <div class="hero-right">
         ${examCountdownPillHTML()}
-        <span class="hero-pill"><span class="pdot"></span>${totalAns}/${DATA.qbank.length} done${totalPct !== null ? ` · ${totalPct}%` : ''}${tabTimes().qbRem > 0 ? ` · ${fmtDur(tabTimes().qbRem)} left` : ''}</span>
+        <span class="hero-pill"><span class="pdot"></span>${totalAns}/${DATA.qbank.length} done${totalPct !== null ? ` · ${totalPct}%` : ''}${qbEstTxt}</span>
       </div>
     </div>`;
 
@@ -1410,15 +1429,21 @@
     if (idx < 0) idx = 0;
     if (isMockActive) ST.mock.idx = idx; else ST.qbIdx = idx;
 
-    // Row 3: Search Bar (skip in active mock)
-    const searchBar = isMockActive ? '' : `<div class="qb-search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search questions: words, topic, or ID (e.g. NNT, E-value, 77-5)" autocomplete="off">
-      ${ST.qbSearch ? `<button type="button" class="qb-search-clr" id="qbSearchClr" aria-label="Clear search">✕</button>` : ''}
+    // Row 3: Search + Filter toggle on one sleek row (skip in active mock)
+    const fltActive = activeFilterCount();
+    const searchBar = isMockActive ? '' : `<div class="qb-toolbar-row">
+      <div class="qb-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search: NNT, E-value, 77-5..." autocomplete="off">
+        ${ST.qbSearch ? `<button type="button" class="qb-search-clr" id="qbSearchClr" aria-label="Clear search">✕</button>` : ''}
+      </div>
+      <button type="button" class="btn sm qb-flt-btn${ST.mobFltOpen || fltActive ? ' on' : ''}" id="mobFltBtn" aria-expanded="${!!ST.mobFltOpen}">
+        <span>Filters${fltActive ? ` (${fltActive})` : ''}</span>
+        <span>${ST.mobFltOpen ? '▲' : '▼'}</span>
+      </button>
     </div>`;
 
-    // Row 4: Grouped Filter Box (Friend's layout, sleek MDCU AC controls)
-    const fltActive = activeFilterCount();
+    // Row 4: Grouped Filter Box (collapsible on both desktop & mobile to keep workspace scroll-free)
     const catChs = TOPIC_CATS.find(c => c.id === ST.qbCat);
     const chList = DATA.lessons.filter(l => l.id > 0 && (!catChs || !catChs.chs || catChs.chs.has(l.id)));
     const chOpts = `<option value="all">All chapters (${chList.reduce((a, l) => a + DATA.qbank.filter(q => q.ch === l.id).length, 0)})</option>` +
@@ -1430,11 +1455,7 @@
     const yrToOpts = MDCU_YEARS.map(y => `<option value="${y}"${Number(ST.qbYrTo) === y ? ' selected' : ''}>${y === 77 ? 'Newest (77)' : 'MDCU ' + y}</option>`).join('');
 
     const fltCard = isMockActive ? '' : `
-      <button type="button" class="btn sm flt-toggle-mob" id="mobFltBtn">
-        <span>Filters &amp; Options${fltActive ? ` (${fltActive} active)` : ''}</span>
-        <span>${ST.mobFltOpen ? 'Hide ▲' : 'Show ▼'}</span>
-      </button>
-      <div class="flt-card${ST.mobFltOpen ? '' : ' mob-closed'}">
+      <div class="flt-card${ST.mobFltOpen ? '' : ' is-closed'}">
         <div class="flt-row">
           <div class="flt-grp">
             <span class="flt-lbl">Source</span>
@@ -1670,13 +1691,17 @@
             ${isMockActive ? '' : `<button type="button" class="btn sm${ST.saved[q.id] ? ' pri' : ''}" id="saveQBtn">${ST.saved[q.id] ? '★ Saved' : '☆ Save'}</button>`}
           </div>
         </div>
-        <div class="q-stem">${isMockActive ? esc(q.stem) : linkGloss(esc(q.stem))}</div>
-        ${renderFigs(q.imgs)}
-        ${hintHTML}
-        <div class="opts">${optsHTML}</div>
-        ${statusBar}
-        ${expHTML}
-        ${noteHTML}
+        <div class="q-body${isSolved ? ' has-exp' : ''}">
+          <div class="q-main-pane">
+            <div class="q-stem">${isMockActive ? esc(q.stem) : linkGloss(esc(q.stem))}</div>
+            ${renderFigs(q.imgs)}
+            ${hintHTML}
+            <div class="opts">${optsHTML}</div>
+            ${statusBar}
+            ${noteHTML}
+          </div>
+          ${isSolved ? `<div class="q-exp-pane">${expHTML}</div>` : ''}
+        </div>
         <div class="q-desk-nav">
           <button type="button" class="btn" id="prevQBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Previous</button>
           <span class="q-keys-hint">Keys: A–E answer · H hint · S save · ← → move</span>
@@ -1739,9 +1764,11 @@
     const activeId = document.activeElement && document.activeElement.id;
     const selStart = activeId === 'qbSearchInput' ? document.activeElement.selectionStart : null;
 
-    root.innerHTML = `<div class="qb-page${animate ? ' view-enter' : ''}">
+    const isLocked = currentPool.length > 0;
+    root.innerHTML = `<div class="qb-page${isLocked ? ' qb-locked' : ''}${animate ? ' view-enter' : ''}">
       <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
-      ${heroHTML}${catStrip}${modeBar}${searchBar}${fltCard}${mockBanner}${setMeta}${workspaceHTML}
+      <div class="qb-chrome">${heroHTML}${catStrip}<div class="qb-controls-line">${modeBar}${searchBar}</div>${fltCard}${mockBanner}${setMeta}</div>
+      ${workspaceHTML}
     </div>`;
 
     if (activeId === 'qbSearchInput' && $('qbSearchInput')) {
@@ -1819,6 +1846,7 @@
     render(false);
     const vr = $('viewRoot');
     if (vr) vr.scrollTop = 0;
+    document.querySelectorAll('.q-body,.q-main-pane,.q-exp-pane').forEach(el => { el.scrollTop = 0; });
   }
 
   function resetFiltersOnly() {
@@ -1952,6 +1980,7 @@
     const pastCnt = DATA.crqs.filter(c => c.source_type === 'past').length;
     const predCnt = DATA.crqs.filter(c => c.source_type === 'extra_pred').length;
 
+    const crqRem = tabTimes().crqRem;
     const pills = `<div class="crq-top-bar">
       <div class="cat-strip">
         <button type="button" class="cat-pill${ST.crqScope === 'all' ? ' on' : ''}" data-crq-scope="all"><span class="cdot" style="background:var(--accent)"></span><span>All CRQs</span><span class="ccnt">${DATA.crqs.length}</span></button>
@@ -1959,8 +1988,10 @@
         <button type="button" class="cat-pill${ST.crqScope === 'pred' ? ' on' : ''}" data-crq-scope="pred"><span class="cdot" style="background:var(--warn)"></span><span>Predicted 2569</span><span class="ccnt">${predCnt}</span></button>
         <button type="button" class="cat-pill${ST.crqScope === 'fw' ? ' on' : ''}" data-crq-scope="fw"><span class="cdot" style="background:var(--ok)"></span><span>6 Answer Frameworks</span></button>
       </div>
-      <span class="hero-pill"><span class="pdot"></span>${tabTimes().crqRem > 0 ? `${fmtDur(tabTimes().crqRem)} left` : 'All done'}</span>
-      ${examCountdownPillHTML()}
+      <div class="crq-meta-pills">
+        <span class="hero-pill" data-crq-est-total title="Estimated time remaining (4 min per unanswered sub-part)"><span class="pdot"></span>${crqRem > 0 ? `Est. ${fmtDur(crqRem)} left` : 'All done'}</span>
+        ${examCountdownPillHTML()}
+      </div>
     </div>`;
 
     if (ST.crqScope === 'fw') {
@@ -2012,12 +2043,14 @@
         </div>`;
       }).join('');
 
+    const curEstMins = cur ? (cur.subs || []).filter(s => !ST.crqDrafts[`${cur.id}:${s.label}`]?.trim()).length * 4 : 0;
       body = `<article class="crq-card">
         <div class="q-meta">
           <div class="q-meta-l">
             <span class="chip ${cur.source_type === 'past' ? 'past' : 'extra'}">${esc(crqBadgeText(cur))}</span>
             <span class="chip">Ch ${cur.ch}</span>
             ${cur.points_total ? `<span class="chip">${cur.points_total} pts</span>` : ''}
+            <span class="chip" data-crq-est-cur="${esc(cur.id)}">${curEstMins > 0 ? `Est. ${fmtDur(curEstMins)} left` : 'Done'}</span>
           </div>
           <div class="q-meta-r">
             <button type="button" class="btn sm" data-open-drw="${cur.ch}">Ch ${cur.ch} recap</button>
@@ -2525,7 +2558,9 @@
       });
       const count=DATA.lessons.filter(l=>ST.readChs[l.id]).length;
       const summary=count+'/'+DATA.lessons.length, percent=Math.round(100*count/DATA.lessons.length)+'%';
+      const lesEst=tabTimes().lesRem>0?fmtDur(tabTimes().lesRem)+' left':'All read';
       document.querySelectorAll('.rail-mini-prog,#mobTocBtn .chip').forEach(el=>el.textContent=summary);
+      document.querySelectorAll('.rail-est,.rail-mini-est').forEach(el=>el.textContent=lesEst);
       document.querySelectorAll('.rail-prog').forEach(el=>el.textContent=summary+' ('+percent+')');
       document.querySelectorAll('#chRail .prog-fill').forEach(el=>el.style.width=percent);
       document.querySelectorAll('.rail-item[data-pick-ch="'+id+'"]').forEach(el=>{
@@ -2846,6 +2881,16 @@
       const k = e.target.dataset.crqDraft;
       if (e.target.value) ST.crqDrafts[k] = e.target.value;
       else delete ST.crqDrafts[k];
+      const totRem = tabTimes().crqRem;
+      document.querySelectorAll('[data-crq-est-total]').forEach(el => {
+        el.innerHTML = `<span class="pdot"></span>${totRem > 0 ? `Est. ${fmtDur(totRem)} left` : 'All done'}`;
+      });
+      const curId = k.split(':')[0];
+      const curObj = DATA.crqs.find(c => c.id === curId);
+      if (curObj) {
+        const cm = (curObj.subs || []).filter(s => !ST.crqDrafts[`${curObj.id}:${s.label}`]?.trim()).length * 4;
+        document.querySelectorAll('[data-crq-est-cur]').forEach(el => { el.textContent = cm > 0 ? `Est. ${fmtDur(cm)} left` : 'Done'; });
+      }
       e.target.nextElementSibling.textContent = saveState() ?
         (e.target.value ? 'Saved in this browser' : 'Draft cleared') : 'Not saved · Browser storage unavailable';
       return;
