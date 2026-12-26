@@ -2294,6 +2294,7 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
       </div>
 
 
+      ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(l.id === 0 ? 'เน้นความหมายของศัพท์และวิธีเลือกเครื่องมือทางสถิติ ส่วนการท่องสมการยาว ๆ เป็นเรื่องรองในบทนี้' : cs.skip_note)}</div></div>` : ''}
       ${sections}
       ${renderTables(cs.decision_tables)}
       ${m77Box}
