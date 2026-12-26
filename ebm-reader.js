@@ -814,7 +814,7 @@
         <div class="hero-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
         <div>
           <h1>Evidence-Based Medicine 3000502</h1>
-          <p>Zero-to-Exam course pack · 15 chapters · 285 SBAs · 14 CRQs</p>
+          <p>15 chapters · 285 SBAs · 14 CRQs</p>
         </div>
       </div>
       <div class="hero-right">
@@ -1330,7 +1330,7 @@
 
       <div class="hm-panel">
         <div class="hm-head">
-          <h3>14-Chapter Mastery Map</h3>
+          <h3>Chapter Map</h3>
           <div class="seg" role="group" aria-label="Heatmap metric">
             <button type="button" aria-pressed="${hmMode === 'acc'}" data-hm-mode="acc">Accuracy</button>
             <button type="button" aria-pressed="${hmMode === 'cov'}" data-hm-mode="cov">Coverage</button>
@@ -1603,13 +1603,13 @@
       const expHTML = isSolved ? `<div class="exp-box">
         <div class="exp-card">
           <div class="exp-card-head">
-            <span style="font-size:13px;font-weight:740;color:var(--ink)">Zero-to-Pass Explanation · Answer ${esc(q.answer)}</span>
+            <span style="font-size:13px;font-weight:740;color:var(--ink)">Explanation · Answer ${esc(q.answer)}</span>
             <div style="display:flex;gap:6px">
               <button type="button" class="btn sm" data-open-drw="${q.ch}">Ch ${q.ch} recap</button>
               <button type="button" class="btn sm" id="retryOneBtn">↺ Try again</button>
             </div>
           </div>
-          ${q.why_basis ? `<div style="margin-bottom:10px"><span class="elbl">1. Core Concept (From Zero)</span><div>${linkGloss(esc(q.why_basis))}</div></div>` : ''}
+          ${q.why_basis ? `<div style="margin-bottom:10px"><span class="elbl">1. Core Concept</span><div>${linkGloss(esc(q.why_basis))}</div></div>` : ''}
           ${q.why_solve ? `<div style="margin-bottom:10px"><span class="elbl" style="color:var(--ok)">2. Step-by-Step Walkthrough</span><div>${linkGloss(esc(q.why_solve))}</div></div>` : ''}
           ${q.why_trap ? `<div><span class="elbl" style="color:var(--no)">3. Common Exam Trap</span><div>${linkGloss(esc(q.why_trap))}</div></div>` : ''}
           ${(!q.why_basis && q.why) ? `<div>${linkGloss(esc(q.why).replace(/\n+/g, '<br><br>'))}</div>` : ''}
@@ -1729,7 +1729,7 @@
 
         <div class="side-card">
           <div class="ans-sheet-head">
-            <span class="ans-sheet-title">Answer sheet · tap to jump</span>
+            <span class="ans-sheet-title">Answer sheet</span>
             <span class="ans-sheet-sub tnum">Q${q.id}</span>
           </div>
           <div class="ans-grid">${currentPool.map((item, i) => {
