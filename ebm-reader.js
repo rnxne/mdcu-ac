@@ -144,6 +144,7 @@
   let drawerChId = null;
   let openOpts = {};      // qid -> Set of manually toggled choice keys when solved
   let lastTriedKey = null;
+  let retrying = {};      // qid -> true while still guessing in Retry mode (first wrong pick already saved in ST.ans)
   let autoNextTimer = null;
   let setSummaryOpen = false;
   let printedReceiptSig = '';
@@ -716,7 +717,7 @@
 
   function switchTab(tab) {
     clearTimeout(autoNextTimer);
-    if (tab !== 'sba') { setSummaryOpen = false; clearTimeout(setSummaryPrintTimer); }
+    if (tab !== 'sba') { setSummaryOpen = false; retrying = {}; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
     bookmark(); ST.tab = tab;
     saveState(); render(true); resume();
@@ -1407,6 +1408,7 @@
 
   function openSetSummary() {
     clearTimeout(autoNextTimer);
+    retrying = {};
     setSummaryOpen = true;
     render(false);
     const vr = $('viewRoot');
@@ -1701,7 +1703,8 @@
       const chosen = isMockActive ? ST.mock.ans[q.id] : ST.ans[q.id];
       const elimMap = isMockActive ? {} : (ST.elim[q.id] || {});
       const struckMap = ST.struck[q.id] || {};
-      const isSolved = isMockActive ? false : (ST.qbShowAns || !!chosen);
+      const isRetrying = !isMockActive && !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
+      const isSolved = isMockActive ? false : (ST.qbShowAns || (!!chosen && !isRetrying));
       const catInfo = catOfCh(q.ch);
       const chObj = getLesson(q.ch);
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
@@ -1753,13 +1756,15 @@
       </div>` : '';
 
       const statusBar = isMockActive ? '' : `<div class="status-bar">
-        ${!isSolved ? (ST.qbRetry
-          ? `<span class="status-pulse"></span><span>Try again until correct to see explanations.</span>`
-          : `<span>Pick an answer (A–E) or press × to eliminate choices.</span>`)
-          : (chosen === q.answer
-            ? `<span class="status-v ok">✓ Correct</span>`
-            : (chosen ? `<span class="status-v no">✗ Incorrect · Answer is ${esc(q.answer)}</span>` : `<span>Showing answer: <strong>${esc(q.answer)}</strong></span>`))}
-        ${isSolved ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>` : ''}
+        ${isRetrying
+          ? `<span class="status-pulse"></span><span>Counted as wrong (first try: <strong>${esc(chosen)}</strong>). Keep trying to see explanations.</span>`
+          : (!isSolved ? (ST.qbRetry
+            ? `<span class="status-pulse"></span><span>Pick your first answer. If wrong, it still counts and lets you keep thinking.</span>`
+            : `<span>Pick an answer (A–E) or press × to eliminate choices.</span>`)
+            : (chosen === q.answer
+              ? `<span class="status-v ok">✓ Correct</span>`
+              : (chosen ? `<span class="status-v no">✗ Incorrect · First try: ${esc(chosen)} · Answer is ${esc(q.answer)}</span>` : `<span>Showing answer: <strong>${esc(q.answer)}</strong></span>`)))}
+        ${isRetrying ? `<button type="button" class="exp-all-btn" id="revealExpBtn">Show explanation</button>` : (isSolved ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>` : '')}
       </div>`;
 
       const verdictTxt = chosen === q.answer
@@ -1960,7 +1965,8 @@
     }
 
     const chosen = ST.ans[q.id];
-    const isSolved = ST.qbShowAns || !!chosen;
+    const isRetrying = !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
+    const isSolved = ST.qbShowAns || (!!chosen && !isRetrying);
     if (isSolved) {
       // Smoothly toggle that individual option's explanation drawer!
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
@@ -1980,11 +1986,27 @@
       if (ST.elim[q.id] && ST.elim[q.id][letter]) return;
       ST.elim[q.id] = ST.elim[q.id] || {};
       ST.elim[q.id][letter] = true;
-      ST.wrongEver[q.id] = (ST.wrongEver[q.id] || 0) + 1;
+      if (!chosen) {
+        // Lock first-try wrong pick in ST.ans so score/receipt/stats never inflate to 100%
+        ST.ans[q.id] = letter;
+        ST.wrongEver[q.id] = (ST.wrongEver[q.id] || 0) + 1;
+      }
+      retrying[q.id] = true;
       lastTriedKey = `${q.id}:${letter}`;
       saveState();
       render(false);
       setTimeout(() => { lastTriedKey = null; }, 320);
+      return;
+    }
+
+    if (isRetrying && letter === q.answer) {
+      // Found the right answer on retry — reveal explanation, but keep first wrong pick in ST.ans!
+      delete retrying[q.id];
+      delete openOpts[q.id];
+      const allDoneNow = currentPool.length > 0 && currentPool.every(x => ST.ans[x.id]);
+      saveState();
+      render(false);
+      if (allDoneNow) toast('Set complete · tap Finish & summary');
       return;
     }
 
@@ -2022,6 +2044,7 @@
     const cur = isMock ? ST.mock.idx : ST.qbIdx;
     const next = Math.max(0, Math.min(currentPool.length - 1, cur + delta));
     if (next === cur) return;
+    if (!isMock && currentPool[cur]) delete retrying[currentPool[cur].id];
     if (isMock) ST.mock.idx = next; else ST.qbIdx = next;
     saveState();
     render(false);
@@ -2818,7 +2841,8 @@
       const k = tglBtn.dataset.qbTgl;
       ST[k] = !ST[k];
       if (k === 'qbRetry' && ST[k]) ST.qbShowAns = false;
-      if (k === 'qbShowAns' && ST[k]) ST.qbRetry = false;
+      if (k === 'qbRetry' && !ST[k]) retrying = {};
+      if (k === 'qbShowAns' && ST[k]) { ST.qbRetry = false; retrying = {}; }
       if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { setSummaryOpen = false; ST.qbIdx = 0; shuffledOrder = null; }
       saveState();
       render(false);
@@ -2854,6 +2878,7 @@
     if (t.closest('#sumResetSetBtn') || t.closest('#redoSetBtn')) {
       if (!currentPool.length) return;
       setSummaryOpen = false;
+      retrying = {};
       printedReceiptSig = '';
       currentPool.forEach(item => { delete ST.ans[item.id]; delete ST.elim[item.id]; delete ST.struck[item.id]; delete ST.hints[item.id]; delete openOpts[item.id]; });
       ST.qbIdx = 0;
@@ -2939,9 +2964,14 @@
       if (q) { ST.hints[q.id] = !ST.hints[q.id]; saveState(); render(false); }
       return;
     }
+    if (t.closest('#revealExpBtn')) {
+      const q = currentPool[ST.qbIdx];
+      if (q) { delete retrying[q.id]; render(false); }
+      return;
+    }
     if (t.closest('#retryOneBtn') || t.closest('#ftrRetryBtn')) {
       const q = currentPool[ST.qbIdx];
-      if (q) { delete ST.ans[q.id]; delete ST.elim[q.id]; delete ST.struck[q.id]; delete ST.hints[q.id]; delete openOpts[q.id]; ST.qbShowAns = false; saveState(); render(false); }
+      if (q) { delete ST.ans[q.id]; delete ST.elim[q.id]; delete retrying[q.id]; delete ST.struck[q.id]; delete ST.hints[q.id]; delete openOpts[q.id]; ST.qbShowAns = false; saveState(); render(false); }
       return;
     }
     if (t.closest('#saveQBtn')) {
@@ -2973,6 +3003,7 @@
     const jumpBtn = t.closest('[data-jump-idx]');
     if (jumpBtn) {
       setSummaryOpen = false;
+      retrying = {};
       const i = Number(jumpBtn.dataset.jumpIdx);
       if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) ST.mock.idx = i;
       else ST.qbIdx = i;
