@@ -145,6 +145,10 @@
   let openOpts = {};      // qid -> Set of manually toggled choice keys when solved
   let lastTriedKey = null;
   let autoNextTimer = null;
+  let setSummaryOpen = false;
+  let printedReceiptSig = '';
+  let setSummaryPrintTimer = null;
+  const RC_CLIP = 'polygon(0 0,100% 0,100% calc(100% - 7px),96% 100%,92% calc(100% - 7px),88% 100%,84% calc(100% - 7px),80% 100%,76% calc(100% - 7px),72% 100%,68% calc(100% - 7px),64% 100%,60% calc(100% - 7px),56% 100%,52% calc(100% - 7px),48% 100%,44% calc(100% - 7px),40% 100%,36% calc(100% - 7px),32% 100%,28% calc(100% - 7px),24% 100%,20% calc(100% - 7px),16% 100%,12% calc(100% - 7px),8% 100%,4% calc(100% - 7px),0 calc(100% - 7px))';
   let undoBackup = null;
   let undoTimer = null;
   let holdTimer = null;
@@ -535,7 +539,7 @@
   function updateNavUI() {
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === ST.tab));
     const ftr = $('quizFtr');
-    const showFtr = ST.tab === 'sba' && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
+    const showFtr = ST.tab === 'sba' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
     ftr.classList.toggle('hide', !showFtr);
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
     if ($('navSbaCount')) $('navSbaCount').textContent = DATA.qbank.length;
@@ -712,6 +716,7 @@
 
   function switchTab(tab) {
     clearTimeout(autoNextTimer);
+    if (tab !== 'sba') { setSummaryOpen = false; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
     bookmark(); ST.tab = tab;
     saveState(); render(true); resume();
@@ -896,6 +901,16 @@
     const nextCh = DATA.lessons.find(x => x.id === l.id + 1);
     const codeLabel = l.id === 0 ? 'Ch 0' : l.code;
 
+    const objList = (l.objectives || []);
+    const objBox = objList.length ? `<section class="obj-card" aria-label="Chapter objectives">
+      <div class="obj-head"><span>What you need to know</span><span>${objList.length} objectives</span></div>
+      <ul class="obj-list">${objList.map(o => {
+        const tp = String(o.type || 'Understand');
+        const cls = 't-' + tp.toLowerCase();
+        return `<li class="obj-item"><span class="obj-tag ${cls}">${esc(tp)}</span><span>${esc(o.text || '')}</span></li>`;
+      }).join('')}</ul>
+    </section>` : '';
+
     return `
       ${ch0Hero}
       ${examStrip}
@@ -915,7 +930,7 @@
         ${l.freq_chips && l.freq_chips.length ? `<div class="ch-chips">${l.freq_chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
 
-
+      ${objBox}
       ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(l.id === 0 ? 'เน้นความหมายของศัพท์และวิธีเลือกเครื่องมือทางสถิติ ส่วนการท่องสมการยาว ๆ เป็นเรื่องรองในบทนี้' : cs.skip_note)}</div></div>` : ''}
       ${sections}
       ${renderTables(cs.decision_tables)}
@@ -1170,6 +1185,7 @@
       const q = DATA.qbank[id - 1];
       const chosen = ST.mock.ans[id];
       if (!q) return;
+      if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
       if (chosen === q.answer) cor++;
       else if (chosen) ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
     });
@@ -1376,6 +1392,113 @@
     </div>`;
   }
 
+  function currentSetTitle() {
+    const parts = [];
+    if (ST.qbMode === 'saved') parts.push('Saved Questions');
+    else if (ST.qbMode === 'wrong') parts.push('Wrong Queue');
+    else parts.push('Study Set');
+    const cat = TOPIC_CATS.find(c => c.id === ST.qbCat);
+    if (cat && cat.id !== 'all') parts.push(cat.label);
+    if (ST.qbCh !== 'all') parts.push(`Ch ${ST.qbCh}`);
+    if (ST.qbSource !== 'all') parts.push(ST.qbSource === 'past' ? 'Past exam' : (ST.qbSource === 'new' ? 'New' : 'Predicted'));
+    if (ST.qbYield !== 'all') parts.push(`${ST.qbYield} yield`);
+    return parts.join(' · ');
+  }
+
+  function openSetSummary() {
+    clearTimeout(autoNextTimer);
+    setSummaryOpen = true;
+    render(false);
+    const vr = $('viewRoot');
+    if (vr) vr.scrollTop = 0;
+  }
+
+  function renderSetSummaryHTML(pool) {
+    let ok = 0, bad = 0, sk = 0, hints = 0;
+    const chMap = {};
+    pool.forEach(item => {
+      if (ST.hints[item.id]) hints++;
+      const b = chMap[item.ch] || (chMap[item.ch] = { ch: item.ch, n: 0, ans: 0, ok: 0 });
+      b.n++;
+      const a = ST.ans[item.id];
+      if (a) {
+        b.ans++;
+        if (a === item.answer) { ok++; b.ok++; }
+        else bad++;
+      } else {
+        sk++;
+      }
+    });
+    const ansN = ok + bad;
+    const pct = ansN ? Math.round((ok / ansN) * 100) : 0;
+    const perfect = ansN >= 5 && bad === 0 && sk === 0;
+    const head = bad ? 'SET COMPLETE' : (ansN ? (sk ? 'NO MISTAKES' : 'PERFECT SCORE') : 'NOTHING ANSWERED YET');
+    const stamp = perfect ? 'PERFECT' : (ansN && pct >= 80 ? 'DISTINCTION' : (ansN && pct >= 65 ? 'PASS READY' : (ansN ? 'REVIEW' : '')));
+    const nowStr = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const sig = `${currentSetTitle()}|${pool.length}|${ansN}|${ok}|${bad}`;
+    const fresh = printedReceiptSig !== sig;
+    printedReceiptSig = sig;
+    if (fresh) {
+      clearTimeout(setSummaryPrintTimer);
+      setSummaryPrintTimer = setTimeout(() => {
+        const ic = $('setPrIc'), st = $('setPrSt');
+        if (ic) ic.textContent = '✓';
+        if (st) st.textContent = 'Session complete';
+        if (perfect || (ansN >= 5 && pct >= 85)) fireConfetti();
+      }, 1750);
+    }
+    const row = (k, v) => `<div class="rr"><span>${esc(k)}</span><i></i><b>${esc(v)}</b></div>`;
+    const chRows = Object.keys(chMap).map(Number).sort((a, b) => a - b).map(ch => {
+      const b = chMap[ch];
+      const l = getLesson(ch);
+      const bp = b.ans ? Math.round((b.ok / b.ans) * 100) : 0;
+      const col = !b.ans ? 'var(--muted)' : (bp >= 70 ? 'var(--ok)' : (bp < 50 ? 'var(--no)' : 'var(--ink)'));
+      return `<div class="sum-ch-row">
+        <span class="sum-ch-name">Ch ${ch} · ${esc(l.title)}</span>
+        <span class="sum-ch-cnt">${b.ans}/${b.n}</span>
+        <span class="sum-ch-pct" style="color:${col}">${b.ans ? bp + '%' : '—'}</span>
+        <span class="sum-cbar"><i style="width:${bp}%;background:${!b.ans ? 'transparent' : (bp < 50 ? 'var(--no)' : 'var(--ok)')}"></i></span>
+      </div>`;
+    }).join('');
+    return `<div class="set-sum-wrap view-enter">
+      <div class="rc rc-set">
+        <div class="printer${fresh ? ' printing' : ''}">
+          <div class="pr-top"><span class="pr-ic" id="setPrIc">${fresh ? '<i class="spin"></i>' : '✓'}</span><span id="setPrSt">${fresh ? 'Printing your summary…' : 'Session complete'}</span></div>
+          <div class="pr-slot"></div>
+        </div>
+        <div class="rc-out">
+          <article class="receipt" style="clip-path:${RC_CLIP}">
+            ${stamp ? `<div class="stamp">${stamp}</div>` : ''}
+            <div class="rc-h">MDCU EBM 3000502</div>
+            <div class="rc-s">${head}</div>
+            <div class="rc-meta">${esc(currentSetTitle())}<br>${pool.length} question${pool.length === 1 ? '' : 's'} · ${esc(nowStr)}</div>
+            <hr>
+            ${row('Answered', `${ansN} / ${pool.length}`)}
+            ${row('Correct', String(ok))}
+            ${row('Wrong', String(bad))}
+            ${sk ? row('Skipped', String(sk)) : ''}
+            ${hints ? row('Hints used', String(hints)) : ''}
+            <hr>
+            <div class="rc-total"><span>SCORE</span><b>${ansN ? pct + '%' : '—'}</b></div>
+            <div class="rc-code">${renderBarcode()}</div>
+            <div class="rc-foot">${ok}/${ansN || pool.length} correct · thank you, doctor</div>
+          </article>
+        </div>
+      </div>
+      <div class="rbtns">
+        ${sk ? `<button type="button" class="btn pri" id="sumContinueBtn">▶ Continue set (${sk} left)</button>` : ''}
+        ${bad ? `<button type="button" class="btn${sk ? '' : ' pri'}" id="sumReviewWrongBtn">Review ${bad} mistake${bad === 1 ? '' : 's'}</button>` : ''}
+        <button type="button" class="btn${!sk && !bad ? ' pri' : ''}" id="sumReviewAllBtn">Review all answers</button>
+        <button type="button" class="btn" id="sumResetSetBtn">↺ Reset this set</button>
+        <button type="button" class="btn" id="sumHomeBtn">⌂ Home</button>
+      </div>
+      <div class="sum-ch-card">
+        <div class="sum-ch-head">By chapter</div>
+        ${chRows}
+      </div>
+    </div>`;
+  }
+
   function renderSba(animate) {
     const root = $('viewRoot');
     const pastCnt = DATA.qbank.filter(q => q.source_type === 'past').length;
@@ -1550,27 +1673,35 @@
       </div>`;
     }
 
-    // Row 5: Set count + Clear / Redo
+    // Row 5: Set count + Summary + Redo
+    const poolDoneCnt = isMockActive ? 0 : currentPool.filter(x => ST.ans[x.id]).length;
+    const poolAllDone = !isMockActive && currentPool.length > 0 && poolDoneCnt === currentPool.length;
     const setMeta = isMockActive ? '' : `<div class="set-meta-bar">
       <span><strong>${currentPool.length}</strong> question${currentPool.length === 1 ? '' : 's'} in this set${fltActive || ST.qbCat !== 'all' ? ` · <button type="button" class="lnk-btn" id="resetFltBtn" style="padding:0 3px">Reset filters</button>` : ''}</span>
-      <button type="button" class="lnk-btn" id="redoSetBtn" ${currentPool.length ? '' : 'disabled'}>↻ Redo this set</button>
+      <span class="set-meta-actions">
+        ${!setSummaryOpen && poolDoneCnt > 0 ? `<button type="button" class="lnk-btn pri-lnk" id="openSummaryBtn">${poolAllDone ? 'View summary' : `Summary (${poolDoneCnt}/${currentPool.length})`}</button>` : ''}
+        <button type="button" class="lnk-btn" id="redoSetBtn" ${currentPool.length ? '' : 'disabled'}>↻ Redo this set</button>
+      </span>
     </div>`;
 
-    // Build Card + Right Side Score & Answer Sheet
+    // Build Card + Right Side Score & Answer Sheet (or Thermal Receipt Summary)
     let workspaceHTML = '';
     const q = currentPool[idx];
 
     if (!q) {
+      setSummaryOpen = false;
       workspaceHTML = `<div class="empty-state">
         <h3>No matching questions</h3>
         <p>${ST.qbMode === 'saved' ? 'You have not saved any questions yet. Star a question while studying to collect it here.' : (ST.qbMode === 'wrong' ? 'Clean slate! Missed questions will automatically appear here for review.' : 'Try adjusting your search or clearing the active filters.')}</p>
         <button type="button" class="btn pri" id="emptyResetBtn">${ST.qbMode === 'study' ? 'Clear filters' : 'Go to Study mode'}</button>
       </div>`;
+    } else if (setSummaryOpen && !isMockActive) {
+      workspaceHTML = renderSetSummaryHTML(currentPool);
     } else {
       const chosen = isMockActive ? ST.mock.ans[q.id] : ST.ans[q.id];
       const elimMap = isMockActive ? {} : (ST.elim[q.id] || {});
       const struckMap = ST.struck[q.id] || {};
-      const isSolved = isMockActive ? false : (ST.qbShowAns || chosen === q.answer || (chosen && !ST.qbRetry));
+      const isSolved = isMockActive ? false : (ST.qbShowAns || !!chosen);
       const catInfo = catOfCh(q.ch);
       const chObj = getLesson(q.ch);
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
@@ -1740,7 +1871,7 @@
         <div class="q-desk-nav">
           <button type="button" class="btn" id="prevQBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Previous</button>
           <span class="q-keys-hint">Keys: A–E answer · H hint · S save · ← → move</span>
-          <button type="button" class="btn pri" id="nextQBtn" ${idx >= currentPool.length - 1 ? 'disabled' : ''}>${isSolved || isMockActive ? 'Next ›' : 'Skip ›'}</button>
+          <button type="button" class="btn pri" id="nextQBtn" ${idx >= currentPool.length - 1 && !poolAllDone ? 'disabled' : ''}>${idx >= currentPool.length - 1 && poolAllDone ? 'Finish & summary ›' : (isSolved || isMockActive ? 'Next ›' : 'Skip ›')}</button>
         </div>
       </article>`;
 
@@ -1791,7 +1922,7 @@
         <button type="button" class="btn" id="ftrPrevBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Prev</button>
         ${isMockActive ? '' : (isSolved ? `<button type="button" class="btn sq" id="ftrRetryBtn" aria-label="Try again">↺</button>` : `<button type="button" class="btn sq" id="ftrHintBtn" aria-label="Hint">Hint</button>`)}
         <button type="button" class="btn sq" id="ftrGridBtn">${idx + 1}/${currentPool.length} ▾</button>
-        <button type="button" class="btn pri" id="ftrNextBtn" ${idx >= currentPool.length - 1 ? 'disabled' : ''}>Next ›</button>
+        <button type="button" class="btn pri" id="ftrNextBtn" ${idx >= currentPool.length - 1 && !poolAllDone ? 'disabled' : ''}>${idx >= currentPool.length - 1 && poolAllDone ? 'Summary ›' : 'Next ›'}</button>
       `;
     }
 
@@ -1799,7 +1930,7 @@
     const activeId = document.activeElement && document.activeElement.id;
     const selStart = activeId === 'qbSearchInput' ? document.activeElement.selectionStart : null;
 
-    const isLocked = currentPool.length > 0;
+    const isLocked = currentPool.length > 0 && !setSummaryOpen;
     root.innerHTML = `<div class="qb-page${isLocked ? ' qb-locked' : ''}${animate ? ' view-enter' : ''}">
       <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="qb-chrome">${heroHTML}${catStrip}<div class="qb-controls-line">${modeBar}${searchBar}</div>${fltCard}${mockBanner}${setMeta}</div>
@@ -1829,7 +1960,7 @@
     }
 
     const chosen = ST.ans[q.id];
-    const isSolved = ST.qbShowAns || chosen === q.answer || (chosen && !ST.qbRetry);
+    const isSolved = ST.qbShowAns || !!chosen;
     if (isSolved) {
       // Smoothly toggle that individual option's explanation drawer!
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
@@ -1846,6 +1977,7 @@
     }
 
     if (ST.qbRetry && letter !== q.answer) {
+      if (ST.elim[q.id] && ST.elim[q.id][letter]) return;
       ST.elim[q.id] = ST.elim[q.id] || {};
       ST.elim[q.id][letter] = true;
       ST.wrongEver[q.id] = (ST.wrongEver[q.id] || 0) + 1;
@@ -1856,11 +1988,25 @@
       return;
     }
 
+    const wasAllDone = currentPool.length > 0 && currentPool.every(x => ST.ans[x.id]);
     ST.ans[q.id] = letter;
     delete openOpts[q.id];
     if (letter !== q.answer) ST.wrongEver[q.id] = (ST.wrongEver[q.id] || 0) + 1;
+    const allDoneNow = currentPool.length > 0 && currentPool.every(x => ST.ans[x.id]);
     saveState();
     render(false);
+
+    if (allDoneNow && !wasAllDone) {
+      if (ST.qbAutoNext && letter === q.answer) {
+        clearTimeout(autoNextTimer);
+        autoNextTimer = setTimeout(() => {
+          if (ST.tab === 'sba' && ST.qbMode !== 'mock' && currentPool.every(x => ST.ans[x.id])) openSetSummary();
+        }, 650);
+      } else {
+        toast('Set complete · tap Finish & summary');
+      }
+      return;
+    }
 
     if (ST.qbAutoNext && letter === q.answer && curIdx < currentPool.length - 1) {
       clearTimeout(autoNextTimer);
@@ -1885,6 +2031,7 @@
   }
 
   function resetFiltersOnly() {
+    setSummaryOpen = false;
     ST.qbCat = 'all';
     ST.qbSearch = '';
     ST.qbSource = 'all';
@@ -2641,6 +2788,7 @@
     // QBank controls
     const catBtn = t.closest('[data-qb-cat]');
     if (catBtn) {
+      setSummaryOpen = false;
       ST.qbCat = catBtn.dataset.qbCat;
       if (ST.qbMode === 'progress' || ST.qbMode === 'mock') ST.qbMode = 'study';
       ST.qbCh = 'all';
@@ -2653,6 +2801,7 @@
     const modeBtn = t.closest('[data-qb-mode]');
     if (modeBtn) {
       clearTimeout(autoNextTimer);
+      setSummaryOpen = false;
       ST.qbMode = modeBtn.dataset.qbMode;
       ST.qbIdx = 0;
       if (ST.qbMode !== 'mock') clearInterval(mockTick);
@@ -2661,35 +2810,62 @@
       return;
     }
     const srcBtn = t.closest('[data-qb-src]');
-    if (srcBtn) { ST.qbSource = srcBtn.dataset.qbSrc; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
+    if (srcBtn) { setSummaryOpen = false; ST.qbSource = srcBtn.dataset.qbSrc; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
     const yldBtn = t.closest('[data-qb-yld]');
-    if (yldBtn) { ST.qbYield = yldBtn.dataset.qbYld; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
+    if (yldBtn) { setSummaryOpen = false; ST.qbYield = yldBtn.dataset.qbYld; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
     const tglBtn = t.closest('[data-qb-tgl]');
     if (tglBtn) {
       const k = tglBtn.dataset.qbTgl;
       ST[k] = !ST[k];
       if (k === 'qbRetry' && ST[k]) ST.qbShowAns = false;
       if (k === 'qbShowAns' && ST[k]) ST.qbRetry = false;
-      if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { ST.qbIdx = 0; shuffledOrder = null; }
+      if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { setSummaryOpen = false; ST.qbIdx = 0; shuffledOrder = null; }
       saveState();
       render(false);
       return;
     }
-    if (t.closest('#qbSearchClr')) { ST.qbSearch = ''; ST.qbIdx = 0; saveState(); render(false); return; }
+    if (t.closest('#qbSearchClr')) { setSummaryOpen = false; ST.qbSearch = ''; ST.qbIdx = 0; saveState(); render(false); return; }
     if (t.closest('#mobFltBtn')) { ST.mobFltOpen = !ST.mobFltOpen; saveState(); render(false); return; }
     if (t.closest('#resetFltBtn')) { resetFiltersOnly(); toast('Filters cleared'); return; }
-    if (t.closest('#emptyResetBtn')) {
-      if (ST.qbMode !== 'study') ST.qbMode = 'study';
-      resetFiltersOnly();
+    if (t.closest('#openSummaryBtn')) { openSetSummary(); return; }
+    if (t.closest('#sumContinueBtn')) {
+      setSummaryOpen = false;
+      const firstUn = currentPool.findIndex(x => !ST.ans[x.id]);
+      if (firstUn >= 0) ST.qbIdx = firstUn;
+      saveState(); render(false);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
       return;
     }
-    if (t.closest('#redoSetBtn')) {
+    if (t.closest('#sumReviewWrongBtn')) {
+      setSummaryOpen = false;
+      const firstWrong = currentPool.findIndex(x => ST.ans[x.id] && ST.ans[x.id] !== x.answer);
+      if (firstWrong >= 0) ST.qbIdx = firstWrong;
+      saveState(); render(false);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+    if (t.closest('#sumReviewAllBtn')) {
+      setSummaryOpen = false;
+      ST.qbIdx = 0;
+      saveState(); render(false);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+    if (t.closest('#sumResetSetBtn') || t.closest('#redoSetBtn')) {
       if (!currentPool.length) return;
+      setSummaryOpen = false;
+      printedReceiptSig = '';
       currentPool.forEach(item => { delete ST.ans[item.id]; delete ST.elim[item.id]; delete ST.struck[item.id]; delete ST.hints[item.id]; delete openOpts[item.id]; });
       ST.qbIdx = 0;
       saveState();
       render(false);
       toast(`Reset ${currentPool.length} questions in this set`);
+      return;
+    }
+    if (t.closest('#sumHomeBtn')) { setSummaryOpen = false; switchTab('home'); return; }
+    if (t.closest('#emptyResetBtn')) {
+      if (ST.qbMode !== 'study') ST.qbMode = 'study';
+      resetFiltersOnly();
       return;
     }
 
@@ -2784,10 +2960,19 @@
       return;
     }
     if (t.closest('#prevQBtn') || t.closest('#ftrPrevBtn')) { moveQ(-1); return; }
-    if (t.closest('#nextQBtn') || t.closest('#ftrNextBtn')) { moveQ(1); return; }
+    if (t.closest('#nextQBtn') || t.closest('#ftrNextBtn')) {
+      const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
+      if (!isMock && ST.qbIdx >= currentPool.length - 1 && currentPool.length > 0 && currentPool.every(x => ST.ans[x.id])) {
+        openSetSummary();
+        return;
+      }
+      moveQ(1);
+      return;
+    }
     if (t.closest('#ftrGridBtn')) { openGridModal(); return; }
     const jumpBtn = t.closest('[data-jump-idx]');
     if (jumpBtn) {
+      setSummaryOpen = false;
       const i = Number(jumpBtn.dataset.jumpIdx);
       if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) ST.mock.idx = i;
       else ST.qbIdx = i;
@@ -2906,9 +3091,9 @@
   document.addEventListener('pointercancel', cancelHold);
 
   document.addEventListener('change', e => {
-    if (e.target.id === 'qbChSel') { ST.qbCh = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
-    if (e.target.id === 'qbYrFromSel') { ST.qbYrFrom = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
-    if (e.target.id === 'qbYrToSel') { ST.qbYrTo = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
+    if (e.target.id === 'qbChSel') { setSummaryOpen = false; ST.qbCh = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
+    if (e.target.id === 'qbYrFromSel') { setSummaryOpen = false; ST.qbYrFrom = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
+    if (e.target.id === 'qbYrToSel') { setSummaryOpen = false; ST.qbYrTo = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
   });
 
   let searchDeb = null;
@@ -2944,6 +3129,7 @@
       renderGlossModalList();
     }
     if (e.target.id === 'qbSearchInput') {
+      setSummaryOpen = false;
       ST.qbSearch = e.target.value;
       ST.qbIdx = 0;
       shuffledOrder = null;
@@ -3010,10 +3196,15 @@
       e.preventDefault();
       return;
     }
-    if (ST.tab === 'sba' && ST.qbMode !== 'progress' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
+    if (ST.tab === 'sba' && !setSummaryOpen && ST.qbMode !== 'progress' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
       const k = e.key.toUpperCase();
       if (OPT_KEYS.includes(k) && k.length === 1) { answerChoice(k); e.preventDefault(); }
-      else if (e.key === 'ArrowRight') { moveQ(1); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') {
+        const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
+        if (!isMock && ST.qbIdx >= currentPool.length - 1 && currentPool.length > 0 && currentPool.every(x => ST.ans[x.id])) openSetSummary();
+        else moveQ(1);
+        e.preventDefault();
+      }
       else if (e.key === 'ArrowLeft') { moveQ(-1); e.preventDefault(); }
       else if (k === 'H' && ST.qbMode !== 'mock') {
         const q = currentPool[ST.qbIdx];
