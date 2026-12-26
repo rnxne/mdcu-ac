@@ -65,7 +65,7 @@
   // Default state + seamless migration from v5
   function defaultState() {
     return {
-      tab: 'lessons',       // lessons | sba | crq
+      tab: 'home',          // home | lessons | sba | crq
       ch: 0,
       fastOnly: false,
       railCollapsed: false,
@@ -136,6 +136,7 @@
   }
 
   let ST = loadState();
+  if (!(ST.mock && !ST.mock.done && ST.qbMode==='mock' && ST.tab==='sba')) ST.tab='home';
   let mockTick = null;
   let shuffledOrder = null;
   let currentPool = [];
@@ -514,7 +515,7 @@
   }
 
   const positions=new Map();
-  function pageKey(){return ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?'C'+ST.crqId+ST.crqScope:'Q'+ST.qbMode+ST.qbIdx+ST.qbCat}
+  function pageKey(){return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?'C'+ST.crqId+ST.crqScope:'Q'+ST.qbMode+ST.qbIdx+ST.qbCat}
   function bookmark(){
     const el=$('lessonPane')||$('viewRoot');
     const list=document.querySelector('.rail-list');
@@ -598,6 +599,59 @@
     draw();
   }
 
+  function renderHome(animate) {
+    const {lessons,qbank,crqs}=DATA;
+    const read=lessons.filter(l=>ST.readChs[l.id]).length;
+    const answered=qbank.filter(q=>ST.ans[q.id]);
+    const correct=answered.filter(q=>ST.ans[q.id]===q.answer).length;
+    const parts=crqs.flatMap(c=>c.subs.map(s=>c.id+':'+s.label));
+    const written=parts.filter(k=>ST.crqDrafts[k]?.trim()).length;
+    const full=crqs.filter(c=>c.subs.length&&c.subs.every(s=>ST.crqDrafts[c.id+':'+s.label]?.trim())).length;
+    const count=f=>qbank.filter(q=>ST[f][q.id]).length;
+    const now=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+    const current=getLesson(ST.ch);
+    const next=ST.readChs[current.id]?(lessons.find(l=>l.id>current.id&&!ST.readChs[l.id])||lessons.find(l=>!ST.readChs[l.id])||current):current;
+    const row=(tab,title,n,total,detail)=>`<button class="briefRow" data-go="${tab}">
+      <span>${title}<small>${detail}</small></span><span class="briefTrack"><i style="width:${100*n/total}%"></i></span>
+      <span class="briefCount">${n} <small>/ ${total}</small></span><span aria-hidden="true">↗</span></button>`;
+    const m=ST.mock;
+    const mockCount=m?m.ids.filter(id=>m.done?m.ans[id]===qbank[id-1]?.answer:m.ans[id]).length:0;
+    $('viewRoot').innerHTML=`<section class="studyBrief${animate?' view-enter':''}">
+      <div class="briefDate"><time>${now}</time><span>EBM &nbsp; / &nbsp; 3000502</span></div>
+      <header><svg viewBox="0 0 900 200" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#556960" d="M0 44Q130 54 280 142T620 141Q760 72 900 45V200H0Z"/>
+        <path fill="#364e47" d="M0 70Q95 82 260 155T630 155Q790 67 900 90V200H0Z"/>
+        <path fill="#1b3531" d="M0 122Q118 95 300 178T691 158Q832 104 900 125V200H0Z"/>
+        ${Array.from({length:16},(_,i)=>'<path transform="translate(0 '+i*5+')" fill="none" stroke="#e5d690" stroke-opacity=".24" d="M0 122Q118 95 300 178T691 158Q832 104 900 125"/>').join('')}</svg>
+        <h1><em>The</em> Study Brief</h1></header>
+      <button class="briefNext" data-continue><span><small>${next!==current?'Up next':read===lessons.length?'Review':!read&&!next.id&&!positions.has('L0')?'Start reading':'Continue reading'} · Chapter ${next.id}</small>${esc(next.title)}</span><b>→</b></button>
+      ${row('lessons','Lessons',read,lessons.length,'Chapters read')}
+      ${row('sba','QBank',answered.length,qbank.length,answered.length?Math.round(correct/answered.length*100)+'% accuracy · '+correct+' correct':'Questions answered')}
+      ${row('crq','CRQ',written,parts.length,'Parts answered · '+full+'/'+crqs.length+' sets complete')}
+      <footer><button data-mode-link="saved">Saved <b>${count('saved')}</b></button><button data-mode-link="wrong">Previously missed <b>${count('wrongEver')}</b></button>
+      <button data-mode-link="mock">${!m?'Mock exam':(m.done?'Last mock · ':'Resume mock · ')+mockCount+'/'+m.ids.length+(m.done?' correct':' answered')}</button>
+      <button data-mode-link="progress">Chapter stats ↗</button></footer>
+    </section>`;
+    $('viewRoot').querySelector('[data-continue]').onclick=()=>{ST.ch=next.id;switchTab('lessons')};
+    $('viewRoot').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchTab(b.dataset.go));
+    $('viewRoot').querySelectorAll('[data-mode-link]').forEach(b=>b.onclick=()=>{
+      const mode=b.dataset.modeLink;
+      ST.qbMode=mode;
+      if(mode==='saved'||mode==='wrong')resetFiltersOnly();
+      switchTab('sba');
+    });
+  }
+
+  function openChapter(id) {
+    clearTimeout(autoNextTimer);
+    bookmark();
+    ST.ch=Number(id);
+    ST.tab='lessons';
+    saveState();
+    render(false);
+    resume();
+  }
+
   function switchTab(tab) {
     clearTimeout(autoNextTimer);
     if (ST.tab === tab) return;
@@ -608,7 +662,8 @@
   function render(animate) {
     updateNavUI();
     hideGloss();
-    if (ST.tab === 'lessons') renderLessons(animate);
+    if (ST.tab === 'home') renderHome(animate);
+    else if (ST.tab === 'lessons') renderLessons(animate);
     else if (ST.tab === 'sba') renderSba(animate);
     else if (ST.tab === 'crq') renderCrq(animate);
     attachPBlur($('viewRoot'));
@@ -862,6 +917,14 @@
     </div>`;
     attachPBlur($('lessonPane'));
     const pane=$('lessonPane');
+    pane.querySelectorAll('table').forEach(table=>{
+      if(!table.closest('.tbl-wrap')){
+        const wrap=document.createElement('div');
+        wrap.className='tbl-wrap';
+        table.before(wrap);
+        wrap.append(table);
+      }
+    });
     mountTrack(pane);
     const jump=document.createElement('button');
     jump.className='section-jump';
@@ -2244,7 +2307,7 @@
 
     const navBtn = t.closest('[data-nav]');
     if (navBtn) { switchTab(navBtn.dataset.nav); return; }
-    if (t.closest('#brandBtn')) { ST.ch = 0; ST.tab = 'lessons'; saveState(); render(true); return; }
+    if (t.closest('#brandBtn')) { switchTab('home'); return; }
 
     if (t.closest('#cmdBtn')) { openCmd(); return; }
     if (t.closest('#cmdClose') || t === $('cmdScrim')) { closeCmd(); return; }
@@ -2258,11 +2321,9 @@
     if (t.closest('[data-close-modal]') || t === $('modalScrim')) { closeModal(); return; }
     if (t.closest('#drawerCloseBtn') || t === $('drawerScrim')) { closeDrawer(); return; }
     if (t.closest('#drawerFullBtn') && drawerChId !== null) {
+      const id=drawerChId;
       closeDrawer();
-      ST.ch = drawerChId;
-      ST.tab = 'lessons';
-      saveState();
-      render(true);
+      openChapter(id);
       return;
     }
 
@@ -2350,13 +2411,8 @@
     const pickCh = t.closest('[data-pick-ch]');
     if (pickCh) {
       if(ST.tab==="lessons"&&ST.ch===Number(pickCh.dataset.pickCh)){closeModal();return}
-      ST.ch = Number(pickCh.dataset.pickCh);
-      ST.tab = 'lessons';
-      saveState();
       closeModal();
-      render(false);
-      const lp = $('lessonPane');
-      if (lp) lp.scrollTop = 0;
+      openChapter(pickCh.dataset.pickCh);
       return;
     }
     const readBtn = t.closest('[data-toggle-read]');
@@ -2627,7 +2683,7 @@
 
     // Command palette jumps
     const cCh = t.closest('[data-cmd-ch]');
-    if (cCh) { closeCmd(); ST.ch = Number(cCh.dataset.cmdCh); ST.tab = 'lessons'; saveState(); render(true); return; }
+    if (cCh) { closeCmd(); openChapter(cCh.dataset.cmdCh); return; }
     const cQ = t.closest('[data-cmd-q]');
     if (cQ) {
       closeCmd();
