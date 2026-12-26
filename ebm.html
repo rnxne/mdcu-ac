@@ -1541,6 +1541,10 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
   .hold-box.undoing .ubar { animation-duration: 6s !important; }
 }
 
+.crq-write.note-box { margin:0; padding:12px 15px; }
+.crq-write.note-box textarea { display:block; font-size:16px; line-height:1.65; min-height:110px; box-sizing:border-box; }
+.crq-write small { display:block; margin-top:5px; color:var(--muted); font-size:12px; text-align:right; }
+
 </style>
 </head>
 <body ontouchstart="">
@@ -1781,7 +1785,7 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
       // CRQ
       crqScope: 'all',      // all | past | pred | fw
       crqId: 'CRQ1',
-      crqOpen: {}
+      crqDrafts: {}, crqOpen: {}
     };
   }
 
@@ -1827,7 +1831,7 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
   let toastSeq = 0;
 
   function saveState() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(ST)); } catch (_) {}
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(ST)); return true; } catch (_) { return false; }
   }
 
   const $ = id => document.getElementById(id);
@@ -2289,8 +2293,6 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
         ${l.freq_chips && l.freq_chips.length ? `<div class="ch-chips">${l.freq_chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
 
-      ${cs.zero_intro ? `<div class="callout zero"><div class="callout-h">Start Here · Plain-Language Primer</div><div>${linkGloss(esc(cs.zero_intro))}</div></div>` : ''}
-      ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield / Skip per Lecturer</div><div>${esc(cs.skip_note)}</div></div>` : ''}
 
       ${sections}
       ${renderTables(cs.decision_tables)}
@@ -3207,6 +3209,11 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
             <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
             <button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>
           </div>
+          <div class="crq-write note-box">
+            <label for="draft-${esc(key)}">Your answer</label>
+            <textarea id="draft-${esc(key)}" rows="4" data-crq-draft="${esc(key)}" placeholder="Type your answer here…" aria-label="Your answer for ${esc(key)}">&#10;${esc(ST.crqDrafts[key] || '')}</textarea>
+            <small>Autosaves in this browser</small>
+          </div>
           <div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body">
             <div>${linkGloss(esc(s.model || '').replace(/\n+/g, '<br><br>'))}</div>
             ${s.golden_4line ? `<div class="sub-golden"><b>4-Line Model Answer:</b> ${linkGloss(esc(s.golden_4line))} <button type="button" class="btn sm ghost" style="margin-left:6px" data-copy="${esc(s.golden_4line)}">Copy</button></div>` : ''}
@@ -3354,7 +3361,6 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
     $('drawerTitle').textContent = `Ch ${l.id} · ${l.title}`;
     const cs = l.crash_sheet || {};
     $('drawerBody').innerHTML = `
-      ${cs.zero_intro ? `<div class="callout zero"><div class="callout-h">Plain-Language Primer</div>${linkGloss(esc(cs.zero_intro))}</div>` : ''}
       ${(cs.formulas || []).length ? `<div class="formula-grid">${cs.formulas.map(f => `<div class="fm-card"><div class="fm-name">${esc(f.name)}</div><div class="fm-eq">${esc(f.eq || f.expr || '')}</div></div>`).join('')}</div>` : ''}
       ${(cs.must_remember || []).length ? `<div class="rc-box must" style="margin-bottom:10px"><h4>Must-Know</h4><ul>${cs.must_remember.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul></div>` : ''}
       ${(cs.traps || []).length ? `<div class="rc-box trap"><h4>Common Traps</h4><ul>${cs.traps.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul></div>` : ''}
@@ -4017,6 +4023,14 @@ table.ebm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-he
 
   let searchDeb = null;
   document.addEventListener('input', e => {
+    if (e.target.matches('textarea[data-crq-draft]')) {
+      const k = e.target.dataset.crqDraft;
+      if (e.target.value) ST.crqDrafts[k] = e.target.value;
+      else delete ST.crqDrafts[k];
+      e.target.nextElementSibling.textContent = saveState() ?
+        (e.target.value ? 'Saved in this browser' : 'Draft cleared') : 'Not saved · Browser storage unavailable';
+      return;
+    }
     if (e.target.id === 'cmdInput') renderCmd(e.target.value);
     if (e.target.id === 'glModalSearch') {
       glossModalQuery = e.target.value;
