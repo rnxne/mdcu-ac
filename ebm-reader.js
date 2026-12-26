@@ -606,8 +606,9 @@
     const h = Math.floor(m / 60), r = m % 60;
     return h ? (r ? `~${h}h ${r}m` : `~${h}h`) : `~${r}m`;
   };
-  function tabTimes() {
-    const lesRem = DATA.lessons.filter(l => !ST.readChs[l.id]).reduce((s, l) => s + (l.mins || 0), 0);
+  function tabTimes(hyOnly = false) {
+    const lesList = hyOnly ? DATA.lessons.filter(l => CORE_FAST_CHS.has(l.id)) : DATA.lessons;
+    const lesRem = lesList.filter(l => !ST.readChs[l.id]).reduce((s, l) => s + (l.mins || 0), 0);
     const qbRem = DATA.qbank.filter(q => !ST.ans[q.id]).length * 1.5;
     const crqRem = DATA.crqs.flatMap(c => c.subs.map(s => c.id + ':' + s.label)).filter(k => !ST.crqDrafts[k]?.trim()).length * 4;
     return { lesRem, qbRem, crqRem, totalRem: lesRem + qbRem + crqRem };
@@ -808,6 +809,7 @@
     const isDone = !!ST.readChs[l.id];
     const readAction = `<button type="button" class="btn ${isDone ? 'ok' : ''}" aria-pressed="${isDone}" data-toggle-read="${l.id}">${isDone ? '✓ Completed' : 'Mark as read'}</button>`;
     const er = l.exam_rules;
+    const lesRemHero = tabTimes(ST.fastOnly).lesRem;
 
     const ch0Hero = l.id === 0 ? `<div class="hero">
       <div class="hero-left">
@@ -819,7 +821,7 @@
       </div>
       <div class="hero-right">
         ${examCountdownPillHTML()}
-        <span class="hero-pill"><span class="pdot"></span>${tabTimes().lesRem > 0 ? `${fmtDur(tabTimes().lesRem)} left` : 'All read'}</span>
+        <span class="hero-pill" data-les-est><span class="pdot"></span>${lesRemHero > 0 ? `${fmtDur(lesRemHero)} left` : 'All read'}</span>
         <button type="button" class="btn pri sm" data-go-sba-past="1">Practice Past Exams →</button>
       </div>
     </div>` : '';
@@ -906,8 +908,9 @@
     const l = getLesson(ST.ch);
     const doneCnt = DATA.lessons.filter(x => ST.readChs[x.id]).length;
     const pct = Math.round((doneCnt / DATA.lessons.length) * 100);
-    const lesRem = tabTimes().lesRem;
+    const lesRem = tabTimes(ST.fastOnly).lesRem;
     const lesEstTxt = lesRem > 0 ? `${fmtDur(lesRem)} left` : 'All read';
+    const lesEstTitle = ST.fastOnly ? 'Estimated reading time remaining (high-yield chapters)' : 'Estimated reading time remaining';
     const collapsed = !!ST.railCollapsed;
     const root = $('viewRoot');
     root.innerHTML = `<div class="lessons-layout${animate ? ' view-enter' : ''}${collapsed ? ' rail-collapsed' : ''}" id="lessonsLayout">
@@ -926,7 +929,7 @@
             <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
             <div class="rail-sub-row">
               <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'All 15 chapters'}</button>
-              <span class="rail-est" title="Estimated reading time remaining">${lesEstTxt}</span>
+              <span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span>
             </div>
           </div>
           <div class="rail-list">${railListHTML()}</div>
@@ -2148,9 +2151,12 @@
   }
 
   function openMobileToc() {
+    const lesRem = tabTimes(ST.fastOnly).lesRem;
+    const lesEstTxt = lesRem > 0 ? `${fmtDur(lesRem)} left` : 'All read';
+    const lesEstTitle = ST.fastOnly ? 'Estimated reading time remaining (high-yield chapters)' : 'Estimated reading time remaining';
     openModal(`
       <div class="sheet-head"><h3>Chapters (0–14)</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
-      <div style="margin-bottom:9px"><button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="mobFastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'Showing all 15 chapters'}</button></div>
+      <div class="rail-sub-row" style="margin-bottom:9px"><button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="mobFastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'Showing all 15 chapters'}</button><span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span></div>
       <div>${railListHTML()}</div>
     `);
   }
@@ -2558,9 +2564,13 @@
       });
       const count=DATA.lessons.filter(l=>ST.readChs[l.id]).length;
       const summary=count+'/'+DATA.lessons.length, percent=Math.round(100*count/DATA.lessons.length)+'%';
-      const lesEst=tabTimes().lesRem>0?fmtDur(tabTimes().lesRem)+' left':'All read';
+      const lesRemNow=tabTimes(ST.fastOnly).lesRem;
+      const lesEst=lesRemNow>0?fmtDur(lesRemNow)+' left':'All read';
       document.querySelectorAll('.rail-mini-prog,#mobTocBtn .chip').forEach(el=>el.textContent=summary);
       document.querySelectorAll('.rail-est,.rail-mini-est').forEach(el=>el.textContent=lesEst);
+      document.querySelectorAll('[data-les-est]').forEach(el=>{el.innerHTML=`<span class="pdot"></span>${lesEst}`;});
+      const miniBtn=$('railExpandBtn');
+      if(miniBtn){const curL=getLesson(ST.ch);miniBtn.title=`Show chapters ([) · Ch ${curL.id}: ${curL.title} · ${lesEst}`;}
       document.querySelectorAll('.rail-prog').forEach(el=>el.textContent=summary+' ('+percent+')');
       document.querySelectorAll('#chRail .prog-fill').forEach(el=>el.style.width=percent);
       document.querySelectorAll('.rail-item[data-pick-ch="'+id+'"]').forEach(el=>{
