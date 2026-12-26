@@ -1891,8 +1891,8 @@
   }
 
   function openSettings() {
-    const curPal = document.documentElement.getAttribute('data-palette') || 'graphite';
-    const curTheme = localStorage.getItem('mdcu_ac_v2_theme') || 'system';
+    const curPal = document.documentElement.getAttribute('data-palette') || 'paper';
+    const curTheme = localStorage.getItem('mdcu_ebm_v2_theme') || 'light';
     const curTs = document.documentElement.getAttribute('data-tsize') || '1';
     const curFn = document.documentElement.getAttribute('data-font') || 'sans';
     openModal(`
@@ -1942,7 +1942,7 @@
       <div class="set-sub">Reset Progress</div>
       <div class="hold-box" id="resetHoldBox">
         <button type="button" class="hold" id="resetHoldBtn">
-          <span>Hold 1.5s to reset all progress</span>
+          <span>Hold to reset all progress</span>
           <span class="hold-ov" aria-hidden="true">Keep holding…</span>
         </button>
         <div class="undo">
@@ -2177,7 +2177,7 @@
   }
 
   function applyTheme(mode) {
-    localStorage.setItem('mdcu_ac_v2_theme', mode);
+    localStorage.setItem('mdcu_ebm_v2_theme', mode);
     const dark = (mode === 'dark') || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.setAttribute('data-mode', 'dark');
     else document.documentElement.removeAttribute('data-mode');
