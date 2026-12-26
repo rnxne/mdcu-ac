@@ -1420,6 +1420,11 @@ bottom: calc(var(--mob-nav-h) + var(--quiz-ftr-h) + 8px + env(safe-area-inset-bo
 .crq-write.note-box { margin:0; padding:12px 15px; }
 .crq-write.note-box textarea { display:block; font-size:16px; line-height:1.65; min-height:110px; box-sizing:border-box; }
 .crq-write small { display:block; margin-top:5px; color:var(--muted); font-size:12px; text-align:right; }
+.section-jump{position:absolute;z-index:39;bottom:60px;right:max(12px,env(safe-area-inset-right));width:42px;height:42px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;background:var(--surface);color:var(--accent);box-shadow:0 3px 15px #0002;cursor:pointer}
+.section-link{display:block;text-align:left;width:100%;border:none;border-radius:10px;padding:11px 13px;line-height:1.55;font-size:15px;background:transparent;cursor:pointer;overflow-wrap:anywhere}
+.section-link[aria-current=true],.section-link:hover,.section-jump:hover{background:var(--accent-soft);color:var(--accent)}
+.section-link[aria-current=true]{font-weight:650;box-shadow:inset 3px 0 var(--accent)}
+@media print{.section-jump{display:none}}
 </style>
 </head>
 <body ontouchstart="">
@@ -2008,7 +2013,7 @@ bottom: calc(var(--mob-nav-h) + var(--quiz-ftr-h) + 8px + env(safe-area-inset-bo
   function renderTables(tables) {
     if (!tables || !tables.length) return '';
     return tables.map(t => `<div class="sec-card" style="padding:15px 17px">
-      <div style="font-weight:720;font-size:14.2px;margin-bottom:6px;color:var(--ink)">${esc(t.title)}</div>
+      <div class="table-heading" style="font-weight:720;font-size:14.2px;margin-bottom:6px;color:var(--ink)">${esc(t.title)}</div>
       <div class="tbl-wrap" style="margin:6px 0 0"><table class="ebm-tbl"><thead><tr>${t.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${linkGloss(esc(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     </div>`).join('');
   }
@@ -2228,6 +2233,38 @@ bottom: calc(var(--mob-nav-h) + var(--quiz-ftr-h) + 8px + env(safe-area-inset-bo
       </div>
     </div>`;
     attachPBlur($('lessonPane'));
+    const pane=$('lessonPane');
+    const jump=document.createElement('button');
+    jump.className='section-jump';
+    jump.type='button';
+    jump.title='In this chapter';
+    jump.setAttribute('aria-label','In this chapter');
+    jump.setAttribute('aria-haspopup','dialog');
+    jump.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>';
+    $('lessonsLayout').append(jump);
+    jump.onclick=()=>{
+      const heads=[pane.querySelector('.ch-title'),...pane.querySelectorAll('.sec-h,.table-heading,.m77 .callout-h,.recap-title')];
+      const top=pane.getBoundingClientRect().top;
+      let current=0;
+      const rows=heads.map((h,i)=>{
+        if(h.getBoundingClientRect().top<=top+48)current=i;
+        return i?h.innerText.trim().replace(/\s+/g,' '):'Chapter overview';
+      });
+      if(pane.scrollHeight-pane.scrollTop-pane.clientHeight<2)current=heads.length-1;
+      openModal(`<div class="sheet-head"><h3>Chapter ${l.id} · In this chapter</h3><button class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>`+rows.map((r,i)=>`<button class="section-link" data-section="${i}" aria-current="${i===current}">${esc(r)}</button>`).join(''));
+      const sheet=$('modalSheet');
+      sheet.querySelectorAll('[data-section]').forEach((btn,i)=>{
+        btn.onclick=()=>{
+          closeModal();
+          jump.focus({preventScroll:true});
+          pane.scrollTo({top:i?pane.scrollTop+heads[i].getBoundingClientRect().top-pane.getBoundingClientRect().top-22:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+        };
+      });
+      const active=sheet.querySelector('[aria-current=true]');
+      active.focus({preventScroll:true});
+      active.scrollIntoView({block:'nearest'});
+    };
+
   }
 
   /* ============================================================
