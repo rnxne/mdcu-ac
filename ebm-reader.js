@@ -103,7 +103,15 @@
       // CRQ
       crqScope: 'all',      // all | past | pred | fw
       crqId: 'CRQ1',
-      crqDrafts: {}, crqOpen: {}
+      crqDrafts: {}, crqOpen: {},
+      // Rapid Review
+      rrCat: 'all',
+      rrCover: false,
+      rrHyOnly: false,
+      rrUnchecked: false,
+      rrSearch: '',
+      rrFmClosed: false,
+      rrChecked: {}
     };
   }
 
@@ -147,6 +155,9 @@
   let retrying = {};      // qid -> true while still guessing in Retry mode (first wrong pick already saved in ST.ans)
   let autoNextTimer = null;
   let setSummaryOpen = false;
+  let rrRevealed = new Set();
+  const RR_DATA = DATA.rapid_review || { formulas_cutoffs: [], sections: [] };
+  const RR_ALL = (RR_DATA.sections || []).flatMap(s => (s.items || []).map(it => Object.assign({ secId: s.id, secTitle: s.title }, it)));
   let printedReceiptSig = '';
   let setSummaryPrintTimer = null;
   const RC_CLIP = 'polygon(0 0,100% 0,100% calc(100% - 7px),96% 100%,92% calc(100% - 7px),88% 100%,84% calc(100% - 7px),80% 100%,76% calc(100% - 7px),72% 100%,68% calc(100% - 7px),64% 100%,60% calc(100% - 7px),56% 100%,52% calc(100% - 7px),48% 100%,44% calc(100% - 7px),40% 100%,36% calc(100% - 7px),32% 100%,28% calc(100% - 7px),24% 100%,20% calc(100% - 7px),16% 100%,12% calc(100% - 7px),8% 100%,4% calc(100% - 7px),0 calc(100% - 7px))';
@@ -545,11 +556,12 @@
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
     if ($('navSbaCount')) $('navSbaCount').textContent = DATA.qbank.length;
     if ($('navCrqCount')) $('navCrqCount').textContent = DATA.crqs.length;
+    if ($('navRapidCount')) $('navRapidCount').textContent = RR_ALL.length;
     syncNavIndicator();
   }
 
   const positions=new Map();
-  function pageKey(){return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?'C'+ST.crqId+ST.crqScope:'Q'+ST.qbMode+ST.qbIdx+ST.qbCat}
+  function pageKey(){return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?'C'+ST.crqId+ST.crqScope:ST.tab==='rapid'?'RR'+ST.rrCat:'Q'+ST.qbMode+ST.qbIdx+ST.qbCat}
   function bookmark(){
     const el=$('lessonPane')||$('viewRoot');
     const list=document.querySelector('.rail-list');
@@ -644,7 +656,11 @@
     const lesRem = lesList.filter(l => !ST.readChs[l.id]).reduce((s, l) => s + (l.mins || 0), 0);
     const qbRem = DATA.qbank.filter(q => !ST.ans[q.id]).length * 1.5;
     const crqRem = DATA.crqs.flatMap(c => c.subs.map(s => c.id + ':' + s.label)).filter(k => !ST.crqDrafts[k]?.trim()).length * 4;
-    return { lesRem, qbRem, crqRem, totalRem: lesRem + qbRem + crqRem };
+    const rrChecked = ST.rrChecked || {};
+    const rrRem = RR_ALL.filter(x => !rrChecked[x.id]).length * (10 / 60);
+    const rrScopeList = ST.rrHyOnly ? RR_ALL.filter(x => x.hy) : RR_ALL;
+    const rrScopeRem = rrScopeList.filter(x => !rrChecked[x.id]).length * (10 / 60);
+    return { lesRem, qbRem, crqRem, rrRem, rrScopeRem, totalRem: lesRem + qbRem + crqRem };
   }
 
   function renderHome(animate) {
@@ -655,6 +671,7 @@
     const parts=crqs.flatMap(c=>c.subs.map(s=>c.id+':'+s.label));
     const written=parts.filter(k=>ST.crqDrafts[k]?.trim()).length;
     const full=crqs.filter(c=>c.subs.length&&c.subs.every(s=>ST.crqDrafts[c.id+':'+s.label]?.trim())).length;
+    const rrDone=RR_ALL.filter(x=>ST.rrChecked&&ST.rrChecked[x.id]).length;
     const count=f=>qbank.filter(q=>ST[f][q.id]).length;
     const tt=tabTimes();
     const estTxt=m=>m>0?fmtDur(m)+' left':'Complete';
@@ -663,7 +680,7 @@
     const next=ST.readChs[current.id]?(lessons.find(l=>l.id>current.id&&!ST.readChs[l.id])||lessons.find(l=>!ST.readChs[l.id])||current):current;
     const row=(tab,title,n,total,detail)=>`<button class="sb-row" data-go="${tab}">
       <div class="sb-row-top"><span>${title}</span><span class="sb-count">${n}<small> / ${total}</small></span></div>
-      <span class="sb-track"><i style="width:${100*n/total}%"></i></span>
+      <span class="sb-track"><i style="width:${total?100*n/total:0}%"></i></span>
       <small class="sb-detail">${detail}</small></button>`;
     const m=ST.mock;
     const mockCount=m?m.ids.filter(id=>m.done?m.ans[id]===qbank[id-1]?.answer:m.ans[id]).length:0;
@@ -685,7 +702,8 @@
         <div class="sb-rows">
           ${row('lessons','Lessons',read,lessons.length,'Chapters read · '+estTxt(tt.lesRem))}
           ${row('sba','QBank',answered.length,qbank.length,(answered.length?Math.round(correct/answered.length*100)+'% accuracy · '+correct+' correct':'Questions answered')+' · '+estTxt(tt.qbRem))}
-          ${row('crq','CRQ',written,parts.length,'Parts answered · '+full+'/'+crqs.length+' sets · '+estTxt(tt.crqRem))}
+          ${row('crq','CRQ',written,parts.length,'Parts · '+full+'/'+crqs.length+' sets · '+estTxt(tt.crqRem))}
+          ${row('rapid','Rapid Review',rrDone,RR_ALL.length,'Keywords · '+estTxt(tt.rrRem))}
         </div>
         <footer class="sb-foot">
           <button data-mode-link="saved">Saved <b>${count('saved')}</b></button>
@@ -730,6 +748,7 @@
     else if (ST.tab === 'lessons') renderLessons(animate);
     else if (ST.tab === 'sba') renderSba(animate);
     else if (ST.tab === 'crq') renderCrq(animate);
+    else if (ST.tab === 'rapid') renderRapid(animate);
     attachPBlur($('viewRoot'));
     syncNavIndicator();
   }
@@ -2277,6 +2296,208 @@
   }
 
   /* ============================================================
+     TAB 4: RAPID REVIEW (USMLE First Aid Association Sheet)
+     ============================================================ */
+  function updateRapidStatsDOM() {
+    const chk = ST.rrChecked || {};
+    const scopeList = ST.rrHyOnly ? RR_ALL.filter(x => x.hy) : RR_ALL;
+    const doneCnt = scopeList.filter(x => chk[x.id]).length;
+    const remMins = scopeList.filter(x => !chk[x.id]).length * (10 / 60);
+    document.querySelectorAll('[data-rr-prog]').forEach(el => {
+      el.textContent = `${doneCnt} / ${scopeList.length} checked`;
+    });
+    document.querySelectorAll('[data-rr-est]').forEach(el => {
+      el.innerHTML = `<span class="pdot"></span>${remMins > 0 ? `Est. ${fmtDur(remMins)} left` : 'All reviewed'}`;
+    });
+    document.querySelectorAll('[data-rr-sec]').forEach(secEl => {
+      const rows = secEl.querySelectorAll('.rr-row');
+      const done = secEl.querySelectorAll('.rr-row.checked').length;
+      const cntEl = secEl.querySelector('[data-rr-sec-cnt]');
+      if (cntEl) cntEl.textContent = `${done} / ${rows.length}`;
+      const btnEl = secEl.querySelector('[data-rr-sec-chk]');
+      if (btnEl) btnEl.textContent = done === rows.length ? 'Uncheck block' : 'Check block';
+    });
+  }
+
+  function renderRapid(animate) {
+    const root = $('viewRoot');
+    const activeEl = document.activeElement;
+    const activeId = activeEl ? activeEl.id : '';
+    const selStart = (activeId === 'rrSearchInput' && activeEl) ? activeEl.selectionStart : null;
+
+    ST.rrChecked = ST.rrChecked || {};
+    const q = (ST.rrSearch || '').trim().toLowerCase();
+    const fmBlocks = RR_DATA.formulas_cutoffs || [];
+    const secs = RR_DATA.sections || [];
+    const fmTotal = fmBlocks.reduce((s, b) => s + (b.items || []).length, 0);
+
+    const matchItem = it => {
+      if (ST.rrHyOnly && !it.hy) return false;
+      if (ST.rrUnchecked && ST.rrChecked[it.id]) return false;
+      if (!q) return true;
+      const hay = `${it.clue || ''} ${it.ans || ''} ${it.why || ''} ch${it.ch}`.toLowerCase();
+      return hay.includes(q);
+    };
+
+    const matchFm = f => {
+      if (!q) return true;
+      return `${f.name || ''} ${f.eq || ''} ${f.cue || ''}`.toLowerCase().includes(q);
+    };
+
+    const scopeList = ST.rrHyOnly ? RR_ALL.filter(x => x.hy) : RR_ALL;
+    const doneCnt = scopeList.filter(x => ST.rrChecked[x.id]).length;
+    const remMins = scopeList.filter(x => !ST.rrChecked[x.id]).length * (10 / 60);
+    const anyChecked = Object.keys(ST.rrChecked).some(k => ST.rrChecked[k]);
+
+    const catPills = [
+      { id: 'all', label: `All (${scopeList.length})` },
+      { id: 'formulas', label: `Formulas & Cutoffs (${fmTotal})` },
+      ...secs.map(s => {
+        const cnt = (s.items || []).filter(it => !ST.rrHyOnly || it.hy).length;
+        return { id: s.id, label: `${s.title.split(' (')[0]} (${cnt})` };
+      })
+    ].map(c => `<button type="button" class="pill-btn${ST.rrCat === c.id ? ' on' : ''}" data-rr-cat="${esc(c.id)}">${esc(c.label)}</button>`).join('');
+
+    let fmHTML = '';
+    if (ST.rrCat === 'all' || ST.rrCat === 'formulas') {
+      const filteredBlocks = fmBlocks.map(b => ({
+        group: b.group,
+        ch: b.ch,
+        items: (b.items || []).filter(matchFm)
+      })).filter(b => b.items.length > 0);
+
+      if (filteredBlocks.length) {
+        const isCollapsed = ST.rrCat === 'all' && ST.rrFmClosed && !q;
+        const shownFmCnt = filteredBlocks.reduce((s, b) => s + b.items.length, 0);
+        fmHTML = `<section class="rr-fm-sec${isCollapsed ? ' collapsed' : ''}" id="rrFmSec">
+          <div class="rr-fm-hdr" id="rrFmToggle" role="button" tabindex="0" aria-expanded="${!isCollapsed}">
+            <h2><span>Master Formulas &amp; Exam Cutoffs</span><span class="chip">${shownFmCnt} rules</span></h2>
+            <span class="chip">${isCollapsed ? 'Show ▼' : 'Collapse ▲'}</span>
+          </div>
+          <div class="rr-fm-grid">
+            ${filteredBlocks.map(b => `<div class="rr-fm-card">
+              <div class="rr-fm-card-h">
+                <span>${esc(b.group)}</span>
+                <button type="button" class="rr-ch-btn" data-open-drw="${b.ch}">Ch ${b.ch}</button>
+              </div>
+              ${b.items.map(f => `<div class="rr-fm-row">
+                <div class="rr-fm-nm">${esc(f.name)}</div>
+                <div class="rr-fm-eq">${esc(f.eq)}</div>
+                ${f.cue ? `<div class="rr-fm-cue">${linkGloss(esc(f.cue))}</div>` : ''}
+              </div>`).join('')}
+            </div>`).join('')}
+          </div>
+        </section>`;
+      }
+    }
+
+    let secsHTML = '';
+    let shownIds = [];
+    if (ST.rrCat !== 'formulas') {
+      const activeSecs = ST.rrCat === 'all' ? secs : secs.filter(s => s.id === ST.rrCat);
+      secsHTML = activeSecs.map(s => {
+        const items = (s.items || []).filter(matchItem);
+        if (!items.length) return '';
+        items.forEach(it => shownIds.push(it.id));
+        const secDone = items.filter(it => ST.rrChecked[it.id]).length;
+        return `<section class="rr-sec" data-rr-sec="${esc(s.id)}">
+          <div class="rr-sec-hdr">
+            <div>
+              <h2><span>${esc(s.title)}</span>${s.badge ? `<span class="chip accent">${esc(s.badge)}</span>` : ''}</h2>
+              ${s.sub ? `<div class="rr-sec-sub">${esc(s.sub)}</div>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="chip" data-rr-sec-cnt>${secDone} / ${items.length}</span>
+              <button type="button" class="btn sm" data-rr-sec-chk="${esc(s.id)}">${secDone === items.length ? 'Uncheck block' : 'Check block'}</button>
+            </div>
+          </div>
+          <div class="rr-col-hdr">
+            <div>✓</div>
+            <div>Exam Stem Clue · Trigger Keyword</div>
+            <div>Instant Answer · Differentiator &amp; Trap</div>
+          </div>
+          <div class="rr-list">
+            ${items.map(it => {
+              const isChk = !!ST.rrChecked[it.id];
+              const isRev = rrRevealed.has(it.id);
+              return `<div class="rr-row${isChk ? ' checked' : ''}${isRev ? ' revealed' : ''}" id="rr_${esc(it.id)}" data-rr-row="${esc(it.id)}">
+                <div class="rr-chk-cell">
+                  <button type="button" class="rr-chk" data-rr-chk="${esc(it.id)}" aria-label="Mark association reviewed" aria-pressed="${isChk}">✓</button>
+                </div>
+                <div class="rr-clue-cell">
+                  <div class="rr-clue">${linkGloss(it.clue || '')}</div>
+                  <div class="rr-clue-meta">
+                    ${it.hy ? `<span class="rr-hy-tag">High-yield</span>` : ''}
+                    <button type="button" class="rr-ch-btn" data-open-drw="${it.ch}" title="Open Chapter ${it.ch} Quick Recap">Ch ${it.ch}</button>
+                  </div>
+                </div>
+                <div class="rr-ans-cell" data-rr-reveal="${esc(it.id)}">
+                  <div class="rr-ans-inner">
+                    <div class="rr-ans">${linkGloss(esc(it.ans || ''))}</div>
+                    ${it.why ? `<div class="rr-why">${linkGloss(esc(it.why))}</div>` : ''}
+                  </div>
+                  <span class="rr-mask-pill">Tap to reveal</span>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </section>`;
+      }).join('');
+    }
+
+    const emptyHTML = (!fmHTML && !secsHTML)
+      ? `<div class="sec-card" style="text-align:center;padding:32px 18px;color:var(--muted)">
+          <div style="font-size:15px;font-weight:650;color:var(--ink);margin-bottom:6px">No matching Rapid Review items</div>
+          <div style="font-size:13px;margin-bottom:12px">Try clearing your search or turning off the Unchecked / High-yield filter.</div>
+          <button type="button" class="btn sm pri" id="rrClearAllFltBtn">Reset Rapid Review filters</button>
+        </div>`
+      : '';
+
+    root.innerHTML = `<div class="rr-wrap${ST.rrCover ? ' rr-covered' : ''}${animate ? ' view-enter' : ''}" id="rrWrap">
+      <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="rr-head">
+        <div>
+          <h1>Rapid Review</h1>
+          <p class="rr-sub">First Aid USMLE-style keyword associations &amp; master cutoffs · Scan trigger words → lock in the exam answer</p>
+        </div>
+        <div class="rr-head-r">
+          ${examCountdownPillHTML()}
+          <span class="hero-pill" data-rr-est title="Estimated rapid-scan time remaining"><span class="pdot"></span>${remMins > 0 ? `Est. ${fmtDur(remMins)} left` : 'All reviewed'}</span>
+          <span class="chip accent" data-rr-prog>${doneCnt} / ${scopeList.length} checked</span>
+          ${anyChecked ? `<button type="button" class="btn sm" id="rrResetChecksBtn">Reset checks</button>` : ''}
+        </div>
+      </div>
+
+      <div class="rr-toolbar">
+        <div class="rr-ctrl-top">
+          <div class="rr-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="rrSearchInput" placeholder="Filter buzzwords, tests, biases, formulas, or groups (e.g., lead-time, Cox, ICER, G14)..." value="${esc(ST.rrSearch || '')}" autocomplete="off">
+            ${ST.rrSearch ? `<button type="button" class="xbtn" id="rrSearchClr" aria-label="Clear filter">✕</button>` : ''}
+          </div>
+          <div class="rr-toggles">
+            <button type="button" class="btn sm${ST.rrCover ? ' pri' : ''}" id="rrCoverBtn" aria-pressed="${!!ST.rrCover}" title="Active recall: hide answers and tap any row to reveal (Shortcut: C)">${ST.rrCover ? 'Answers covered' : 'Cover answers'}</button>
+            <button type="button" class="btn sm${ST.rrCover && rrRevealed.size ? '' : ' hide'}" id="rrRecoverBtn">Re-cover (${rrRevealed.size})</button>
+            <button type="button" class="btn sm${ST.rrHyOnly ? ' pri' : ''}" id="rrHyBtn" aria-pressed="${!!ST.rrHyOnly}">${ST.rrHyOnly ? 'High-yield only' : 'All yields'}</button>
+            <button type="button" class="btn sm${ST.rrUnchecked ? ' pri' : ''}" id="rrUnchkBtn" aria-pressed="${!!ST.rrUnchecked}">Unchecked only</button>
+          </div>
+        </div>
+        <div class="rr-cats">${catPills}</div>
+      </div>
+
+      ${fmHTML}
+      ${secsHTML}
+      ${emptyHTML}
+    </div>`;
+
+    if (activeId === 'rrSearchInput' && $('rrSearchInput')) {
+      const inp = $('rrSearchInput');
+      inp.focus();
+      if (selStart !== null) { try { inp.setSelectionRange(selStart, selStart); } catch (_) {} }
+    }
+  }
+
+  /* ============================================================
      MODALS, SETTINGS (MDCU AC), DRAWER, COMMAND PALETTE
      ============================================================ */
   function openModal(html) {
@@ -2338,6 +2559,7 @@
         <div class="row"><span class="kk"><kbd>A</kbd>–<kbd>E</kbd></span><span>Answer or toggle choice explanation</span></div>
         <div class="row"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>Previous / next question</span></div>
         <div class="row"><span class="kk"><kbd>H</kbd> <kbd>S</kbd></span><span>Toggle hint / save question</span></div>
+        <div class="row"><span class="kk"><kbd>C</kbd></span><span>Cover / reveal answers in Rapid Review</span></div>
         <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog or image</span></div>
       </div>
       <div class="set-sub">Reset Progress</div>
@@ -2457,6 +2679,15 @@
           out.push(`<button type="button" class="cmd-row" data-cmd-crq="${esc(c.id)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(c.id)} · ${esc(c.title)}</div><div class="cmd-row-s">${esc(crqBadgeText(c))}</div></div><span class="chip past">CRQ</span></button>`);
         }
       });
+      let rrHits = 0;
+      for (const it of RR_ALL) {
+        const plainClue = (it.clue || '').replace(/<[^>]+>/g, '');
+        const hay = `${plainClue} ${it.ans || ''} ${it.why || ''}`.toLowerCase();
+        if (hay.includes(q)) {
+          out.push(`<button type="button" class="cmd-row" data-cmd-rr="${esc(it.id)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(it.ans)}</div><div class="cmd-row-s">${esc(plainClue.slice(0, 82))}</div></div><span class="chip accent">Rapid</span></button>`);
+          if (++rrHits >= 8) break;
+        }
+      }
     }
     $('cmdList').innerHTML = out.length ? out.slice(0, 32).join('') : `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13.2px">No results for "${esc(qStr)}"</div>`;
   }
@@ -3097,6 +3328,117 @@
     if (cGl) { closeCmd(); openGlossaryModal(cGl.dataset.cmdGl); return; }
     const cCrq = t.closest('[data-cmd-crq]');
     if (cCrq) { closeCmd(); ST.tab = 'crq'; ST.crqScope = 'all'; ST.crqId = cCrq.dataset.cmdCrq; saveState(); render(true); return; }
+    const cRr = t.closest('[data-cmd-rr]');
+    if (cRr) {
+      closeCmd();
+      const id = cRr.dataset.cmdRr;
+      ST.tab = 'rapid';
+      ST.rrCat = 'all';
+      ST.rrSearch = '';
+      ST.rrHyOnly = false;
+      ST.rrUnchecked = false;
+      rrRevealed.add(id);
+      saveState();
+      render(true);
+      setTimeout(() => {
+        const row = document.getElementById('rr_' + id);
+        if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 40);
+      return;
+    }
+
+    // Rapid Review actions
+    const rrCatBtn = t.closest('[data-rr-cat]');
+    if (rrCatBtn) {
+      ST.rrCat = rrCatBtn.dataset.rrCat;
+      if (ST.rrCat === 'formulas') ST.rrFmClosed = false;
+      saveState();
+      render(false);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+    if (t.closest('#rrFmToggle') && !t.closest('[data-open-drw]')) {
+      if (ST.rrCat === 'all') {
+        ST.rrFmClosed = !ST.rrFmClosed;
+        saveState();
+        render(false);
+      }
+      return;
+    }
+    if (t.closest('#rrCoverBtn')) {
+      ST.rrCover = !ST.rrCover;
+      rrRevealed.clear();
+      saveState();
+      render(false);
+      toast(ST.rrCover ? 'Answers covered · tap any row to reveal' : 'All answers revealed');
+      return;
+    }
+    if (t.closest('#rrRecoverBtn')) {
+      rrRevealed.clear();
+      render(false);
+      return;
+    }
+    if (t.closest('#rrHyBtn')) { ST.rrHyOnly = !ST.rrHyOnly; saveState(); render(false); return; }
+    if (t.closest('#rrUnchkBtn')) { ST.rrUnchecked = !ST.rrUnchecked; saveState(); render(false); return; }
+    if (t.closest('#rrSearchClr')) { ST.rrSearch = ''; saveState(); render(false); return; }
+    if (t.closest('#rrClearAllFltBtn')) {
+      ST.rrCat = 'all'; ST.rrSearch = ''; ST.rrHyOnly = false; ST.rrUnchecked = false;
+      saveState(); render(false);
+      return;
+    }
+    if (t.closest('#rrResetChecksBtn')) {
+      ST.rrChecked = {};
+      saveState();
+      render(false);
+      toast('Rapid Review checkmarks cleared');
+      return;
+    }
+    const rrSecChk = t.closest('[data-rr-sec-chk]');
+    if (rrSecChk) {
+      const sid = rrSecChk.dataset.rrSecChk;
+      const sec = (RR_DATA.sections || []).find(s => s.id === sid);
+      if (sec) {
+        ST.rrChecked = ST.rrChecked || {};
+        const items = (sec.items || []).filter(it => !ST.rrHyOnly || it.hy);
+        const allDone = items.every(it => ST.rrChecked[it.id]);
+        items.forEach(it => { if (allDone) delete ST.rrChecked[it.id]; else ST.rrChecked[it.id] = true; });
+        saveState();
+        render(false);
+      }
+      return;
+    }
+    const rrChk = t.closest('[data-rr-chk]');
+    if (rrChk) {
+      const id = rrChk.dataset.rrChk;
+      ST.rrChecked = ST.rrChecked || {};
+      if (ST.rrChecked[id]) delete ST.rrChecked[id];
+      else ST.rrChecked[id] = true;
+      saveState();
+      if (ST.rrUnchecked) {
+        render(false);
+      } else {
+        const row = rrChk.closest('.rr-row');
+        const on = !!ST.rrChecked[id];
+        if (row) row.classList.toggle('checked', on);
+        rrChk.setAttribute('aria-pressed', String(on));
+        updateRapidStatsDOM();
+      }
+      return;
+    }
+    const rrRev = t.closest('[data-rr-reveal]');
+    if (rrRev && ST.rrCover && !t.closest('.gl')) {
+      const id = rrRev.dataset.rrReveal;
+      if (rrRevealed.has(id)) rrRevealed.delete(id);
+      else rrRevealed.add(id);
+      const row = rrRev.closest('.rr-row');
+      if (row) row.classList.toggle('revealed', rrRevealed.has(id));
+      const rec = $('rrRecoverBtn');
+      if (rec) {
+        rec.textContent = `Re-cover (${rrRevealed.size})`;
+        rec.classList.toggle('hide', rrRevealed.size === 0);
+      }
+      return;
+    }
   });
 
   // Hold-to-reset pointer events
@@ -3173,6 +3515,12 @@
       clearTimeout(searchDeb);
       searchDeb = setTimeout(() => render(false), 110);
     }
+    if (e.target.id === 'rrSearchInput') {
+      ST.rrSearch = e.target.value;
+      saveState();
+      clearTimeout(searchDeb);
+      searchDeb = setTimeout(() => render(false), 90);
+    }
     if (e.target.id === 'qNoteInput') {
       const q = currentPool[ST.qbIdx];
       if (q) { ST.notes[q.id] = e.target.value; saveState(); }
@@ -3217,6 +3565,15 @@
       return;
     }
     if (e.target.closest('input, textarea, select')) return;
+    if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && ST.tab === 'rapid' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
+      ST.rrCover = !ST.rrCover;
+      rrRevealed.clear();
+      saveState();
+      render(false);
+      toast(ST.rrCover ? 'Answers covered · tap any row to reveal' : 'All answers revealed');
+      e.preventDefault();
+      return;
+    }
     if (e.key === '[' && ST.tab === 'lessons' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
       ST.railCollapsed = !ST.railCollapsed;
       saveState();
