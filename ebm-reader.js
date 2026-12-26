@@ -892,7 +892,7 @@
       <div class="es-row"><b>Mandatory Hurdles</b>${esc(er.hurdles)}</div>
     </div>` : '';
 
-    const sections = (l.deep_sections || []).map(s => `<article class="sec-card">
+    const sections = (l.deep_sections || []).map((s, idx) => `<article class="sec-card" id="sec-${l.id}-${idx}">
       <div class="sec-h-row">
         <h3 class="sec-h"><span class="sec-num">${esc(s.num || '')}</span>${esc(s.title)}</h3>
         ${s.cite ? `<span class="sec-cite">${esc(s.cite)}</span>` : ''}
@@ -902,6 +902,29 @@
       ${s.analogy ? `<div class="sec-analogy"><b>Analogy:</b> ${esc(s.analogy)}</div>` : ''}
       ${s.lecture_note ? `<div class="sec-lec"><b>Lecturer note:</b> ${linkGloss(esc(s.lecture_note))}</div>` : ''}
     </article>`).join('');
+
+    const coreIdeaBox = (cs.one_liner || cs.intuition) ? `<section class="callout zero core-idea" aria-label="Core idea">
+      <div class="callout-h">Core Idea</div>
+      ${cs.one_liner ? `<p class="ci-lead">${linkGloss(esc(cs.one_liner))}</p>` : ''}
+      ${cs.intuition ? `<p class="ci-sub">${linkGloss(esc(cs.intuition))}</p>` : ''}
+    </section>` : '';
+
+    const secJump = (l.deep_sections || []).length >= 3 ? `<nav class="sec-jump" aria-label="In this chapter">
+      <span class="sec-jump-lbl">In this chapter</span>
+      <div class="sec-jump-pills">${l.deep_sections.map((s, idx) => `<button type="button" class="sec-jump-btn" data-jump-sec="sec-${l.id}-${idx}"><b>${esc(s.num || (idx + 1))}</b> ${esc(s.title)}</button>`).join('')}</div>
+    </nav>` : '';
+
+    const qChecks = (l.quick_checks || []);
+    const quickCheckBox = qChecks.length ? `<section class="qcheck-card" aria-label="Quick check">
+      <div class="qcheck-head">
+        <div><span class="qcheck-eyebrow">Quick Check</span><span class="qcheck-sub">Tap each question to check your answer before practicing</span></div>
+        <button type="button" class="btn sm" data-qcheck-all="1">Show all</button>
+      </div>
+      <div class="qcheck-list">${qChecks.map((qc, qi) => `<button type="button" class="qcheck-item" data-qcheck-item="${qi}" aria-expanded="false">
+        <div class="qcheck-q"><span class="qcheck-num">Q${qi + 1}</span><span class="qcheck-qtxt">${esc(qc.q || '')}</span><span class="qcheck-caret" aria-hidden="true">▾</span></div>
+        <div class="qcheck-a">${linkGloss(esc(qc.a || ''))}</div>
+      </button>`).join('')}</div>
+    </section>` : '';
 
     const m77Box = (l.mdcu77_highlights && l.mdcu77_highlights.length) ? `<div class="callout m77">
       <div class="callout-h">MDCU 77 Past Exam Highlights</div>
@@ -956,13 +979,16 @@
         ${l.freq_chips && l.freq_chips.length ? `<div class="ch-chips">${l.freq_chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
 
+      ${coreIdeaBox}
       ${objBox}
       ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(cs.skip_note)}</div></div>` : ''}
+      ${secJump}
       ${sections}
       ${renderTables(cs.decision_tables)}
       ${m77Box}
       ${l.id === 14 ? renderCh14Extras() : ''}
       ${recap}
+      ${quickCheckBox}
 
       <div style="display:flex;justify-content:center;margin-top:20px">${readAction}</div>
       <div class="ch-foot-cta">
@@ -2867,6 +2893,7 @@
     $('drawerTitle').textContent = `Ch ${l.id} · ${l.title}`;
     const cs = l.crash_sheet || {};
     $('drawerBody').innerHTML = `
+      ${(cs.one_liner || cs.intuition) ? `<div class="callout zero core-idea" style="margin-bottom:12px"><div class="callout-h">Core Idea</div>${cs.one_liner ? `<p class="ci-lead">${linkGloss(esc(cs.one_liner))}</p>` : ''}${cs.intuition ? `<p class="ci-sub">${linkGloss(esc(cs.intuition))}</p>` : ''}</div>` : ''}
       ${(cs.formulas || []).length ? `<div class="formula-grid">${cs.formulas.map(f => `<div class="fm-card"><div class="fm-name">${esc(f.name)}</div><div class="fm-eq">${esc(f.eq || f.expr || '')}</div></div>`).join('')}</div>` : ''}
       ${(cs.must_remember || []).length ? `<div class="rc-box must" style="margin-bottom:10px"><h4>Must-Know</h4><ul>${cs.must_remember.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul></div>` : ''}
       ${(cs.traps || []).length ? `<div class="rc-box trap"><h4>Common Traps</h4><ul>${cs.traps.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul></div>` : ''}
@@ -3229,6 +3256,38 @@
       return;
     }
     if (t.closest('#mobTocBtn')) { openMobileToc(); return; }
+    const jumpSecBtn = t.closest('[data-jump-sec]');
+    if (jumpSecBtn) {
+      const targetEl = document.getElementById(jumpSecBtn.dataset.jumpSec);
+      if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const qCheckItem = t.closest('[data-qcheck-item]');
+    if (qCheckItem) {
+      const isOpen = qCheckItem.classList.toggle('open');
+      qCheckItem.setAttribute('aria-expanded', String(isOpen));
+      const card = qCheckItem.closest('.qcheck-card');
+      const allBtn = card && card.querySelector('[data-qcheck-all]');
+      if (allBtn) {
+        const items = [...card.querySelectorAll('.qcheck-item')];
+        allBtn.textContent = items.every(el => el.classList.contains('open')) ? 'Hide all' : 'Show all';
+      }
+      return;
+    }
+    const qCheckAll = t.closest('[data-qcheck-all]');
+    if (qCheckAll) {
+      const card = qCheckAll.closest('.qcheck-card');
+      if (card) {
+        const items = [...card.querySelectorAll('.qcheck-item')];
+        const openAll = !items.every(el => el.classList.contains('open'));
+        items.forEach(el => {
+          el.classList.toggle('open', openAll);
+          el.setAttribute('aria-expanded', String(openAll));
+        });
+        qCheckAll.textContent = openAll ? 'Hide all' : 'Show all';
+      }
+      return;
+    }
     const pickCh = t.closest('[data-pick-ch]');
     if (pickCh) {
       if(ST.tab==="lessons"&&ST.ch===Number(pickCh.dataset.pickCh)){closeModal();return}
