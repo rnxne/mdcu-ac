@@ -1425,6 +1425,7 @@ bottom: calc(var(--mob-nav-h) + var(--quiz-ftr-h) + 8px + env(safe-area-inset-bo
 .section-link[aria-current=true],.section-link:hover,.section-jump:hover{background:var(--accent-soft);color:var(--accent)}
 .section-link[aria-current=true]{font-weight:650;box-shadow:inset 3px 0 var(--accent)}
 @media print{.section-jump{display:none}}
+@media(max-width:860px){.section-jump{bottom:calc(var(--mob-nav-h) + 52px + env(safe-area-inset-bottom,0px));right:10px}}
 </style>
 </head>
 <body ontouchstart="">
@@ -2248,6 +2249,8 @@ bottom: calc(var(--mob-nav-h) + var(--quiz-ftr-h) + 8px + env(safe-area-inset-bo
       let current=0;
       const rows=heads.map((h,i)=>{
         if(h.getBoundingClientRect().top<=top+48)current=i;
+        const num=h.querySelector('.sec-num');
+        if(num)return num.textContent+' · '+h.textContent.slice(num.textContent.length).trim();
         return i?h.innerText.trim().replace(/\s+/g,' '):'Chapter overview';
       });
       if(pane.scrollHeight-pane.scrollTop-pane.clientHeight<2)current=heads.length-1;
