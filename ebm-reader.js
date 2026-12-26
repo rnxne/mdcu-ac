@@ -1285,7 +1285,7 @@
         <div class="kpi"><div class="k">Answered</div><div class="v">${rollHTML(String(done))}<small>/ ${total}</small></div><div class="s">${Math.round((done / total) * 100)}% of full bank</div></div>
         <div class="kpi"><div class="k">Accuracy</div><div class="v" style="color:${done ? (acc >= 70 ? 'var(--ok)' : (acc < 50 ? 'var(--no)' : 'var(--ink)')) : 'var(--muted)'}">${done ? rollHTML(acc + '%') : '—'}</div><div class="s">${cor} correct · ${done - cor} missed</div></div>
         <div class="kpi"><div class="k">Chapters Read</div><div class="v">${rollHTML(String(readCnt))}<small>/ ${DATA.lessons.length}</small></div><div class="s">${Math.round((readCnt / DATA.lessons.length) * 100)}% course progress</div></div>
-        <div class="kpi"><div class="k">Countdown</div><div class="v" style="font-size:19px">${esc(examCountdown())}</div><div class="s">Mon 28 Dec · 09:00–11:30</div></div>
+        <div class="kpi"><div class="k">Countdown</div><div class="v" style="font-size:19px">${examCountdownPillHTML()}</div><div class="s">Mon 28 Dec · 09:00–11:30</div></div>
       </div>
 
       <div class="hm-panel">
