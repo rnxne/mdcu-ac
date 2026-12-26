@@ -1575,7 +1575,7 @@
       const chObj = getLesson(q.ch);
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
       const manualSet = openOpts[q.id] || null;
-      const allOpenNow = isSolved ? (manualSet ? optKeys.every(k => manualSet.has(k)) : true) : false;
+      const allOpenNow = isSolved ? (manualSet ? optKeys.every(k => manualSet.has(k)) : false) : false;
 
       const optsHTML = optKeys.map(k => {
         const isCorrect = k === q.answer;
@@ -1588,7 +1588,7 @@
         let rs = '';
         if (isSolved) {
           cls += ' done';
-          open = manualSet ? manualSet.has(k) : true;
+          open = manualSet ? manualSet.has(k) : false;
           if (isCorrect) { cls += ' correct'; badge = 'Correct'; rs = '✓'; }
           else if (isChosen) { cls += ' wrong'; badge = 'Your pick'; rs = '✗'; }
           else { badge = 'Incorrect'; }
@@ -1631,10 +1631,14 @@
         ${isSolved ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>` : ''}
       </div>`;
 
+      const verdictTxt = chosen === q.answer
+        ? `✓ Correct · Answer ${esc(q.answer)}`
+        : (chosen ? `✗ Incorrect · Answer is ${esc(q.answer)}` : `Showing answer: ${esc(q.answer)}`);
+      const verdictCls = chosen === q.answer ? 'ok' : (chosen ? 'no' : '');
       const expHTML = isSolved ? `<div class="exp-box">
         <div class="exp-card">
           <div class="exp-card-head">
-            <span style="font-size:13px;font-weight:740;color:var(--ink)">Explanation · Answer ${esc(q.answer)}</span>
+            <span class="exp-verdict${verdictCls ? ' ' + verdictCls : ''}">${verdictTxt}</span>
             <div style="display:flex;gap:6px">
               <button type="button" class="btn sm" data-open-drw="${q.ch}">Ch ${q.ch} recap</button>
               <button type="button" class="btn sm" id="retryOneBtn">↺ Try again</button>
@@ -1829,7 +1833,7 @@
     if (isSolved) {
       // Smoothly toggle that individual option's explanation drawer!
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
-      if (!openOpts[q.id]) openOpts[q.id] = new Set(optKeys);
+      if (!openOpts[q.id]) openOpts[q.id] = new Set();
       const set = openOpts[q.id];
       if (set.has(letter)) set.delete(letter);
       else set.add(letter);
@@ -2744,7 +2748,7 @@
       const q = currentPool[ST.qbIdx];
       if (!q) return;
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
-      const curSet = openOpts[q.id] || new Set(optKeys);
+      const curSet = openOpts[q.id] || new Set();
       const allOpen = optKeys.every(k => curSet.has(k));
       openOpts[q.id] = allOpen ? new Set() : new Set(optKeys);
       optKeys.forEach(k => {
