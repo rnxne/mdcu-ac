@@ -950,11 +950,13 @@
 
   function renderLessons(animate) {
     const l = getLesson(ST.ch);
-    const doneCnt = DATA.lessons.filter(x => ST.readChs[x.id]).length;
-    const pct = Math.round((doneCnt / DATA.lessons.length) * 100);
+    const scopeLessons = ST.fastOnly ? DATA.lessons.filter(x => CORE_FAST_CHS.has(x.id)) : DATA.lessons;
+    const doneCnt = scopeLessons.filter(x => ST.readChs[x.id]).length;
+    const pct = Math.round((doneCnt / scopeLessons.length) * 100);
     const lesRem = tabTimes(ST.fastOnly).lesRem;
     const lesEstTxt = lesRem > 0 ? `${fmtDur(lesRem)} left` : 'All read';
     const lesEstTitle = ST.fastOnly ? 'Estimated reading time remaining (high-yield chapters)' : 'Estimated reading time remaining';
+    const hyTag = ST.fastOnly ? ' · High-yield' : '';
     const collapsed = !!ST.railCollapsed;
     const root = $('viewRoot');
     root.innerHTML = `<div class="lessons-layout${animate ? ' view-enter' : ''}${collapsed ? ' rail-collapsed' : ''}" id="lessonsLayout">
@@ -962,9 +964,9 @@
         <div class="rail-full" id="railFull" aria-hidden="${collapsed}">
           <div class="rail-head">
             <div class="rail-title-row">
-              <span class="rail-title">Chapters (0–14)</span>
+              <span class="rail-title">${ST.fastOnly ? 'High-yield chapters' : 'Chapters (0–14)'}</span>
               <div class="rail-title-actions">
-                <span class="rail-prog">${doneCnt}/${DATA.lessons.length} (${pct}%)</span>
+                <span class="rail-prog">${doneCnt}/${scopeLessons.length} (${pct}%)</span>
                 <button type="button" class="rail-collapse-btn" id="railCollapseBtn" title="Collapse sidebar ([)" aria-label="Collapse sidebar">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/><path d="M15 9l-3 3 3 3"/></svg>
                 </button>
@@ -972,20 +974,21 @@
             </div>
             <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
             <div class="rail-sub-row">
-              <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'All 15 chapters'}</button>
+              <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? `High-yield only (${scopeLessons.length} ch)` : `All ${DATA.lessons.length} chapters`}</button>
               <span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span>
             </div>
           </div>
           <div class="rail-list">${railListHTML()}</div>
         </div>
-        <button type="button" class="rail-mini" id="railExpandBtn" title="Show chapters ([) · Ch ${l.id}: ${esc(l.title)} · ${lesEstTxt}" aria-label="Show chapters sidebar" aria-hidden="${!collapsed}">
+        <button type="button" class="rail-mini${ST.fastOnly ? ' hy-on' : ''}" id="railExpandBtn" title="Show chapters ([)${hyTag} · Ch ${l.id}: ${esc(l.title)} · ${lesEstTxt}" aria-label="Show chapters sidebar" aria-hidden="${!collapsed}">
           <span class="rail-mini-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/><path d="M13 9l3 3-3 3"/></svg>
           </span>
+          ${ST.fastOnly ? `<span class="rail-mini-hy">High-yield</span>` : ''}
           <span class="rail-mini-lbl">Ch ${l.id} · ${esc(l.title)}</span>
           <span class="rail-mini-meta">
             <span class="rail-mini-est">${lesEstTxt}</span>
-            <span class="rail-mini-prog">${doneCnt}/${DATA.lessons.length}</span>
+            <span class="rail-mini-prog">${doneCnt}/${scopeLessons.length}</span>
           </span>
         </button>
       </aside>
@@ -994,7 +997,7 @@
         <div class="lesson-inner">
           <button type="button" class="mob-toc-bar" id="mobTocBtn">
             <span>☰ Ch ${l.id} · ${esc(l.title)}</span>
-            <span class="chip accent">${doneCnt}/${DATA.lessons.length}</span>
+            <span class="chip accent">${ST.fastOnly ? `HY · ${doneCnt}/${scopeLessons.length}` : `${doneCnt}/${scopeLessons.length}`}</span>
           </button>
           ${buildLessonBodyHTML(l)}
         </div>
@@ -1250,7 +1253,7 @@
           </button>
           <button type="button" class="mock-opt" data-start-mock="past">
             <b>Past Exams Only</b>
-            <span>50 questions sampled purely from verified MDCU 72–77 recalls (132-item pool).</span>
+            <span>50 questions sampled purely from verified MDCU 72–77 recalls (${DATA.qbank.filter(q => q.source_type === 'past').length}-item pool).</span>
             <span class="mtag">50 Q · 90 min</span>
           </button>
           <button type="button" class="mock-opt" data-start-mock="sprint">
@@ -2764,15 +2767,17 @@
         btn.setAttribute('aria-pressed',String(done));
         btn.textContent=done?'✓ Completed':'Mark as read';
       });
-      const count=DATA.lessons.filter(l=>ST.readChs[l.id]).length;
-      const summary=count+'/'+DATA.lessons.length, percent=Math.round(100*count/DATA.lessons.length)+'%';
+      const scopeLessons=ST.fastOnly?DATA.lessons.filter(l=>CORE_FAST_CHS.has(l.id)):DATA.lessons;
+      const count=scopeLessons.filter(l=>ST.readChs[l.id]).length;
+      const summary=count+'/'+scopeLessons.length, percent=Math.round(100*count/scopeLessons.length)+'%';
       const lesRemNow=tabTimes(ST.fastOnly).lesRem;
       const lesEst=lesRemNow>0?fmtDur(lesRemNow)+' left':'All read';
-      document.querySelectorAll('.rail-mini-prog,#mobTocBtn .chip').forEach(el=>el.textContent=summary);
+      document.querySelectorAll('.rail-mini-prog').forEach(el=>el.textContent=summary);
+      document.querySelectorAll('#mobTocBtn .chip').forEach(el=>el.textContent=ST.fastOnly?'HY · '+summary:summary);
       document.querySelectorAll('.rail-est,.rail-mini-est').forEach(el=>el.textContent=lesEst);
       document.querySelectorAll('[data-les-est]').forEach(el=>{el.innerHTML=`<span class="pdot"></span>${lesEst}`;});
       const miniBtn=$('railExpandBtn');
-      if(miniBtn){const curL=getLesson(ST.ch);miniBtn.title=`Show chapters ([) · Ch ${curL.id}: ${curL.title} · ${lesEst}`;}
+      if(miniBtn){const curL=getLesson(ST.ch);miniBtn.title=`Show chapters ([)${ST.fastOnly?' · High-yield':''} · Ch ${curL.id}: ${curL.title} · ${lesEst}`;}
       document.querySelectorAll('.rail-prog').forEach(el=>el.textContent=summary+' ('+percent+')');
       document.querySelectorAll('#chRail .prog-fill').forEach(el=>el.style.width=percent);
       document.querySelectorAll('.rail-item[data-pick-ch="'+id+'"]').forEach(el=>{
