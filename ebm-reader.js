@@ -74,6 +74,8 @@
       grpFilter: 'ALL',
       qaDayFilter: 'ALL',
       // QBank filters (Friend's flow)
+      qbView: 'hub',        // hub | active
+      qbSummaryOpen: false,
       qbCat: 'all',         // all | basics | therapy | obs | econ
       qbMode: 'study',      // study | saved | wrong | mock | progress
       qbSearch: '',
@@ -101,6 +103,7 @@
       hints: {},
       mock: null,           // { mode, ids, ans, idx, endAt, pausedLeft, paused, done }
       // CRQ
+      crqView: 'hub',       // hub | active
       crqScope: 'all',      // all | past | pred | fw
       crqId: 'CRQ1',
       crqDrafts: {}, crqOpen: {},
@@ -154,7 +157,7 @@
   let lastTriedKey = null;
   let retrying = {};      // qid -> true while still guessing in Retry mode (first wrong pick already saved in ST.ans)
   let autoNextTimer = null;
-  let setSummaryOpen = false;
+  let setSummaryOpen = !!ST.qbSummaryOpen;
   let rrRevealed = new Set();
   const RR_DATA = DATA.rapid_review || { formulas_cutoffs: [], sections: [] };
   const RR_ALL = (RR_DATA.sections || []).flatMap(s => (s.items || []).map(it => Object.assign({ secId: s.id, secTitle: s.title }, it)));
@@ -551,7 +554,7 @@
   function updateNavUI() {
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === ST.tab));
     const ftr = $('quizFtr');
-    const showFtr = ST.tab === 'sba' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
+    const showFtr = ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
     ftr.classList.toggle('hide', !showFtr);
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
     if ($('navSbaCount')) $('navSbaCount').textContent = DATA.qbank.length;
@@ -561,7 +564,7 @@
   }
 
   const positions=new Map();
-  function pageKey(){return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?'C'+ST.crqId+ST.crqScope:ST.tab==='rapid'?'RR'+ST.rrCat:'Q'+ST.qbMode+ST.qbIdx+ST.qbCat}
+  function pageKey(){return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
   function bookmark(){
     const el=$('lessonPane')||$('viewRoot');
     const list=document.querySelector('.rail-list');
@@ -717,6 +720,9 @@
     $('viewRoot').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchTab(b.dataset.go));
     $('viewRoot').querySelectorAll('[data-mode-link]').forEach(b=>b.onclick=()=>{
       const mode=b.dataset.modeLink;
+      setSummaryOpen = false;
+      ST.qbSummaryOpen = false;
+      ST.qbView = 'active';
       ST.qbMode=mode;
       if(mode==='saved'||mode==='wrong')resetFiltersOnly();
       switchTab('sba');
@@ -735,7 +741,7 @@
 
   function switchTab(tab) {
     clearTimeout(autoNextTimer);
-    if (tab !== 'sba') { setSummaryOpen = false; retrying = {}; clearTimeout(setSummaryPrintTimer); }
+    if (tab !== 'sba') { retrying = {}; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
     bookmark(); ST.tab = tab;
     saveState(); render(true); resume();
@@ -1432,9 +1438,151 @@
     clearTimeout(autoNextTimer);
     retrying = {};
     setSummaryOpen = true;
+    ST.qbSummaryOpen = true;
+    ST.qbView = 'active';
+    saveState();
     render(false);
     const vr = $('viewRoot');
     if (vr) vr.scrollTop = 0;
+  }
+
+  function clearSetSummary() {
+    setSummaryOpen = false;
+    ST.qbSummaryOpen = false;
+    clearTimeout(setSummaryPrintTimer);
+  }
+
+  function renderQBankHub(animate) {
+    const root = $('viewRoot');
+    const qbank = DATA.qbank;
+    const pastAll = qbank.filter(q => q.source_type === 'past');
+    const newAll = qbank.filter(q => q.source_type === 'new');
+    const predAll = qbank.filter(q => q.source_type === 'extra_pred');
+    const hyAll = qbank.filter(q => q.yield === 'high');
+    const unansAll = qbank.filter(q => !ST.ans[q.id]);
+    const savedCnt = qbank.filter(q => ST.saved[q.id]).length;
+    const wrongCnt = qbank.filter(q => ST.wrongEver[q.id]).length;
+    const totalAns = qbank.filter(q => ST.ans[q.id]).length;
+    const totalCor = qbank.filter(q => ST.ans[q.id] === q.answer).length;
+    const totalPct = totalAns ? Math.round((totalCor / totalAns) * 100) : null;
+    const qbRem = tabTimes().qbRem;
+
+    // Active set summary for resume card
+    const pool = computePool();
+    const poolDone = pool.filter(q => ST.ans[q.id]).length;
+    const poolOk = pool.filter(q => ST.ans[q.id] === q.answer).length;
+    const hasCustomSet = activeFilterCount() > 0 || ST.qbCat !== 'all' || ST.qbMode !== 'study';
+    const isMockRunning = ST.mock && !ST.mock.done;
+    const resumeLbl = isMockRunning
+      ? 'Resume mock exam'
+      : (poolDone > 0 && poolDone < pool.length ? 'Continue set' : (poolDone === pool.length && pool.length > 0 ? 'Review finished set' : 'Start studying'));
+    const resumeTitle = isMockRunning
+      ? `${Object.keys(ST.mock.ans).length} / ${ST.mock.ids.length} answered`
+      : currentSetTitle();
+    const resumeMeta = isMockRunning
+      ? `${ST.mock.paused ? 'Paused' : 'In progress'} · Timed simulator`
+      : `${poolDone}/${pool.length} answered${poolDone ? ` · ${Math.round((poolOk / poolDone) * 100)}% accuracy` : ''}${hasCustomSet ? ' · Active filters' : ''}`;
+    const resumePct = isMockRunning
+      ? (ST.mock.ids.length ? Math.round((Object.keys(ST.mock.ans).length / ST.mock.ids.length) * 100) : 0)
+      : (pool.length ? Math.round((poolDone / pool.length) * 100) : 0);
+
+    const catCards = TOPIC_CATS.filter(c => c.id !== 'all').map(c => {
+      const list = qbank.filter(q => c.chs.has(q.ch));
+      const done = list.filter(q => ST.ans[q.id]).length;
+      const ok = list.filter(q => ST.ans[q.id] === q.answer).length;
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+      const acc = done ? Math.round((ok / done) * 100) : null;
+      const remMins = (list.length - done) * 1.5;
+      const chRange = [...c.chs];
+      return `<button type="button" class="hub-card" data-qb-launch="cat:${c.id}">
+        <div class="hub-card-top">
+          <span class="hub-dot-lbl"><i class="cdot" style="background:${c.color}"></i>${esc(c.label)}</span>
+          <span class="hub-card-ch">Ch ${chRange[0]}–${chRange[chRange.length - 1]}</span>
+        </div>
+        <div class="hub-card-nums">
+          <b class="tnum">${done}<small> / ${list.length}</small></b>
+          <span class="hub-card-acc${acc !== null ? (acc >= 70 ? ' ok' : (acc < 50 ? ' no' : '')) : ''}">${acc !== null ? `${acc}% acc` : (remMins > 0 ? 'Not started' : 'Done')}</span>
+        </div>
+        <span class="hub-track"><i style="width:${pct}%;background:${c.color}"></i></span>
+        <div class="hub-card-sub">${remMins > 0 ? `Est. ${fmtDur(remMins)} left` : 'All questions answered'}</div>
+      </button>`;
+    }).join('');
+
+    const quickSets = [
+      { id: 'past', label: 'Past exams 72–77', cnt: pastAll.length, done: pastAll.filter(q => ST.ans[q.id]).length, tone: 'var(--no)' },
+      { id: 'high', label: 'High-yield only', cnt: hyAll.length, done: hyAll.filter(q => ST.ans[q.id]).length, tone: 'var(--warn)' },
+      { id: 'pred', label: 'Predicted 2569', cnt: predAll.length, done: predAll.filter(q => ST.ans[q.id]).length, tone: 'var(--accent)' },
+      { id: 'unans', label: 'Unanswered queue', cnt: unansAll.length, done: 0, tone: 'var(--ok)' },
+      { id: 'shuffle', label: 'Shuffle all 285', cnt: qbank.length, done: totalAns, tone: 'var(--ink-2)' }
+    ].map(s => `<button type="button" class="hub-qset" data-qb-launch="quick:${s.id}">
+      <span class="cdot" style="background:${s.tone}"></span>
+      <span class="hub-qset-t">${esc(s.label)}</span>
+      <span class="hub-qset-n tnum">${s.id === 'unans' ? s.cnt : `${s.done}/${s.cnt}`}</span>
+    </button>`).join('');
+
+    const chTiles = DATA.lessons.filter(l => l.id > 0).map(l => {
+      const list = qbank.filter(q => q.ch === l.id);
+      const done = list.filter(q => ST.ans[q.id]).length;
+      const ok = list.filter(q => ST.ans[q.id] === q.answer).length;
+      const acc = done ? Math.round((ok / done) * 100) : null;
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+      return `<button type="button" class="hub-ch" data-qb-launch="ch:${l.id}">
+        <div class="hub-ch-top">
+          <span class="hub-ch-num">Ch ${l.id}</span>
+          <span class="hub-ch-cnt tnum">${done}/${list.length}${acc !== null ? ` · ${acc}%` : ''}</span>
+        </div>
+        <div class="hub-ch-title">${esc(l.title)}</div>
+        <span class="hub-track sm"><i style="width:${pct}%"></i></span>
+      </button>`;
+    }).join('');
+
+    root.innerHTML = `<div class="hub-wrap${animate ? ' view-enter' : ''}">
+      <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="hub-head">
+        <div>
+          <h1>Question Bank</h1>
+          <p class="hub-sub">${qbank.length} MCQs · ${pastAll.length} past (MDCU 72–77) · ${newAll.length} new · ${predAll.length} predicted</p>
+        </div>
+        <div class="hub-head-r">
+          ${examCountdownPillHTML()}
+          <span class="hero-pill"><span class="pdot"></span>${totalAns}/${qbank.length} done${totalPct !== null ? ` · ${totalPct}%` : ''}${qbRem > 0 ? ` · ${fmtDur(qbRem)} left` : ''}</span>
+        </div>
+      </div>
+
+      <button type="button" class="hub-resume" data-qb-launch="${isMockRunning ? 'mode:mock' : 'resume'}">
+        <div class="hub-resume-l">
+          <span class="hub-eyebrow">${esc(resumeLbl)}</span>
+          <div class="hub-resume-t">${esc(resumeTitle)}</div>
+          <div class="hub-resume-m">${esc(resumeMeta)}</div>
+          <span class="hub-track lg"><i style="width:${resumePct}%"></i></span>
+        </div>
+        <span class="hub-arrow" aria-hidden="true">→</span>
+      </button>
+
+      <div class="hub-modes">
+        <button type="button" class="hub-mode" data-qb-launch="mode:study"><span class="hub-mode-t">Custom study</span><span class="hub-mode-n tnum">Filters &amp; search</span></button>
+        <button type="button" class="hub-mode" data-qb-launch="mode:mock"><span class="hub-mode-t">Mock exam</span><span class="hub-mode-n tnum">${isMockRunning ? 'In progress' : (ST.mock && ST.mock.done ? 'View last score' : '50 Q · 90 min')}</span></button>
+        <button type="button" class="hub-mode" data-qb-launch="mode:saved"><span class="hub-mode-t">Saved</span><span class="hub-mode-n tnum">${savedCnt} question${savedCnt === 1 ? '' : 's'}</span></button>
+        <button type="button" class="hub-mode" data-qb-launch="mode:wrong"><span class="hub-mode-t">Wrong queue</span><span class="hub-mode-n tnum">${wrongCnt} missed</span></button>
+        <button type="button" class="hub-mode" data-qb-launch="mode:progress"><span class="hub-mode-t">Chapter stats</span><span class="hub-mode-n tnum">Heatmap &amp; ToS</span></button>
+      </div>
+
+      <section class="hub-sec">
+        <div class="hub-sec-h"><h2>By Topic</h2><span>Pick a track to start immediately</span></div>
+        <div class="hub-grid-4">${catCards}</div>
+      </section>
+
+      <section class="hub-sec">
+        <div class="hub-sec-h"><h2>Quick Sets</h2><span>One-tap exam drills</span></div>
+        <div class="hub-qsets">${quickSets}</div>
+      </section>
+
+      <section class="hub-sec">
+        <div class="hub-sec-h"><h2>By Chapter</h2><span>Chapters 1–14</span></div>
+        <div class="hub-ch-grid">${chTiles}</div>
+      </section>
+    </div>`;
+    updateNavUI();
   }
 
   function renderSetSummaryHTML(pool) {
@@ -1524,6 +1672,10 @@
   }
 
   function renderSba(animate) {
+    if (ST.qbView === 'hub' && !setSummaryOpen) {
+      renderQBankHub(animate);
+      return;
+    }
     const root = $('viewRoot');
     const pastCnt = DATA.qbank.filter(q => q.source_type === 'past').length;
     const newCnt = DATA.qbank.filter(q => q.source_type === 'new').length;
@@ -1539,6 +1691,7 @@
     const qbEstTxt = tabTimes().qbRem > 0 ? ` · ${fmtDur(tabTimes().qbRem)} left` : '';
     const heroHTML = isWorkspaceMode ? `<div class="qb-slim-hdr">
       <div class="qb-slim-l">
+        <button type="button" class="hub-back-btn" id="qbToHubBtn" title="Back to QBank overview">‹ Overview</button>
         <h1>EBM Question Bank</h1>
         <span class="qb-slim-sub">${DATA.qbank.length} MCQs · ${pastCnt} past · ${newCnt} new · ${predCnt} pred</span>
       </div>
@@ -1550,7 +1703,7 @@
       <div class="hero-left">
         <div class="hero-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
         <div>
-          <h1>EBM Question Bank</h1>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="hub-back-btn" id="qbToHubBtn" title="Back to QBank overview">‹ Overview</button><h1 style="margin:0">EBM Question Bank</h1></div>
           <p>${DATA.qbank.length} MCQs (${pastCnt} past exam MDCU 72–77 + ${newCnt} new + ${predCnt} predicted) · ${DATA.crqs.length} CRQs</p>
         </div>
       </div>
@@ -1713,7 +1866,7 @@
     const q = currentPool[idx];
 
     if (!q) {
-      setSummaryOpen = false;
+      clearSetSummary();
       workspaceHTML = `<div class="empty-state">
         <h3>No matching questions</h3>
         <p>${ST.qbMode === 'saved' ? 'You have not saved any questions yet. Star a question while studying to collect it here.' : (ST.qbMode === 'wrong' ? 'Clean slate! Missed questions will automatically appear here for review.' : 'Try adjusting your search or clearing the active filters.')}</p>
@@ -2076,7 +2229,7 @@
   }
 
   function resetFiltersOnly() {
-    setSummaryOpen = false;
+    clearSetSummary();
     ST.qbCat = 'all';
     ST.qbSearch = '';
     ST.qbSource = 'all';
@@ -2202,7 +2355,102 @@
     return '<div class="paperLinks">'+(papers[id]||[]).map(([label,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`).join('')+'</div>';
   }
 
+  function renderCrqHub(animate) {
+    const root = $('viewRoot');
+    const allCrqs = DATA.crqs;
+    const pastCrqs = allCrqs.filter(c => c.source_type === 'past');
+    const predCrqs = allCrqs.filter(c => c.source_type === 'extra_pred');
+    const allParts = allCrqs.flatMap(c => (c.subs || []).map(s => `${c.id}:${s.label}`));
+    const writtenAll = allParts.filter(k => ST.crqDrafts[k]?.trim()).length;
+    const completedSets = allCrqs.filter(c => (c.subs || []).length && c.subs.every(s => ST.crqDrafts[`${c.id}:${s.label}`]?.trim())).length;
+    const crqRem = tabTimes().crqRem;
+
+    let scopeList = allCrqs.slice();
+    if (ST.crqScope === 'past') scopeList = pastCrqs;
+    else if (ST.crqScope === 'pred') scopeList = predCrqs;
+
+    const resumeCrq = allCrqs.find(c => c.id === ST.crqId)
+      || allCrqs.find(c => (c.subs || []).some(s => !ST.crqDrafts[`${c.id}:${s.label}`]?.trim()))
+      || allCrqs[0];
+    const rSubs = resumeCrq ? (resumeCrq.subs || []) : [];
+    const rDone = resumeCrq ? rSubs.filter(s => ST.crqDrafts[`${resumeCrq.id}:${s.label}`]?.trim()).length : 0;
+    const rRem = Math.max(0, rSubs.length - rDone) * 4;
+    const rPct = rSubs.length ? Math.round((rDone / rSubs.length) * 100) : 0;
+
+    const scopeBar = `<div class="crq-top-bar">
+      <div class="cat-strip">
+        <button type="button" class="cat-pill${ST.crqScope === 'all' || ST.crqScope === 'fw' ? ' on' : ''}" data-crq-hub-scope="all"><span class="cdot" style="background:var(--accent)"></span><span>All CRQs</span><span class="ccnt">${allCrqs.length}</span></button>
+        <button type="button" class="cat-pill${ST.crqScope === 'past' ? ' on' : ''}" data-crq-hub-scope="past"><span class="cdot" style="background:var(--no)"></span><span>Past exams 72–77</span><span class="ccnt">${pastCrqs.length}</span></button>
+        <button type="button" class="cat-pill${ST.crqScope === 'pred' ? ' on' : ''}" data-crq-hub-scope="pred"><span class="cdot" style="background:var(--warn)"></span><span>Predicted 2569</span><span class="ccnt">${predCrqs.length}</span></button>
+        <button type="button" class="cat-pill" data-crq-open-fw="1"><span class="cdot" style="background:var(--ok)"></span><span>6 Answer Frameworks</span></button>
+      </div>
+    </div>`;
+
+    const cardsHTML = scopeList.map(c => {
+      const subs = c.subs || [];
+      const done = subs.filter(s => ST.crqDrafts[`${c.id}:${s.label}`]?.trim()).length;
+      const pct = subs.length ? Math.round((done / subs.length) * 100) : 0;
+      const rem = (subs.length - done) * 4;
+      const statusCls = done === 0 ? '' : (done === subs.length ? ' ok' : ' warn');
+      const statusTxt = done === 0 ? 'Not started' : (done === subs.length ? 'Complete' : 'In progress');
+      return `<button type="button" class="hub-crq-card" data-crq-launch="${esc(c.id)}">
+        <div class="hub-crq-top">
+          <div class="hub-crq-tags">
+            <span class="chip ${c.source_type === 'past' ? 'past' : 'extra'}">${esc(crqBadgeText(c))}</span>
+            <span class="chip">Ch ${c.ch}</span>
+            ${c.points_total ? `<span class="chip">${c.points_total} pts</span>` : ''}
+          </div>
+          <span class="hub-crq-stat${statusCls}">${statusTxt}</span>
+        </div>
+        <div class="hub-crq-title">${esc(c.id)} · ${esc(c.title)}</div>
+        <div class="hub-crq-foot">
+          <span class="hub-track"><i style="width:${pct}%"></i></span>
+          <span class="hub-crq-meta tnum">${done}/${subs.length} parts · ${rem > 0 ? `${fmtDur(rem)} left` : 'Done'}</span>
+        </div>
+      </button>`;
+    }).join('');
+
+    root.innerHTML = `<div class="hub-wrap hub-crq-wrap${animate ? ' view-enter' : ''}">
+      <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="hub-head">
+        <div>
+          <h1>CRQ Practice</h1>
+          <p class="hub-sub">${allCrqs.length} written sets · ${allParts.length} sub-parts · ${pastCrqs.length} past (MDCU 72–77) · ${predCrqs.length} predicted</p>
+        </div>
+        <div class="hub-head-r">
+          ${examCountdownPillHTML()}
+          <span class="hero-pill"><span class="pdot"></span>${completedSets}/${allCrqs.length} sets · ${writtenAll}/${allParts.length} parts${crqRem > 0 ? ` · ${fmtDur(crqRem)} left` : ''}</span>
+        </div>
+      </div>
+
+      ${resumeCrq ? `<button type="button" class="hub-resume" data-crq-launch="${esc(resumeCrq.id)}">
+        <div class="hub-resume-l">
+          <span class="hub-eyebrow">${rDone > 0 && rDone < rSubs.length ? 'Continue drafting' : (rDone === rSubs.length && rSubs.length ? 'Review completed set' : 'Start drafting')} · ${esc(resumeCrq.id)}</span>
+          <div class="hub-resume-t">${esc(resumeCrq.title)}</div>
+          <div class="hub-resume-m">${rDone}/${rSubs.length} parts drafted${rRem > 0 ? ` · Est. ${fmtDur(rRem)} left` : ' · Complete'} · Ch ${resumeCrq.ch}</div>
+          <span class="hub-track lg"><i style="width:${rPct}%"></i></span>
+        </div>
+        <span class="hub-arrow" aria-hidden="true">→</span>
+      </button>` : ''}
+
+      <button type="button" class="hub-fw-banner" data-crq-open-fw="1">
+        <div>
+          <b>6 Answer Frameworks</b>
+          <span>Structured step-by-step golden templates for appraisal, search, prognosis, SR/MA, and HTA questions</span>
+        </div>
+        <span class="hub-fw-go">Open templates ›</span>
+      </button>
+
+      ${scopeBar}
+      <div class="hub-crq-grid">${cardsHTML}</div>
+    </div>`;
+  }
+
   function renderCrq(animate) {
+    if (ST.crqView === 'hub') {
+      renderCrqHub(animate);
+      return;
+    }
     const root = $('viewRoot');
     const pastCnt = DATA.crqs.filter(c => c.source_type === 'past').length;
     const predCnt = DATA.crqs.filter(c => c.source_type === 'extra_pred').length;
@@ -2210,6 +2458,7 @@
     const crqRem = tabTimes().crqRem;
     const pills = `<div class="crq-top-bar">
       <div class="cat-strip">
+        <button type="button" class="hub-back-btn" id="crqToHubBtn" title="Back to CRQ overview">‹ Overview</button>
         <button type="button" class="cat-pill${ST.crqScope === 'all' ? ' on' : ''}" data-crq-scope="all"><span class="cdot" style="background:var(--accent)"></span><span>All CRQs</span><span class="ccnt">${DATA.crqs.length}</span></button>
         <button type="button" class="cat-pill${ST.crqScope === 'past' ? ' on' : ''}" data-crq-scope="past"><span class="cdot" style="background:var(--no)"></span><span>Past exams 72–77</span><span class="ccnt">${pastCnt}</span></button>
         <button type="button" class="cat-pill${ST.crqScope === 'pred' ? ' on' : ''}" data-crq-scope="pred"><span class="cdot" style="background:var(--warn)"></span><span>Predicted 2569</span><span class="ccnt">${predCnt}</span></button>
@@ -2296,7 +2545,7 @@
   }
 
   /* ============================================================
-     TAB 4: RAPID REVIEW (USMLE First Aid Association Sheet)
+     TAB 4: RAPID REVIEW (High-Yield Association Sheet)
      ============================================================ */
   function updateRapidStatsDOM() {
     const chk = ST.rrChecked || {};
@@ -2458,7 +2707,7 @@
       <div class="rr-head">
         <div>
           <h1>Rapid Review</h1>
-          <p class="rr-sub">First Aid USMLE-style keyword associations &amp; master cutoffs · Scan trigger words → lock in the exam answer</p>
+          <p class="rr-sub">High-yield keyword associations &amp; master cutoffs · Scan trigger words → lock in the answer</p>
         </div>
         <div class="rr-head-r">
           ${examCountdownPillHTML()}
@@ -3023,6 +3272,7 @@
       bookmark();
       resetFiltersOnly();
       ST.tab = 'sba';
+      ST.qbView = 'active';
       ST.qbMode = 'study';
       ST.qbCh = String(goSbaCh.dataset.goSbaCh);
       saveState();
@@ -3033,6 +3283,7 @@
       bookmark();
       resetFiltersOnly();
       ST.tab = 'sba';
+      ST.qbView = 'active';
       ST.qbMode = 'study';
       ST.qbSource = 'past';
       saveState();
@@ -3044,10 +3295,68 @@
     const qaDay = t.closest('[data-qa-day]');
     if (qaDay) { ST.qaDayFilter = qaDay.dataset.qaDay; saveState(); render(false); return; }
 
+    // QBank Hub actions
+    if (t.closest('#qbToHubBtn')) {
+      clearSetSummary();
+      clearTimeout(autoNextTimer);
+      clearInterval(mockTick);
+      ST.qbView = 'hub';
+      saveState();
+      render(true);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+    const qbLaunch = t.closest('[data-qb-launch]');
+    if (qbLaunch) {
+      const act = qbLaunch.dataset.qbLaunch || '';
+      clearTimeout(autoNextTimer);
+      if (act === 'resume') {
+        ST.qbView = 'active';
+        if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) startMockTimer();
+        saveState();
+        render(true);
+        const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+        return;
+      }
+      if (act.startsWith('mode:')) {
+        clearSetSummary();
+        ST.qbView = 'active';
+        ST.qbMode = act.slice(5);
+        ST.qbIdx = 0;
+        if (ST.qbMode !== 'mock') clearInterval(mockTick);
+        saveState();
+        render(true);
+        const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+        return;
+      }
+      resetFiltersOnly();
+      ST.qbView = 'active';
+      ST.qbMode = 'study';
+      if (act.startsWith('cat:')) {
+        ST.qbCat = act.slice(4);
+      } else if (act.startsWith('ch:')) {
+        ST.qbCh = act.slice(3);
+      } else if (act === 'quick:past') {
+        ST.qbSource = 'past';
+      } else if (act === 'quick:high') {
+        ST.qbYield = 'high';
+      } else if (act === 'quick:pred') {
+        ST.qbSource = 'pred';
+      } else if (act === 'quick:unans') {
+        ST.qbUnans = true;
+      } else if (act === 'quick:shuffle') {
+        ST.qbShuffle = true;
+      }
+      saveState();
+      render(true);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+
     // QBank controls
     const catBtn = t.closest('[data-qb-cat]');
     if (catBtn) {
-      setSummaryOpen = false;
+      clearSetSummary();
       ST.qbCat = catBtn.dataset.qbCat;
       if (ST.qbMode === 'progress' || ST.qbMode === 'mock') ST.qbMode = 'study';
       ST.qbCh = 'all';
@@ -3060,7 +3369,8 @@
     const modeBtn = t.closest('[data-qb-mode]');
     if (modeBtn) {
       clearTimeout(autoNextTimer);
-      setSummaryOpen = false;
+      clearSetSummary();
+      ST.qbView = 'active';
       ST.qbMode = modeBtn.dataset.qbMode;
       ST.qbIdx = 0;
       if (ST.qbMode !== 'mock') clearInterval(mockTick);
@@ -3069,9 +3379,9 @@
       return;
     }
     const srcBtn = t.closest('[data-qb-src]');
-    if (srcBtn) { setSummaryOpen = false; ST.qbSource = srcBtn.dataset.qbSrc; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
+    if (srcBtn) { clearSetSummary(); ST.qbSource = srcBtn.dataset.qbSrc; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
     const yldBtn = t.closest('[data-qb-yld]');
-    if (yldBtn) { setSummaryOpen = false; ST.qbYield = yldBtn.dataset.qbYld; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
+    if (yldBtn) { clearSetSummary(); ST.qbYield = yldBtn.dataset.qbYld; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); return; }
     const tglBtn = t.closest('[data-qb-tgl]');
     if (tglBtn) {
       const k = tglBtn.dataset.qbTgl;
@@ -3079,17 +3389,17 @@
       if (k === 'qbRetry' && ST[k]) ST.qbShowAns = false;
       if (k === 'qbRetry' && !ST[k]) retrying = {};
       if (k === 'qbShowAns' && ST[k]) { ST.qbRetry = false; retrying = {}; }
-      if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { setSummaryOpen = false; ST.qbIdx = 0; shuffledOrder = null; }
+      if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { clearSetSummary(); ST.qbIdx = 0; shuffledOrder = null; }
       saveState();
       render(false);
       return;
     }
-    if (t.closest('#qbSearchClr')) { setSummaryOpen = false; ST.qbSearch = ''; ST.qbIdx = 0; saveState(); render(false); return; }
+    if (t.closest('#qbSearchClr')) { clearSetSummary(); ST.qbSearch = ''; ST.qbIdx = 0; saveState(); render(false); return; }
     if (t.closest('#mobFltBtn')) { ST.mobFltOpen = !ST.mobFltOpen; saveState(); render(false); return; }
     if (t.closest('#resetFltBtn')) { resetFiltersOnly(); toast('Filters cleared'); return; }
     if (t.closest('#openSummaryBtn')) { openSetSummary(); return; }
     if (t.closest('#sumContinueBtn')) {
-      setSummaryOpen = false;
+      clearSetSummary();
       const firstUn = currentPool.findIndex(x => !ST.ans[x.id]);
       if (firstUn >= 0) ST.qbIdx = firstUn;
       saveState(); render(false);
@@ -3097,7 +3407,7 @@
       return;
     }
     if (t.closest('#sumReviewWrongBtn')) {
-      setSummaryOpen = false;
+      clearSetSummary();
       const firstWrong = currentPool.findIndex(x => ST.ans[x.id] && ST.ans[x.id] !== x.answer);
       if (firstWrong >= 0) ST.qbIdx = firstWrong;
       saveState(); render(false);
@@ -3105,7 +3415,7 @@
       return;
     }
     if (t.closest('#sumReviewAllBtn')) {
-      setSummaryOpen = false;
+      clearSetSummary();
       ST.qbIdx = 0;
       saveState(); render(false);
       const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
@@ -3113,7 +3423,7 @@
     }
     if (t.closest('#sumResetSetBtn') || t.closest('#redoSetBtn')) {
       if (!currentPool.length) return;
-      setSummaryOpen = false;
+      clearSetSummary();
       retrying = {};
       printedReceiptSig = '';
       currentPool.forEach(item => { delete ST.ans[item.id]; delete ST.elim[item.id]; delete ST.struck[item.id]; delete ST.hints[item.id]; delete openOpts[item.id]; });
@@ -3123,7 +3433,7 @@
       toast(`Reset ${currentPool.length} questions in this set`);
       return;
     }
-    if (t.closest('#sumHomeBtn')) { setSummaryOpen = false; switchTab('home'); return; }
+    if (t.closest('#sumHomeBtn')) { switchTab('home'); return; }
     if (t.closest('#emptyResetBtn')) {
       if (ST.qbMode !== 'study') ST.qbMode = 'study';
       resetFiltersOnly();
@@ -3136,6 +3446,7 @@
     const hmCh = t.closest('[data-hm-ch]');
     if (hmCh) {
       resetFiltersOnly();
+      ST.qbView = 'active';
       ST.qbMode = 'study';
       ST.qbCh = String(hmCh.dataset.hmCh);
       saveState();
@@ -3238,8 +3549,9 @@
     if (t.closest('#ftrGridBtn')) { openGridModal(); return; }
     const jumpBtn = t.closest('[data-jump-idx]');
     if (jumpBtn) {
-      setSummaryOpen = false;
+      clearSetSummary();
       retrying = {};
+      ST.qbView = 'active';
       const i = Number(jumpBtn.dataset.jumpIdx);
       if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) ST.mock.idx = i;
       else ST.qbIdx = i;
@@ -3255,9 +3567,40 @@
     const drwBtn = t.closest('[data-open-drw]');
     if (drwBtn) { openDrawer(Number(drwBtn.dataset.openDrw)); return; }
 
+    // CRQ Hub actions
+    if (t.closest('#crqToHubBtn')) {
+      ST.crqView = 'hub';
+      if (ST.crqScope === 'fw') ST.crqScope = 'all';
+      saveState();
+      render(true);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+    const crqHubSc = t.closest('[data-crq-hub-scope]');
+    if (crqHubSc) { ST.crqScope = crqHubSc.dataset.crqHubScope; saveState(); render(false); return; }
+    if (t.closest('[data-crq-open-fw]')) {
+      ST.crqScope = 'fw';
+      ST.crqView = 'active';
+      saveState();
+      render(true);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+    const crqLaunch = t.closest('[data-crq-launch]');
+    if (crqLaunch) {
+      const id = crqLaunch.dataset.crqLaunch;
+      ST.crqId = id;
+      if (ST.crqScope === 'fw') ST.crqScope = 'all';
+      ST.crqView = 'active';
+      saveState();
+      render(true);
+      const vr = $('viewRoot'); if (vr) vr.scrollTop = 0;
+      return;
+    }
+
     // CRQ (smooth CSS accordion!)
     const crqSc = t.closest('[data-crq-scope]');
-    if (crqSc) { ST.crqScope = crqSc.dataset.crqScope; saveState(); render(false); return; }
+    if (crqSc) { ST.crqScope = crqSc.dataset.crqScope; ST.crqView = 'active'; saveState(); render(false); return; }
     const pickCrq = t.closest('[data-pick-crq]');
     if (pickCrq) { ST.crqId = pickCrq.dataset.pickCrq; saveState(); render(false); return; }
     const checkBtn=t.closest('[data-check-draft]');
@@ -3318,6 +3661,7 @@
       const targetId = Number(cQ.dataset.cmdQ);
       resetFiltersOnly();
       ST.tab = 'sba';
+      ST.qbView = 'active';
       ST.qbMode = 'study';
       ST.qbIdx = Math.max(0, targetId - 1);
       saveState();
@@ -3327,7 +3671,7 @@
     const cGl = t.closest('[data-cmd-gl]');
     if (cGl) { closeCmd(); openGlossaryModal(cGl.dataset.cmdGl); return; }
     const cCrq = t.closest('[data-cmd-crq]');
-    if (cCrq) { closeCmd(); ST.tab = 'crq'; ST.crqScope = 'all'; ST.crqId = cCrq.dataset.cmdCrq; saveState(); render(true); return; }
+    if (cCrq) { closeCmd(); ST.tab = 'crq'; ST.crqView = 'active'; ST.crqScope = 'all'; ST.crqId = cCrq.dataset.cmdCrq; saveState(); render(true); return; }
     const cRr = t.closest('[data-cmd-rr]');
     if (cRr) {
       closeCmd();
@@ -3469,9 +3813,9 @@
   document.addEventListener('pointercancel', cancelHold);
 
   document.addEventListener('change', e => {
-    if (e.target.id === 'qbChSel') { setSummaryOpen = false; ST.qbCh = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
-    if (e.target.id === 'qbYrFromSel') { setSummaryOpen = false; ST.qbYrFrom = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
-    if (e.target.id === 'qbYrToSel') { setSummaryOpen = false; ST.qbYrTo = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
+    if (e.target.id === 'qbChSel') { clearSetSummary(); ST.qbCh = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
+    if (e.target.id === 'qbYrFromSel') { clearSetSummary(); ST.qbYrFrom = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
+    if (e.target.id === 'qbYrToSel') { clearSetSummary(); ST.qbYrTo = e.target.value; ST.qbIdx = 0; shuffledOrder = null; saveState(); render(false); }
   });
 
   let searchDeb = null;
@@ -3507,7 +3851,7 @@
       renderGlossModalList();
     }
     if (e.target.id === 'qbSearchInput') {
-      setSummaryOpen = false;
+      clearSetSummary();
       ST.qbSearch = e.target.value;
       ST.qbIdx = 0;
       shuffledOrder = null;
@@ -3589,7 +3933,7 @@
       e.preventDefault();
       return;
     }
-    if (ST.tab === 'sba' && !setSummaryOpen && ST.qbMode !== 'progress' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
+    if (ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
       const k = e.key.toUpperCase();
       if (OPT_KEYS.includes(k) && k.length === 1) { answerChoice(k); e.preventDefault(); }
       else if (e.key === 'ArrowRight') {
