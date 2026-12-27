@@ -4940,7 +4940,9 @@
     pinned.forEach(count);
 
     const rows = [];
+    const deferredRedrills = [];
     const stepNow = a.stepCount || 0;
+    const qNow = a.qStep ?? Object.keys(a.picks || {}).length;
     const recent = (a.history || []).slice(-6);
     const redrillList = a.redrill || [];
     const redrillMap = new Map(redrillList.map(r => [r.q, r]));
@@ -4967,24 +4969,28 @@
       }
     }
 
-    // 2. Spaced Re-drill items (missed or "Don't know · Reveal" questions coming back!)
+    // 2. Spaced Re-drill items (only enter active queue once spaced by ~10 new questions so recall is genuine)
     for (const rd of redrillList) {
       if (pinnedQids.has(rd.q)) continue;
       const q = DATA.qbank[rd.q - 1];
       if (!q) continue;
       const key = 'RD' + rd.q + 'x' + (rd.misses || 1);
       if (used.has(key)) continue;
-      const due = stepNow >= (rd.dueAt || 0);
+      const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
+      const due = qNow >= dueQ;
       const l = getLesson(q.ch);
-      rows.push({
+      const item = {
         tab: 'sba', key, ch: q.ch, q: q.id,
         title: l.title,
         redrill: true,
         dueNow: due,
+        dueQ,
         misses: rd.misses || 1,
-        why: due ? ('Re-drill · Missed earlier (try again)') : ('Queued re-drill · Missed earlier'),
-        rank: due ? (260 + Math.min(30, (stepNow - rd.dueAt) * 5) + (rd.misses || 1) * 8) : 95
-      });
+        why: due ? ('Re-drill · Missed earlier (try fresh)') : ('Re-drill in ' + Math.max(1, dueQ - qNow) + ' Qs'),
+        rank: 260 + Math.min(30, Math.max(0, qNow - dueQ) * 5) + (rd.misses || 1) * 8
+      };
+      if (due) rows.push(item);
+      else deferredRedrills.push(item);
     }
 
     // 3. All MCQs, Chapter Crash Recaps, CRQ Fast-Cram parts, and High-Yield Rapid Review bursts
@@ -5062,16 +5068,25 @@
       }
     }
 
-    // Question-first rhythm: drill MCQs -> interleave high-value CRQs & Rapid Review bursts -> trigger Recap on misses & Re-drills when due!
+    // Question-first rhythm: drill MCQs -> interleave high-value CRQs & Rapid Review bursts -> trigger Recap on misses & spaced Re-drills when due!
     const cycle = ['sba', 'sba', 'sba', 'sba', 'crq', 'sba', 'sba', 'sba', 'rapid', 'sba', 'sba', 'crq'];
     let prev = a.last;
+    let qsSinceRedrill = a.last?.redrill ? 0 : (a.qsSinceRedrill ?? 3);
     while (rows.length) {
       const target = cycle[(stepNow + picked.length) % cycle.length];
+      const hasNonRedrill = rows.some(r => !r.redrill);
       let bestIdx = -1, bestScore = -Infinity;
       for (let i = 0; i < rows.length; i++) {
         const x = rows[i];
-        if (x.urgentRecap || x.dueNow) {
-          const sc = x.rank + (x.urgentRecap ? 100 : 0);
+        if (x.urgentRecap) {
+          const sc = x.rank + 100;
+          if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+          continue;
+        }
+        if (x.dueNow) {
+          // Never fire two re-drills back-to-back while new items exist; separate due re-drills by at least 2 new questions
+          if (qsSinceRedrill < 2 && hasNonRedrill) continue;
+          const sc = x.rank;
           if (sc > bestScore) { bestScore = sc; bestIdx = i; }
           continue;
         }
@@ -5090,7 +5105,14 @@
       rows.pop();
       picked.push(best);
       count(best);
+      if (best.redrill) qsSinceRedrill = 0;
+      else if (best.tab === 'sba' || best.tab === 'crq') qsSinceRedrill++;
       prev = best;
+    }
+    // Only if no fresh items remain anywhere in the bank, surface remaining deferred re-drills in due order
+    if (!picked.length && deferredRedrills.length) {
+      deferredRedrills.sort((x, y) => (x.dueQ || 0) - (y.dueQ || 0));
+      picked.push(...deferredRedrills);
     }
     return picked;
   }
@@ -5251,7 +5273,7 @@
     }
     ST.sprint = {
       on: true, id: Date.now(), all: false,
-      stepCount: 0, done: {}, pins: {}, started: {}, skip: [], rrSkip: [],
+      stepCount: 0, qStep: 0, qsSinceRedrill: 3, done: {}, pins: {}, started: {}, skip: [], rrSkip: [],
       weak: {}, recapAt: {}, redrill: [], history: [], picks: {}, tries: {},
       current: '', last: null, needRecapCh: null, drillCh: null
     };
@@ -5294,15 +5316,18 @@
     const qs = Object.entries(a.picks || {});
     const correct = qs.filter(([id, v]) => v !== '?' && DATA.qbank[id - 1]?.answer === v).length;
     const rdList = a.redrill || [];
+    const qNow = a.qStep ?? Object.keys(a.picks || {}).length;
     const rows = filter === 'redrill'
       ? rdList.map(rd => {
           const l = getLesson(rd.ch);
-          return { x: { tab: 'sba', key: 'RD' + rd.q + 'x' + (rd.misses || 1), ch: rd.ch, q: rd.q, title: l.title, redrill: true, misses: rd.misses || 1, why: 'Re-drill · Missed ' + (rd.misses || 1) + '×' }, rdQ: rd.q };
+          const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
+          const wait = Math.max(0, dueQ - qNow);
+          return { x: { tab: 'sba', key: 'RD' + rd.q + 'x' + (rd.misses || 1), ch: rd.ch, q: rd.q, title: l.title, redrill: true, wait, misses: rd.misses || 1, why: 'Re-drill · Missed ' + (rd.misses || 1) + '×' }, rdQ: rd.q };
         })
       : spPlan.map((x, i) => ({ x, i })).filter(({ x }) => filter === 'all' || filter === x.tab);
     const shown = rows.slice(0, 80);
     const tabs = [['all', 'All'], ['redrill', 'Re-drill (' + rdList.length + ')'], ...spTabs.map(t => [t, spNames[t]])];
-    const tagRight = x => x.redrill ? 'Re-drill' : x.tab === 'lessons' ? 'Recap' : x.tab === 'crq' ? 'CRQ' : x.tab === 'rapid' ? (x.ids.length + ' terms') : ('Ch ' + x.ch);
+    const tagRight = x => x.redrill ? (x.wait > 0 ? 'In ' + x.wait + ' Qs' : 'Ready') : x.tab === 'lessons' ? 'Recap' : x.tab === 'crq' ? 'CRQ' : x.tab === 'rapid' ? (x.ids.length + ' terms') : ('Ch ' + x.ch);
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
       <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px">${spBtn('reset', 'Reset')}${spBtn('off', 'Turn off', 'sp-off-btn')}</div></div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
@@ -5361,12 +5386,13 @@
 
   function spQueueRedrill(a, qid, ch) {
     a.redrill = a.redrill || [];
+    const qNow = a.qStep ?? Object.keys(a.picks || {}).length;
     const cur = a.redrill.find(r => r.q === qid);
     if (cur) {
       cur.misses = (cur.misses || 1) + 1;
-      cur.dueAt = (a.stepCount || 0) + 3;
+      cur.dueQ = qNow + 8;
     } else {
-      a.redrill.push({ q: qid, ch, dueAt: (a.stepCount || 0) + 3, misses: 1 });
+      a.redrill.push({ q: qid, ch, dueQ: qNow + 10, misses: 1 });
     }
   }
 
@@ -5385,10 +5411,14 @@
       a.last = null;
     } else {
       const bad = action === 'weak' || !!miss;
+      if (x.tab === 'sba' || x.tab === 'crq') {
+        a.qStep = (a.qStep ?? Object.keys(a.picks || {}).length) + 1;
+        a.qsSinceRedrill = x.redrill ? 0 : ((a.qsSinceRedrill ?? 3) + 1);
+      }
       if (x.ids) x.ids.forEach(id => ST.rrChecked[id] = true);
       a.done[x.key] = { tab: x.tab, ch: x.ch, bad, revealed };
       a.weak[x.ch] = (a.weak[x.ch] || 0) + (bad ? 12 : x.q ? -4 : -2);
-      a.last = { ch: x.ch, tab: x.tab, q: x.q, bad, revealed };
+      a.last = { ch: x.ch, tab: x.tab, q: x.q, bad, revealed, redrill: !!x.redrill };
       a.history.push(x.ch);
 
       if (x.q) {
@@ -5476,7 +5506,7 @@
       html = questionHTML(q, 0, false, false, state, a.tries, true).qCardHTML;
       if (answeredQ) {
         if (missedOrRev) {
-          html += `<div class="sp-banner"><span><b>Queued for re-drill</b> — Q${q.id} will come back in ~3 questions to lock it in, and Ch ${q.ch} Crash Recap is up next.</span><button type="button" class="btn sm" data-open-drw="${q.ch}">Peek Ch ${q.ch} Recap</button></div>`;
+          html += `<div class="sp-banner"><span><b>Queued for re-drill</b> — Q${q.id} will come back after ~10 new questions so you have to re-think it fresh, and Ch ${q.ch} Crash Recap is up next.</span><button type="button" class="btn sm" data-open-drw="${q.ch}">Peek Ch ${q.ch} Recap</button></div>`;
         } else if (x.redrill) {
           html += `<div class="sp-banner ok"><span><b>Mastered!</b> You nailed this re-drill — hit Next to clear it from your weak queue.</span></div>`;
         }
