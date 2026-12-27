@@ -399,6 +399,28 @@
     }
   }
 
+  function plainText(html) {
+    if (!html) return '';
+    const d = document.createElement('div');
+    d.innerHTML = String(html);
+    return (d.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function buildRapidCopyText(it) {
+    if (!it) return '';
+    const hdr = [
+      'Rapid Review',
+      it.ch !== undefined && it.ch !== null ? `Ch ${it.ch}` : '',
+      it.secTitle || ''
+    ].filter(Boolean).join(' · ');
+    const lines = [`[${hdr}]`];
+    const clue = plainText(it.clue || '');
+    if (clue) lines.push(`ประเด็น: ${clue}`);
+    if (it.ans) lines.push(`คำตอบ: ${it.ans}`);
+    if (it.why) lines.push(`ขยายความ: ${it.why}`);
+    return lines.join('\n');
+  }
+
   function buildAiMcqPrompt(q, userChoice) {
     if (!q) return '';
     const lines = [
@@ -2849,6 +2871,7 @@
                   <div class="rr-clue-meta">
                     ${it.hy ? `<span class="rr-hy-tag">High-yield</span>` : ''}
                     <button type="button" class="rr-ch-btn" data-open-drw="${it.ch}" title="Open Chapter ${it.ch} Quick Recap">Ch ${it.ch}</button>
+                    <button type="button" class="rr-copy-btn" data-rr-copy="${esc(it.id)}" title="Copy item">Copy</button>
                   </div>
                 </div>
                 <div class="rr-ans-cell" data-rr-reveal="${esc(it.id)}">
@@ -4824,6 +4847,12 @@
     if (aiCrqBtn) {
       const cur = DATA.crqs.find(c => c.id === aiCrqBtn.dataset.copyAiCrq);
       if (cur) copyText(buildAiCrqPrompt(cur, aiCrqBtn.dataset.copyAiSub || ''), 'Copied');
+      return;
+    }
+    const rrCopyBtn = t.closest('[data-rr-copy]');
+    if (rrCopyBtn) {
+      const it = RR_ALL.find(x => x.id === rrCopyBtn.dataset.rrCopy);
+      if (it) copyText(buildRapidCopyText(it), 'Copied');
       return;
     }
     if (t.closest('#prevQBtn') || t.closest('#ftrPrevBtn')) { moveQ(-1); return; }
