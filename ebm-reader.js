@@ -2461,7 +2461,7 @@
       const hit=crqChecks[id][i].split('+').every(g=>g.split('|').some(has));
       return '<li><label style="text-transform:none;font-size:14px;letter-spacing:normal;color:inherit;font-weight:400;cursor:pointer"><input type="checkbox" data-self-mark> <b>'+(hit?'Keywords found':'Review')+'</b> · '+esc(r)+'</label></li>';
     });
-    return '<b>Rubric check</b> · ตรวจคำสำคัญเท่านั้น เปิด Show answer แล้วติ๊กเฉพาะเกณฑ์ที่ตอบถูก<ul>'+items.join('')+'</ul><strong data-verdict>Self-check · 0 / '+items.length+'</strong>';
+    return '<b>Rubric check</b> · ตรวจคำสำคัญเท่านั้น เทียบเฉลยแล้วติ๊กเฉพาะเกณฑ์ที่ตอบถูก<ul>'+items.join('')+'</ul><strong data-verdict>Self-check · 0 / '+items.length+'</strong>';
   }
   function paperLinks(id) {
     const pm=n=>'https://pubmed.ncbi.nlm.nih.gov/'+n+'/';
@@ -2477,7 +2477,7 @@
       CRQ8:[['Related · Multiple testing','https://www.bmj.com/content/310/6973/170.abstract']],
       CRQ9:[['Asian Biomedicine · 2025','https://pmc.ncbi.nlm.nih.gov/articles/PMC12404654/']],
       CRQ10:[['Lv et al. · 2013','https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0075019']],
-      CRQ11:[['Yang et al. · 2024',pm(38586590)]],
+      CRQ11:[['Yang et al. · 2024',pm(38586590)],['FDA · Metformin label','https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/021574s032lbl.pdf']],
       CRQ12:[['Cochrane · Tuberculosis','https://www.cochrane.org/evidence/CD009913_fixed-dose-combinations-treating-pulmonary-tuberculosis'],['Cochrane · LDCT',pm(35921047)]],
       CRQ13:[['Related · Propensity scores',pm(21818162)],['Related · CHEERS 2022',pm(35081920)]],
       CRQ14:[tan]
@@ -2582,11 +2582,21 @@
       const subsHTML = (cur.subs || []).map(s => {
         const key = `${cur.id}:${s.label}`;
         const open = !!ST.crqOpen[key];
-        return `<div class="sub-card${open ? ' open' : ''}" data-sub-card="${esc(key)}">
+        const saved=focus && !!spState()?.guides?.[key];
+        return `<div class="sub-card${focus ? ' guided' : open ? ' open' : ''}" data-sub-card="${esc(key)}">
           <div class="sub-head">
             <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
-            <button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>
+            ${focus ? `<button type="button" class="btn sm" data-sp="flag-guide" aria-pressed="${saved}">${saved?'★ Saved':'☆ Save guide'}</button>` : `<button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>`}
           </div>
+          ${focus ? `${guideText(s)}
+            <details class="sp-more guide-full"><summary>เฉลยละเอียดและจุดให้คะแนน · 0</summary>
+              <div class="guide-detail">${linkGloss(esc(s.model))}</div>
+              <div class="sub-rubric"><b>จุดให้คะแนน</b><ul>${s.rubric.map(r=>`<li>${linkGloss(esc(r))}</li>`).join('')}</ul></div>
+              ${s.trap?`<div class="sub-trap"><b>จุดที่มักพลาด</b> ${linkGloss(esc(s.trap))}</div>`:''}
+            </details>
+            <details class="sp-more guide-source"><summary>โจทย์เต็ม ภาพและแหล่งอ้างอิง</summary>
+              <div>${paperLinks(cur.id)}<div class="crq-stem">${linkGloss(esc(cur.stem||''))}</div>${renderFigs(cur.imgs)}</div>
+            </details>`:''}
           <div class="crq-write note-box">
             <label for="draft-${esc(key)}">Your answer</label>
             <textarea id="draft-${esc(key)}" rows="4" data-crq-draft="${esc(key)}" placeholder="Type your answer here…" aria-label="Your answer for ${esc(key)}">&#10;${esc(ST.crqDrafts[key] || '')}</textarea>
@@ -2594,12 +2604,12 @@
             <button type="button" class="btn sm pri" data-check-draft>Check answer</button>
             <div class="sub-rubric" role="status" hidden></div>
           </div>
-          <div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body">
+          ${focus ? '' : `<div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body">
             <div>${linkGloss(esc(s.model || '').replace(/\n+/g, '<br><br>'))}</div>
             ${s.golden_4line ? `<div class="sub-golden"><b>4-Line Model Answer:</b> ${linkGloss(esc(s.golden_4line))} <button type="button" class="btn sm ghost" style="margin-left:6px" data-copy="${esc(s.golden_4line)}">Copy</button></div>` : ''}
             ${s.rubric && s.rubric.length ? `<div class="sub-rubric"><b>Scoring Rubric:</b><ul>${s.rubric.map(r => `<li>${linkGloss(esc(r))}</li>`).join('')}</ul></div>` : ''}
             ${s.trap ? `<div class="sub-trap"><b>Common Deduction:</b> ${linkGloss(esc(s.trap))}</div>` : ''}
-          </div></div></div>
+          </div></div></div>`}
         </div>`;
       }).join('');
 
@@ -2619,9 +2629,9 @@
           </div>
         </div>
         <h2 style="font-family:var(--display-font);font-size:20px;margin:4px 0 8px">${esc(cur.id)} · ${esc(cur.title)}</h2>
-        ${paperLinks(cur.id)}
+        ${focus ? '' : `${paperLinks(cur.id)}
         <div class="crq-stem">${linkGloss(esc(cur.stem || ''))}</div>
-        ${renderFigs(cur.imgs)}
+        ${renderFigs(cur.imgs)}`}
         ${subsHTML}
       </article>`;
   }
@@ -5105,7 +5115,7 @@
         return;
       }
       if(space && !e.shiftKey && !paceBlocked() && document.querySelector('.qb-locked')){
-        if(e.target?.closest?.('summary,a,[data-hold-reset]') || (tabFocus && e.target?.closest?.('button')))return;
+        if((e.target?.closest?.('summary,a,[data-hold-reset]') && (tabFocus || !e.target.closest('.guided'))) || (tabFocus && e.target?.closest?.('button')))return;
         e.preventDefault();
         clearTimeout(autoNextTimer);
         if(spMode()){
@@ -5115,7 +5125,7 @@
             spAdvance('done');
             return;
           }
-          document.querySelector('.sp-actions [data-sp="next-step"],.sp-actions [data-sp="done"],.sp-actions [data-sp="check-crq"]')?.click();
+          document.querySelector('.sp-actions [data-sp="next-step"],.sp-actions [data-sp="done"]')?.click();
         }else if(ST.qbView==='active' && !setSummaryOpen){
           const mock=ST.qbMode==='mock';
           const q=currentPool[mock?ST.mock?.idx:ST.qbIdx];
@@ -5183,10 +5193,17 @@
             : null;
           if (b) { e.preventDefault(); b.click(); }
         } else if (x) {
-          const b = k === '0' ? document.querySelector('.sp-work [data-toggle-sub]')
-            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"], .sp-actions [data-sp="check-crq"]')
+          const b = k === '0' ? document.querySelector('.sp-work .guide-full>summary')
+            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"]')
             : null;
-          if (b) { e.preventDefault(); b.click(); }
+          if (b) {
+            e.preventDefault(); b.click();
+            if(x.c && k==='0' && b.parentElement.open){
+              const panel=b.closest('.sp-reading');
+              if(panel && panel.scrollHeight>panel.clientHeight)panel.scrollTop+=b.getBoundingClientRect().top-panel.getBoundingClientRect().top-8;
+              else if(b.getBoundingClientRect().bottom>window.innerHeight-140)b.scrollIntoView({block:'start'});
+            }
+          }
         }
       }
       return;
@@ -5407,10 +5424,11 @@
     return [wrong&&('Wrong ×'+wrong),revealed&&('Revealed ×'+revealed),shaky&&('Shaky / aided ×'+shaky)].filter(Boolean).join(' · ')||'Retry';
   }
   function scheduleRetry(a,x,skip=false){
-    const key=x.c?x.c+':'+x.part:'Q'+x.q;
+    if(!x.q)return;
+    const key='Q'+x.q;
     let rd=a.redrill.find(r=>retryId(r)===key);
     if(!rd){
-      rd={ch:x.ch,misses:0,...(x.c?{crqKey:key,c:x.c,part:x.part}:{q:x.q})};
+      rd={ch:x.ch,misses:0,q:x.q};
       a.redrill.push(rd);
     }
     rd.round=(rd.round||rd.misses||0)+1;
@@ -5424,10 +5442,10 @@
     if(rd)rd.after=Date.now()+RETRY_GAP;
   }
   function sprintEstimate(a,plan){
-    const times={sba:90,crq:240,lessons:45,rapid:10};
+    const times={sba:90,crq:75,lessons:45,rapid:10};
     let n=0;
     for(const k in times){const samples=a.pace?.[k]||[];times[k]=avgSeconds(samples,times[k]);n+=samples.length}
-    const attempts=Object.values(a.done).filter(d=>d.tab==='sba'||d.tab==='crq').slice(-20);
+    const attempts=Object.values(a.done).filter(d=>d.tab==='sba').slice(-20);
     const recapChance=(attempts.filter(d=>d.bad).length+1)/(attempts.length+3);
     const cost=x=>times[x.tab]*(x.ids?.length||1);
     const tip=a.trail?.at(-1);
@@ -5442,7 +5460,7 @@
     const take=x=>{
       let seconds=cost(x);
       let expected=0;
-      if(x.q||x.c){
+      if(x.q){
         expected=x.q&&a.picks[x.q] ? Number(a.picks[x.q]!==DATA.qbank[x.q-1].answer) : recapChance;
         seconds+=expected*times.lessons;
       }
@@ -5572,6 +5590,15 @@
   const spWeight = ch => ch === 14 ? 10 : spCore.includes(ch) ? 12.5 : [4,5,12].includes(ch) ? 5 : 3.5;
   const spFresh = a => Object.entries(a.done || {}).filter(([k,d]) => !k.startsWith('RD') && (d.tab === 'sba' || d.tab === 'crq'));
   function spUpgrade(a) {
+    if(!a.guides || a.redrill?.some(r=>r.crqKey)){
+      a.guides ||= {};
+      // Old self-ratings become bookmarks. Keep the trail, drafts and current page.
+      for(const rd of a.redrill||[])if(rd.crqKey)a.guides[rd.crqKey]=true;
+      a.redrill=(a.redrill||[]).filter(rd=>rd.q);
+      if(a.last?.c)a.needRecapCh=null;
+      if(a.pace)delete a.pace.crq;
+      if(ST.sprint===a)saveState();
+    }
     const legacy=(a.redrill||[]).filter(r=>!Number.isFinite(r.after));
     for(const r of legacy)r.after=Date.now()+RETRY_GAP;
     if(legacy.length && ST.sprint===a)saveState();
@@ -5626,8 +5653,6 @@
     const recent = (a.history || []).slice(-6);
     const redrillList = a.redrill || [];
     const redrillMap = new Map(redrillList.filter(r => r.q).map(r => [r.q, r]));
-    const redrillCrqMap = new Map(redrillList.filter(r => r.crqKey).map(r => [r.crqKey, r]));
-
     // 1. Targeted Chapter Crash Recap right after a miss / reveal / shaky flag
     if (a.needRecapCh != null) {
       const ch = a.needRecapCh;
@@ -5655,26 +5680,6 @@
     for (const rd of redrillList) {
       const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
       const due = retryReady(a,rd);
-      if (rd.crqKey) {
-        if (pinnedCrqs.has(rd.crqKey)) continue;
-        const c = DATA.crqs.find(cr => cr.id === rd.c);
-        if (!c) continue;
-        const key = retryKey(rd);
-        if (used.has(key)) continue;
-        const item = {
-          tab: 'crq', key, ch: c.ch, c: c.id, part: rd.part,
-          title: c.title,
-          redrill: true,
-          dueNow: due,
-          dueQ,
-          misses: rd.misses || 1,
-          why: due ? (retryHistory(a,rd)) : ('Re-drill CRQ in ' + Math.max(1, dueQ - qNow) + ' Qs'),
-          rank: 258 + Math.min(30, Math.max(0, qNow - dueQ) * 5) + (rd.misses || 1) * 8
-        };
-        if (due) rows.push(item);
-
-        continue;
-      }
       if (pinnedQids.has(rd.q)) continue;
       const q = DATA.qbank[rd.q - 1];
       if (!q) continue;
@@ -5740,12 +5745,12 @@
         const isPredC = c.source_type === 'extra_pred';
         c.subs.forEach((s, i) => {
           const k = c.id + ':' + s.label;
-          if (pinnedCrqs.has(k) || redrillCrqMap.has(k)) return;
+          if (pinnedCrqs.has(k)) return;
           if (!a.started?.[k] && ST.crqDrafts[k]?.trim()) return;
           const extra = (isPredC ? 36 : isPastC ? 34 : 18) - i * 2 + (a.started?.[k] ? 10 : 0);
           add('crq', k, extra, {
             c: c.id, part: s.label, title: c.title,
-            why: (isPredC ? 'Predicted CRQ' : 'Past MDCU CRQ') + ' · Fast answer study'
+            why: (isPredC ? 'Predicted CRQ' : 'Past MDCU CRQ') + ' · Guided answer'
           });
         });
       }
@@ -5763,7 +5768,7 @@
     }
 
     // Breadth-first high-yield practice cycle: 3 MCQs -> 1 CRQ -> 2 MCQs -> 1 Rapid Review burst.
-    // Crash Recaps ONLY trigger right after a miss, "Don't know · Reveal", or "Still shaky" (never unprompted).
+    // Recaps are triggered by missed, revealed or uncertain MCQs.
     let qsSinceRedrill = a.last?.redrill ? 0 : (a.qsSinceRedrill ?? 3);
     if (pinned.some(x=>x.redrill)) qsSinceRedrill = 0;
     else if (pinned.some(x=>x.q || x.c)) qsSinceRedrill++;
@@ -5925,13 +5930,14 @@
   function spQbHubCard() {
     const a = spState();
     const on = !!a?.on;
+    if(on)spUpgrade(a);
     const done = on ? Object.keys(a.done || {}).length : 0;
     const rd = on ? (a.redrill || []).length : 0;
     const eyebrow = on ? '⚡ Exam Sprint · In progress' : '⚡ Exam Sprint · Question-first drill';
     const title = on ? 'Resume Exam Sprint' : 'Exam Sprint';
     const meta = on
       ? `${done} step${done === 1 ? '' : 's'} done${rd ? ' · ' + rd + ' queued for re-drill' : ''} · ${sprintEstimate(a,spBuild(a)).label}`
-      : 'Auto mix · MCQ, CRQ and Rapid Review. Missed or revealed answers get a recap and a later retry.';
+      : 'Auto mix · MCQ, CRQ and Rapid Review. Missed or revealed MCQs get a recap and a later retry.';
     return `<button type="button" class="sp-hub-card" data-sp="start">
       <div class="hub-resume-l">
         <span class="hub-eyebrow">${eyebrow}</span>
@@ -5982,9 +5988,39 @@
     }
   }
 
+  function spGuideLink(a){
+    return spBtn('saved-guides',`<span>Saved CRQs (<span data-guide-count>${Object.keys(a.guides||{}).length}</span>)</span>`);
+  }
+
+  function guideText(s){
+    const g=s.guide;
+    return `<div class="guide-grid">
+      <div><b>Where to look</b><strong>${esc(g.where)}</strong><b>วิธีคิด</b>${linkGloss(esc(g.why))}</div>
+      <div><b>ตัวอย่างคำตอบ</b>${linkGloss(esc(g.write))}</div>
+    </div>`;
+  }
+  function spSavedGuides(){
+    const a=spState(), cards=[];
+    for(const c of DATA.crqs)for(const s of c.subs){
+      const key=c.id+':'+s.label;
+      if(!a.guides?.[key])continue;
+      cards.push(`<details class="guide-saved"><summary>${esc(s.label)} · ${esc(s.q)}</summary>
+        ${guideText(s)}<div class="guide-detail">${esc(s.model)}${paperLinks(c.id)}</div>
+        ${spBtn('forget-guide:'+esc(key),'Remove from saved')}</details>`);
+    }
+    modalKind='sprint';
+    openModal(spHeading('Saved CRQs · '+cards.length)+`<div class="sp-list">
+      <p>Optional review only. These guides stay out of the automatic retry queue.</p>
+      ${cards.join('')||'<p>Choose ☆ Save guide on a CRQ to keep it here.</p>'}
+      <div class="sp-line">${spBtn('list','Sprint queue')}${spBtn('close','Back to Sprint','pri')}</div>
+    </div>`);
+    $('modalSheet').scrollTop=0;
+  }
+
   function spList(filter = 'all') {
     spRefresh();
     const a = spState(), done = Object.values(a.done || {});
+    spUpgrade(a);
     const qs = Object.entries(a.picks || {});
     const correct = qs.filter(([id, v]) => v !== '?' && DATA.qbank[id - 1]?.answer === v).length;
     const rdList = a.redrill || [];
@@ -5995,10 +6031,6 @@
           const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
           const w=retryWait(a,rd);
           const wait=[w.q && w.q+' new',w.min && w.min+'m'].filter(Boolean).join(' + ');
-          if (rd.crqKey) {
-            const c = DATA.crqs.find(cr => cr.id === rd.c);
-            return { x: { tab: 'crq', key: retryKey(rd), ch: rd.ch, c: rd.c, part: rd.part, title: c?.title || l.title, redrill: true, wait, misses: rd.misses || 1, why: retryHistory(a,rd) }, rdCrq: rd.crqKey };
-          }
           return { x: { tab: 'sba', key: retryKey(rd), ch: rd.ch, q: rd.q, title: l.title, redrill: true, wait, misses: rd.misses || 1, why: retryHistory(a,rd) }, rdQ: rd.q };
         })
       : spPlan.map((x, i) => ({ x, i })).filter(({ x }) => filter === 'all' || filter === x.tab);
@@ -6008,16 +6040,17 @@
     modalKind = 'sprint';
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
       <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${spBtn('shuffle', '↻ Shuffle mix')}${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
+      ${spGuideLink(a)}
       ${sprintEstimate(a,spPlan).html}
       ${filter==='all'?readNext(null,a,spPlan):''}
-      <p>Re-drills need 20 minutes and 10 new questions after review. Only completed MCQs and CRQ parts count.</p>
-      <p>Follow the main button for the automatic mix. Missed, revealed or shaky answers trigger a recap. Jumping is optional.</p>
+      <p>MCQ re-drills need 20 minutes and 10 new questions after review. Completed MCQs and CRQ guides count toward the gap. Saved CRQs never trigger retries.</p>
+      <p>Follow the main button for the automatic mix. Missed, revealed or shaky MCQs trigger a recap. Jumping is optional.</p>
       <div class="sp-type-pills" role="navigation" aria-label="Optional jump"><span>Jump to</span>
         ${[['sba', 'MCQ'], ['lessons', 'Recap'], ['crq', 'CRQ'], ['rapid', 'Rapid']].map(([tb, lb]) => `<button type="button" class="sp-tpill${spNow()?.tab === tb ? ' on' : ''}" data-sp="jump-tab:${tb}" title="Switch to next ${lb} in Sprint">${lb}</button>`).join('')}
       </div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
       <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : filter === 'lessons' ? 'Crash Recaps trigger automatically right after a missed or revealed question (or pick any chapter from the sidebar).' : 'No further steps in this filter.')}</p>
-      ${shown.map(({ x, i, rdQ, rdCrq }) => `<button class="sp-item" ${x.redrill && (x.wait || a.qsSinceRedrill===0) ? 'disabled' : ''} data-sp="${rdQ ? 'rd' + rdQ : rdCrq ? 'rdc:' + esc(rdCrq) : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
+      ${shown.map(({ x, i, rdQ }) => `<button class="sp-item" ${x.redrill && (x.wait || a.qsSinceRedrill===0) ? 'disabled' : ''} data-sp="${rdQ ? 'rd' + rdQ : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
       <div class="sp-line" style="margin-top:14px">${spBtn('all', '‹ QBank')}${spBtn('close', 'Keep drilling', 'pri')}</div>
     </div>`);
     $('modalSheet').scrollTop = 0;
@@ -6083,9 +6116,6 @@
       delete a.tries[x.q];
       delete openOpts[x.q];
     }
-    if (x.c && x.part && !opts.reviewing && a.current !== x.key && !a.started[x.key]) {
-      ST.crqOpen[x.c + ':' + x.part] = false;
-    }
     if(x.redrill && !x.prior)x.prior=retryHistory(a,x.c?{crqKey:x.c+':'+x.part}:x);
     a.all = false; a.stepTab = x.tab; a.pins = { [x.tab]: x }; a.current = x.key;
     if (x.tab === 'crq') a.started[x.key] = true;
@@ -6150,7 +6180,6 @@
     const a = spState(), x = spNow(); if (!x) return;
     spUpgrade(a);
     if (a.done[x.key] || !spAtTip()) return;
-    if (x.c && action === 'done' && !ST.crqOpen[x.c+':'+x.part]) return;
     a.stepCount = (a.stepCount || 0) + 1;
     const pick = x.q ? a.picks[x.q] : null;
     const revealed = pick === '?';
@@ -6177,7 +6206,7 @@
       }
       if (x.ids) x.ids.forEach(id => ST.rrChecked[id] = true);
       a.done[x.key] = { tab: x.tab, ch: x.ch, bad, revealed, pick, q:x.q, assisted: !!x.assisted, seen: !!x.seen, redrill: !!x.redrill };
-      a.weak[x.ch] = (a.weak[x.ch] || 0) + (bad ? 12 : x.q ? -4 : -2);
+      a.weak[x.ch] = (a.weak[x.ch] || 0) + (bad ? 12 : x.q ? -4 : x.c ? 0 : -2);
       a.last = { ch: x.ch, tab: x.tab, q: x.q, c:x.c, part:x.part, bad, revealed, redrill: !!x.redrill };
       a.history.push(x.ch);
 
@@ -6201,17 +6230,6 @@
         if (typeof x.focusIdx === 'number') a.recapFocus[x.ch] = x.focusIdx;
         if (a.needRecapCh === x.ch) a.needRecapCh = null;
         a.drillCh = null;
-      } else if (x.tab === 'crq') {
-        const ck = x.c + ':' + x.part;
-        if (bad) {
-          scheduleRetry(a,x);
-          a.needRecapCh = x.ch;
-          a.drillCh = null;
-        } else {
-          const before = (a.redrill || []).length;
-          a.redrill = (a.redrill || []).filter(r => r.crqKey !== ck);
-          if (a.redrill.length < before) toast('Locked in! Cleared CRQ from re-drill');
-        }
       }
     }
 
@@ -6256,9 +6274,9 @@
       ? trail[cursor + 1]
       : (x?.q && a.picks[x.q] && !a.tries[x.q] && (a.picks[x.q] === '?' || a.picks[x.q] !== DATA.qbank[x.q - 1].answer))
         ? { tab: 'lessons', ch: x.ch, key: 'PREVIEW-RC', title: 'Crash Recap · Ch ' + x.ch }
-        : upcoming[0] || null;
+        : spPlan.find(it=>it.key!==x?.key && !a.done[it.key]) || null;
     const nextPreviewTxt = nextPlanned
-      ? (nextPlanned.tab === 'lessons' ? ('Crash Recap · Ch ' + nextPlanned.ch) : nextPlanned.tab === 'crq' ? ('CRQ · ' + nextPlanned.c) : nextPlanned.tab === 'rapid' ? ('Rapid Review · Ch ' + nextPlanned.ch) : (nextPlanned.redrill ? ('Re-drill Q' + nextPlanned.q) : ('Q' + nextPlanned.q + ' · Ch ' + nextPlanned.ch)))
+      ? (nextPlanned.tab === 'lessons' ? ('Crash Recap · Ch ' + nextPlanned.ch) : nextPlanned.tab === 'crq' ? ('CRQ ' + nextPlanned.part) : nextPlanned.tab === 'rapid' ? ('Rapid Review · Ch ' + nextPlanned.ch) : (nextPlanned.redrill ? ('Re-drill Q' + nextPlanned.q) : ('Q' + nextPlanned.q + ' · Ch ' + nextPlanned.ch)))
       : '';
 
     const forecast=sprintEstimate(a,spPlan);
@@ -6286,7 +6304,7 @@
         <span class="sp-kind-tag ${tabBadgeCls}">${spNames[x.tab]}</span>
         <button type="button" data-sp="list-${x.tab}">Ch ${x.ch} · ${spLabel(x)} ▾</button>
         ${rdBadge}
-        <span class="sp-why">${x.redrill?'Recall before checking':esc(x.why || x.title)}</span>
+        <span class="sp-why">${x.c?'Guided answer · Read once':x.redrill?'Recall before checking':esc(x.why || x.title)}</span>
       </div>
       ${nextPreviewTxt ? `<span class="sp-upnext">Up next: <b>${esc(nextPreviewTxt)}</b></span>` : ''}
     </div>`;
@@ -6295,22 +6313,21 @@
     const shownPick = oldPick || a.picks[x.q];
     const answeredQ = !!(x.q && shownPick && (oldPick || !a.tries[x.q]));
     const missedOrRev = answeredQ && (shownPick === '?' || shownPick !== DATA.qbank[x.q - 1].answer);
-    const checkCrq = !!(atTip && x.c && !ST.crqOpen[x.c+':'+x.part]);
-    const nextAct = !atTip ? 'next-step' : checkCrq ? 'check-crq' : 'done';
+    const nextAct = !atTip ? 'next-step' : 'done';
     const nextLabel = !atTip
       ? 'Next ›'
       : x.q
         ? (missedOrRev ? 'Recap & Re-drill →' : 'Next ›')
         : x.tab === 'lessons'
           ? 'Continue mix ›'
-          : x.ids ? 'Mark reviewed →' : checkCrq ? 'Check answer · 0' : 'Got it →';
+          : x.ids ? 'Mark reviewed →' : 'Next ›';
     const showNextBtn = !atTip || !x.q || answeredQ;
     const footer = `<div class="sp-actions">
       <button type="button" class="btn sm" data-sp="prev"${canPrev ? '' : ' disabled'}>‹ Prev</button>
       ${atTip && x.q && !answeredQ ? spBtn('skip', 'Skip') : ''}
       ${atTip && x.q && answeredQ && !missedOrRev ? spBtn('weak', 'Shaky · Recap') : ''}
-      ${atTip && x.c ? spBtn('weak', 'Still shaky') : ''}
-      <span class="sp-keys-hint">${x.q ? '1–5 answer · Shift + 1–5 strike · 0 reveal · Space next · ← prev' : 'Space continue · ← prev · 0 reveal · F formulas · R recap'}</span>
+
+      <span class="sp-keys-hint">${x.q ? '1–5 answer · Shift + 1–5 strike · 0 reveal · Space next · ← prev' : x.c ? 'Space next · ← prev · 0 details · F formulas' : 'Space continue · ← prev · F formulas · R recap'}</span>
       ${showNextBtn ? spBtn(nextAct, nextLabel, 'pri') : ''}
     </div>`;
 
@@ -6348,7 +6365,7 @@
       </article></div>`;
     } else if (x.tab === 'crq') {
       const c = DATA.crqs.find(c => c.id === x.c);
-      html = '<div class="sp-crq-cue">Try from memory first. Check the scoring points, then choose Got it or Still shaky.</div>' + crqCardHTML({ ...c, points_total: 0, subs: c.subs.filter(s => s.label === x.part) }, true);
+      html = crqCardHTML({ ...c, points_total: 0, subs: c.subs.filter(s => s.label === x.part) }, true);
     } else if (x.tab === 'sba') {
       const q = DATA.qbank[x.q - 1], trying = !oldPick && a.tries[x.q];
       const state = {
@@ -6438,7 +6455,7 @@
     const pulse = `<details class="sp-pulse"><summary>MCQ ${coverage.size}/14 chapters · New ${ratio(recentNew)} · Re-drill ${ratio(repeatRows)}</summary>
       <div>Recovered unaided · ${recovered} MCQs. Next 30 min · ${forecast.target}</div>
       <div>New counts the last 10 unseen MCQs. Re-drill counts repeated MCQs. Only unaided, confident answers count as correct here. The first number is correct, the second is attempts. Both start with this update.</div>
-      <div>Use 0 when stuck. For CRQs, say the answer before checking the rubric. Choose Still shaky if you missed a scoring point.</div></details>`;
+      <div>Use 0 for MCQ answers or CRQ details. Read each CRQ once. Save a guide to revisit it manually.</div></details>`;
     const sideColHTML = `<aside class="qb-side-col" aria-label="Exam Sprint score and sheet">
       <div class="side-card">
         <div class="sbs-top">
@@ -6456,6 +6473,7 @@
           <div class="sbs-row"><span>Done</span><b>${doneCount} · ${crqDone} CRQ · ${recapDone} Recap · ${rapidDone} Rapid</b></div>
           <div class="sbs-row"><span>Re-drill queue</span><b style="color:${rdCount ? 'var(--warn)' : 'var(--muted)'}">${rdCount}</b></div>
         </div>
+        ${spGuideLink(a)}
         ${forecast.html}
         ${recHTML}
         ${passRadarHTML}
@@ -6485,12 +6503,11 @@
         <button type="button" class="btn" data-sp="prev" ${canPrev ? '' : 'disabled'}>‹ Prev</button>
         ${x.q && !answeredQ ? `<button type="button" class="btn sq" data-sp="hint">Hint</button>` : `<button type="button" class="btn sq" data-open-drw="${x.ch}">Recap</button>`}
         <button type="button" class="btn sq" data-sp="list">${cursor + 1}/${Math.max(totalSteps, 1)} ▾</button>
-        <button type="button" class="btn pri" data-sp="${showNextBtn ? nextAct : 'skip'}">${showNextBtn ? (checkCrq ? 'Check' : atTip && x.q && missedOrRev ? 'Recap ›' : atTip && x.c ? 'Got it' : 'Next ›') : 'Skip ›'}</button>
+        <button type="button" class="btn pri" data-sp="${showNextBtn ? nextAct : 'skip'}">${showNextBtn ? (atTip && x.q && missedOrRev ? 'Recap ›' : 'Next ›') : 'Skip ›'}</button>
       `;
     }
     updateNavUI();
 
-    // Keep MCQ & CRQ full explanations UNFOLDED so learning from explanations takes zero extra clicks.
     // For CRQ in Sprint mode, tuck only the slow typing box into an optional toggle so fast-cramming is effortless.
     root.querySelectorAll('.crq-write').forEach(box => {
       const d = document.createElement('details');
@@ -6523,10 +6540,27 @@
       const a = spState();
       if (act === 'start') spStart(false);
       else if (act === 'reset') spStart(true);
-      else if (act === 'check-crq') {
-        const sub = document.querySelector('.sp-work [data-toggle-sub]');
-        if (sub && !ST.crqOpen[sub.dataset.toggleSub]) sub.click();
-        document.querySelector('.sp-work .sub-card')?.scrollIntoView({block:'start',inline:'nearest'});
+      else if (act==='flag-guide'){
+        const x=spNow();
+        if(!x?.c)return true;
+        const key=x.c+':'+x.part;
+        if(a.guides[key])delete a.guides[key];else a.guides[key]=true;
+        saveState();
+        const b=t.closest('[data-sp]');
+        b.textContent=a.guides[key]?'★ Saved':'☆ Save guide';
+        b.setAttribute('aria-pressed',String(!!a.guides[key]));
+        document.querySelectorAll('[data-guide-count]').forEach(v=>v.textContent=Object.keys(a.guides).length);
+      }
+      else if (act==='saved-guides')spSavedGuides();
+      else if (act.startsWith('forget-guide:')){
+        delete a.guides[act.slice(13)];
+        saveState();
+        document.querySelectorAll('[data-guide-count]').forEach(v=>v.textContent=Object.keys(a.guides).length);
+        const b=document.querySelector('[data-sp="flag-guide"]');
+        if(b && spNow()?.c && !a.guides[spNow().c+':'+spNow().part]){
+          b.textContent='☆ Save guide'; b.setAttribute('aria-pressed','false');
+        }
+        spSavedGuides();
       }
       else if (act === 'prev') spMoveTrail(-1);
       else if (act === 'next-step') spMoveTrail(1);
@@ -6608,27 +6642,12 @@
           const rd = (a.redrill || []).find(r => r.q === qid); if(!rd)return true;
           spGo({ tab: 'sba', key: retryKey(rd), ch: q.ch, q: qid, title: l.title, redrill: true, misses: rd?.misses || 1, why: 'Re-drill · Missed earlier' });
         }
-      } else if (act.startsWith('rdc:')) {
-        const ck = act.slice(4);
-        const rd = (a.redrill || []).find(r => r.crqKey === ck);
-        const c = rd && DATA.crqs.find(cr => cr.id === rd.c);
-        if (rd && c) {
-          spGo({ tab: 'crq', key: retryKey(rd), ch: c.ch, c: c.id, part: rd.part, title: c.title, redrill: true, misses: rd.misses || 1, why: 'Re-drill CRQ · Marked shaky earlier' });
-        }
       } else if (act === 'cover') { ST.rrCover = !ST.rrCover; rrRevealed.clear(); saveState(); render(false); }
       else if (['skip', 'done', 'weak'].includes(act)) spAdvance(act);
       return true;
     }
 
     if (!spMode()) return false;
-    const sub = t.closest('[data-toggle-sub]');
-    if (sub && spNow()?.c) {
-      const key = sub.dataset.toggleSub;
-      ST.crqOpen[key] = !ST.crqOpen[key];
-      const y = $('viewRoot').scrollTop;
-      saveState(); render(false); $('viewRoot').scrollTop = y;
-      return true;
-    }
     if (t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-crq],#drawerFullBtn')) {
       bookmark(); saveState(); return false;
     }
