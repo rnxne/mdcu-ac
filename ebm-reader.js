@@ -4720,6 +4720,7 @@
 
     // Quick recap drawer
     const drwBtn = t.closest('[data-open-drw]');
+    if (drwBtn && spMode()) spAid();
     if (drwBtn) { openDrawer(Number(drwBtn.dataset.openDrw)); return; }
 
     // CRQ Hub actions
@@ -5127,7 +5128,7 @@
         const x = spNow();
         if (k === 'R' && x && x.ch != null) {
           if ($('drawerScrim').classList.contains('open')) closeDrawer();
-          else openDrawer(x.ch);
+          else { spAid(); openDrawer(x.ch); }
           e.preventDefault();
           return;
         }
@@ -5331,7 +5332,27 @@
     return { pts: 6, tag: 'Foundation' };
   }
 
+  // A slot belongs to new content. Recaps, retries and navigation never spend one.
+  const spCore = [2,6,7,8,9,14];
+  const spWeight = ch => ch === 14 ? 10 : spCore.includes(ch) ? 12.5 : [4,5,12].includes(ch) ? 5 : 3.5;
+  const spFresh = a => Object.entries(a.done || {}).filter(([k,d]) => !k.startsWith('RD') && (d.tab === 'sba' || d.tab === 'crq'));
+  function spUpgrade(a) {
+    if (a.mixV2) return;
+    const first = spFresh(a);
+    // Keep the old attempt history. Translate pending waits into fresh-question units.
+    const oldClock = a.qStep ?? first.length;
+    a.qStep = first.length;
+    for (const rd of a.redrill || []) {
+      const at = Object.keys(a.done).findLastIndex(k => k === (rd.crqKey || 'Q'+rd.q) || k.startsWith((rd.crqKey ? 'RDC:'+rd.crqKey : 'RD'+rd.q)+'x'));
+      const gap = at < 0 ? 0 : Object.entries(a.done).slice(at+1).filter(([k,d]) => !k.startsWith('RD') && ['sba','crq'].includes(d.tab)).length;
+      rd.dueQ = a.qStep + Math.max(0,10-gap, (rd.dueQ ?? oldClock)-oldClock);
+    }
+    a.mixV2 = true;
+    a.drillCh = null;
+    a.mixSlot = 0;
+  }
   function spBuild(a) {
+    spUpgrade(a);
     const used = new Set([...Object.keys(a.done || {}), ...(a.skip || [])]);
     const pinned = Object.values(a.pins || {}).sort((x, y) => Number(y.key === a.current) - Number(x.key === a.current));
     const rrUsed = new Set(pinned.flatMap(x => x.ids || []));
@@ -5346,7 +5367,22 @@
     pinned.forEach(count);
 
     const rows = [];
-    const deferredRedrills = [];
+    const practice = {}, cases = {};
+    for (const [key,d] of spFresh(a)) {
+      const k = d.tab + d.ch;
+      practice[k] = (practice[k] || 0) + 1;
+      if (d.tab === 'crq') cases[key.split(':')[0]] = true;
+    }
+    const cycle = ['sba','sba','sba','crq','sba','sba','rapid'];
+    let slot = a.mixSlot || 0;
+    const track = x => {
+      if (x.tab === 'lessons' || x.redrill) return;
+      const k = x.tab + x.ch;
+      practice[k] = (practice[k] || 0) + 1;
+      if (x.c) cases[x.c] = true;
+      slot++;
+    };
+    pinned.forEach(track);
     const stepNow = a.stepCount || 0;
     const qNow = a.qStep ?? Object.keys(a.picks || {}).length;
     const recent = (a.history || []).slice(-6);
@@ -5357,10 +5393,10 @@
     // 1. Targeted Chapter Crash Recap right after a miss / reveal / shaky flag
     if (a.needRecapCh != null) {
       const ch = a.needRecapCh;
-      const lastRecap = a.recapAt?.[ch] ?? -99;
+
       const focusIdx = spBestFocusIndex(ch, a.last?.q);
-      const newSubtopic = focusIdx !== (a.recapFocus?.[ch] ?? -1);
-      if (stepNow - lastRecap >= 2 || newSubtopic) {
+
+      if (!pinned.some(x => x.urgentRecap)) {
         const l = getLesson(ch);
         const key = 'RC' + ch + '-' + stepNow;
         if (!used.has(key) && l) {
@@ -5368,7 +5404,7 @@
             tab: 'lessons', key, ch,
             title: l.title,
             focusIdx,
-            triggerQ: a.last?.q || null,
+            triggerQ: a.last?.q || null, triggerC: a.last?.c, triggerPart: a.last?.part,
             urgentRecap: true,
             why: a.last?.q ? ('Targeted recap for Q' + a.last.q) : ('Crash recap · Ch ' + ch),
             rank: 340
@@ -5398,7 +5434,7 @@
           rank: 258 + Math.min(30, Math.max(0, qNow - dueQ) * 5) + (rd.misses || 1) * 8
         };
         if (due) rows.push(item);
-        else deferredRedrills.push(item);
+
         continue;
       }
       if (pinnedQids.has(rd.q)) continue;
@@ -5418,7 +5454,7 @@
         rank: 260 + Math.min(30, Math.max(0, qNow - dueQ) * 5) + (rd.misses || 1) * 8
       };
       if (due) rows.push(item);
-      else deferredRedrills.push(item);
+
     }
 
     // 3. All MCQs, Chapter Crash Recaps, CRQ Fast-Cram parts, and High-Yield Rapid Review bursts
@@ -5432,8 +5468,8 @@
       }
       const weakRatio = (bad + 1) / (good + bad + 3);
       const boost = Math.max(-8, Math.min(28, a.weak?.[ch] || 0));
-      const followChBoost = a.drillCh === ch ? 46 : 0;
-      const baseScore = weight + 24 * weakRatio + boost - recent.filter(x => x === ch).length * 1.2;
+
+      const baseScore = weight + 8 * weakRatio + boost * .25 - recent.filter(x => x === ch).length * 1.2;
 
       const add = (tab, key, extra, info) => {
         if (used.has(key)) return;
@@ -5451,10 +5487,8 @@
         const tier = spQuestionTier(q);
         const prevWrong = !!(ST.wrongEver[q.id] || (ST.ans[q.id] && ST.ans[q.id] !== q.answer) || ST.revealed?.[q.id]);
         const multiYr = Math.min(12, Math.max(0, (q.yrs?.length || 1) - 1) * 6);
-        const extra = tier.pts + multiYr + (prevWrong ? 22 : 0) + (ST.saved[q.id] ? 6 : 0) + followChBoost;
-        const why = followChBoost
-          ? ('Follow-up drill · Ch ' + ch + ' (' + tier.tag + ')')
-          : prevWrong
+        const extra = tier.pts + multiYr + (prevWrong ? 22 : 0) + (ST.saved[q.id] ? 6 : 0);
+        const why = prevWrong
             ? ('Previously missed · ' + tier.tag)
             : (tier.tag + (q.yrs?.length > 1 ? ' · ' + q.yrs.length + ' yrs' : ''));
         add('sba', 'Q' + q.id, extra, { q: q.id, title: l.title, why });
@@ -5492,12 +5526,11 @@
 
     // Breadth-first high-yield practice cycle: 3 MCQs -> 1 CRQ -> 2 MCQs -> 1 Rapid Review burst.
     // Crash Recaps ONLY trigger right after a miss, "Don't know · Reveal", or "Still shaky" (never unprompted).
-    const cycle = ['sba', 'sba', 'sba', 'crq', 'sba', 'sba', 'rapid'];
-    let prev = a.last;
     let qsSinceRedrill = a.last?.redrill ? 0 : (a.qsSinceRedrill ?? 3);
-    let followDrillPending = a.drillCh != null && a.last?.tab === 'lessons';
+    if (pinned.some(x=>x.redrill)) qsSinceRedrill = 0;
+    else if (pinned.some(x=>x.q || x.c)) qsSinceRedrill++;
     while (rows.length) {
-      const slotTab = cycle[(stepNow + picked.length) % cycle.length];
+      const slotTab = cycle[slot % cycle.length];
       const hasNonRedrill = rows.some(r => !r.redrill);
       let bestIdx = -1, bestScore = -Infinity;
 
@@ -5505,18 +5538,8 @@
       for (let i = 0; i < rows.length; i++) {
         if (rows[i].urgentRecap && rows[i].rank > bestScore) { bestScore = rows[i].rank; bestIdx = i; }
       }
-      // Priority 2: Immediate follow-up MCQ in the chapter just recapped
-      if (bestIdx < 0 && followDrillPending) {
-        for (let i = 0; i < rows.length; i++) {
-          const x = rows[i];
-          if (x.tab === 'sba' && !x.redrill && x.ch === a.drillCh && x.rank > bestScore) {
-            bestScore = x.rank; bestIdx = i;
-          }
-        }
-        followDrillPending = false;
-      }
-      // Priority 3: Spaced due Re-drill (never two back-to-back while fresh items exist)
-      if (bestIdx < 0 && (qsSinceRedrill >= 2 || !hasNonRedrill)) {
+      // Retry only after two fresh questions, never count a recap as spacing.
+      if (bestIdx < 0 && (qsSinceRedrill >= 2 || !hasNonRedrill && qsSinceRedrill > 0)) {
         for (let i = 0; i < rows.length; i++) {
           const x = rows[i];
           if (x.dueNow && x.rank > bestScore) { bestScore = x.rank; bestIdx = i; }
@@ -5524,17 +5547,24 @@
       }
       // Priority 4: Strictly honor the cycle slot's tab (so CRQ, Rapid Review, and Recap actually appear on schedule!)
       if (bestIdx < 0) {
-        const wantTab = (prev?.tab === slotTab && slotTab !== 'sba') ? 'sba' : slotTab;
+        const wantTab = slotTab;
         const slotMatches = [];
         for (let i = 0; i < rows.length; i++) {
           if (!rows[i].dueNow && rows[i].tab === wantTab) slotMatches.push(i);
         }
         const candidates = slotMatches.length ? slotMatches : rows.map((_, i) => i).filter(i => !rows[i].dueNow);
+        // First sample the six major chapters, then all remaining MCQ chapters.
+        // Once covered, allocate the next question by practice count / syllabus weight.
+        const scores = {};
         for (const i of candidates) {
           const x = rows[i];
-          const sameChPenalty = -5 * (nByCh[x.ch] || 0) - 6 * (nByKind[x.tab + x.ch] || 0);
-          const repeatNonSba = (prev?.tab === x.tab && x.tab !== 'sba') ? -24 : 0;
-          const sc = x.rank + sameChPenalty + repeatNonSba;
+          const k = x.tab + x.ch;
+          if (!(k in scores)) {
+            const n = practice[k] || 0;
+            scores[k] = x.q ? (!n ? (spCore.includes(x.ch) ? 2000 : 1000) : -180 * n / spWeight(x.ch))
+              : x.c ? -18*n : -8*(nByCh[x.ch]||0);
+          }
+          const sc = x.rank + scores[k] + (x.c && !cases[x.c] ? 24 : 0);
           if (sc > bestScore) { bestScore = sc; bestIdx = i; }
         }
       }
@@ -5546,12 +5576,7 @@
       count(best);
       if (best.redrill) qsSinceRedrill = 0;
       else if (best.tab === 'sba' || best.tab === 'crq') qsSinceRedrill++;
-      prev = best;
-    }
-    // Only if no fresh items remain anywhere in the bank, surface remaining deferred re-drills in due order
-    if (!picked.length && deferredRedrills.length) {
-      deferredRedrills.sort((x, y) => (x.dueQ || 0) - (y.dueQ || 0));
-      picked.push(...deferredRedrills);
+      track(best);
     }
     return picked;
   }
@@ -5695,7 +5720,10 @@
       spEnsureTrail(prev);
       spRefresh();
       const curTrail = (prev.cursor >= 0 && prev.trail[prev.cursor]) ? prev.trail[prev.cursor] : null;
-      if (curTrail) { spGo(curTrail, { trailIdx: prev.cursor, reviewing: true }); toast('Resumed Exam Sprint · Ch ' + curTrail.ch); return; }
+      if (curTrail && !prev.current && prev.done[curTrail.key] && !spPlan.length) {
+        prev.all = true; spList('redrill'); return;
+      }
+      if (curTrail && prev.current) { spGo(curTrail, { trailIdx: prev.cursor, reviewing: true }); toast('Resumed Exam Sprint · Ch ' + curTrail.ch); return; }
       const target = spPlan.find(r => r.key === prev.current) || spPlan[0];
       if (target) { spGo(target); toast('Resumed Exam Sprint · Ch ' + target.ch); return; }
     }
@@ -5711,7 +5739,7 @@
       spGo(spPlan[0]);
       toast((fresh ? 'Exam Sprint restarted' : 'Exam Sprint started') + ' · Ch ' + spPlan[0].ch);
     } else {
-      ST.tab = 'sba'; ST.qbView = 'hub'; closeModal(); saveState(); render(false); resume();
+      ST.sprint.all = true; ST.tab = 'sba'; ST.qbView = 'hub'; closeModal(); saveState(); render(false); resume();
       toast('All items are already complete');
     }
   }
@@ -5737,19 +5765,25 @@
       : spPlan.map((x, i) => ({ x, i })).filter(({ x }) => filter === 'all' || filter === x.tab);
     const shown = rows.slice(0, 80);
     const tabs = [['all', 'All'], ['redrill', 'Re-drill (' + rdList.length + ')'], ...spTabs.map(t => [t, spNames[t]])];
-    const tagRight = x => x.redrill ? (x.wait > 0 ? 'In ' + x.wait + ' Qs' : 'Ready') : x.tab === 'lessons' ? 'Recap' : x.tab === 'crq' ? 'CRQ' : x.tab === 'rapid' ? (x.ids.length + ' terms') : ('Ch ' + x.ch);
+    const tagRight = x => x.redrill ? (x.wait > 0 ? 'In ' + x.wait + ' Qs' : a.qsSinceRedrill===0 ? 'Wait' : 'Ready') : x.tab === 'lessons' ? 'Recap' : x.tab === 'crq' ? 'CRQ' : x.tab === 'rapid' ? (x.ids.length + ' terms') : ('Ch ' + x.ch);
     modalKind = 'sprint';
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
       <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${spBtn('shuffle', '↻ Shuffle mix')}${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
       <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : filter === 'lessons' ? 'Crash Recaps trigger automatically right after a missed or revealed question (or pick any chapter from the sidebar).' : 'No further steps in this filter.')}</p>
-      ${shown.map(({ x, i, rdQ, rdCrq }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : rdCrq ? 'rdc:' + esc(rdCrq) : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
+      ${shown.map(({ x, i, rdQ, rdCrq }) => `<button class="sp-item" ${x.redrill && (x.wait>0 || a.qsSinceRedrill===0) ? 'disabled' : ''} data-sp="${rdQ ? 'rd' + rdQ : rdCrq ? 'rdc:' + esc(rdCrq) : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
       <div class="sp-line" style="margin-top:14px">${spBtn('all', '‹ QBank')}${spBtn('close', 'Keep drilling', 'pri')}</div>
     </div>`);
     $('modalSheet').scrollTop = 0;
   }
 
+  function spAid() {
+    if (!spMode()) return;
+    const x = spNow();
+    if (x?.q && !spState().picks[x.q]) { x.assisted = true; saveState(); }
+  }
   function spFormulasModal(mode = 'formulas') {
+    spAid();
     const curCh = spNow()?.ch ?? spState()?.last?.ch ?? null;
     const groups = (RR_DATA.formulas_cutoffs || []).slice();
     const isMatch = g => curCh != null && (Number(g.ch) === Number(curCh) || (Number(g.ch) === 7 && Number(curCh) === 9) || (Number(g.ch) === 4 && [1, 3, 4, 11].includes(Number(curCh))));
@@ -5788,12 +5822,21 @@
     const a = spState(); clearTimeout(autoNextTimer);
     spEnsureTrail(a);
     if (spMode() && spNow()) bookmark();
-    if (x.redrill && x.q && !opts.reviewing) {
+    if (x.q && !opts.reviewing && !x.redrill && !a.picks[x.q]) {
+      x.seen = !!(ST.ans[x.q] || ST.revealed?.[x.q] || ST.wrongEver[x.q]);
+    }
+    if (x.redrill && !opts.reviewing && a.current !== x.key) {
+      const rd = a.redrill.find(r => x.q ? r.q === x.q : r.crqKey === x.c+':'+x.part);
+      if (!rd || a.qStep < rd.dueQ || a.qsSinceRedrill === 0) {
+        toast('Finish more new questions before this re-drill'); return;
+      }
+    }
+    if (x.redrill && x.q && !opts.reviewing && a.current !== x.key) {
       delete a.picks[x.q];
       delete a.tries[x.q];
       delete openOpts[x.q];
     }
-    if (x.redrill && x.tab === 'crq' && x.c && x.part && !opts.reviewing) {
+    if (x.c && x.part && !opts.reviewing && a.current !== x.key && !a.started[x.key]) {
       ST.crqOpen[x.c + ':' + x.part] = false;
     }
     a.all = false; a.stepTab = x.tab; a.pins = { [x.tab]: x }; a.current = x.key;
@@ -5802,7 +5845,12 @@
       a.cursor = opts.trailIdx;
     } else {
       const existingIdx = a.trail.findIndex(it => it.key === x.key);
-      if (existingIdx >= 0) {
+      if (existingIdx >= 0 && !a.done[x.key] && existingIdx < a.trail.length-1) {
+        // A question left for a manual detour must become actionable again.
+        a.trail.splice(existingIdx,1);
+        a.trail.push(x);
+        a.cursor = a.trail.length-1;
+      } else if (existingIdx >= 0) {
         a.trail[existingIdx] = x;
         a.cursor = existingIdx;
       } else {
@@ -5856,7 +5904,7 @@
     const cur = a.redrill.find(r => r.q === qid);
     if (cur) {
       cur.misses = (cur.misses || 1) + 1;
-      cur.dueQ = qNow + 8;
+      cur.dueQ = qNow + 10;
     } else {
       a.redrill.push({ q: qid, ch, dueQ: qNow + 10, misses: 1 });
     }
@@ -5869,7 +5917,7 @@
     const cur = a.redrill.find(r => r.crqKey === crqKey);
     if (cur) {
       cur.misses = (cur.misses || 1) + 1;
-      cur.dueQ = qNow + 8;
+      cur.dueQ = qNow + 10;
     } else {
       a.redrill.push({ crqKey, c: cId, part, ch, dueQ: qNow + 10, misses: 1 });
     }
@@ -5877,6 +5925,9 @@
 
   function spAdvance(action) {
     const a = spState(), x = spNow(); if (!x) return;
+    spUpgrade(a);
+    if (a.done[x.key] || !spAtTip()) return;
+    if (x.c && action === 'done' && !ST.crqOpen[x.c+':'+x.part]) return;
     a.stepCount = (a.stepCount || 0) + 1;
     const pick = x.q ? a.picks[x.q] : null;
     const revealed = pick === '?';
@@ -5884,27 +5935,32 @@
     const skip = action === 'skip' && !(x.q && pick);
 
     if (skip) {
+      if (x.redrill) {
+        const rd = a.redrill.find(r=>x.q ? r.q===x.q : r.crqKey===x.c+':'+x.part);
+        if (rd) { rd.dueQ=a.qStep+10; rd.misses++; }
+      }
       a.skip.push(x.key);
       if (x.ids) a.rrSkip.push(...x.ids);
       if (x.tab === 'lessons' && a.needRecapCh === x.ch) { a.needRecapCh = null; a.recapAt[x.ch] = a.stepCount; }
       a.last = null;
     } else {
-      const bad = action === 'weak' || !!miss;
+      const bad = action === 'weak' || !!miss || !!(x.q && x.assisted);
+      if (!x.redrill && x.tab !== 'lessons') a.mixSlot = ((a.mixSlot || 0) + 1) % 7;
       if (x.tab === 'sba' || x.tab === 'crq') {
-        a.qStep = (a.qStep ?? Object.keys(a.picks || {}).length) + 1;
+        if (!x.redrill) a.qStep++;
         a.qsSinceRedrill = x.redrill ? 0 : ((a.qsSinceRedrill ?? 3) + 1);
       }
       if (x.ids) x.ids.forEach(id => ST.rrChecked[id] = true);
-      a.done[x.key] = { tab: x.tab, ch: x.ch, bad, revealed };
+      a.done[x.key] = { tab: x.tab, ch: x.ch, bad, revealed, pick, q:x.q, assisted: !!x.assisted, seen: !!x.seen, redrill: !!x.redrill };
       a.weak[x.ch] = (a.weak[x.ch] || 0) + (bad ? 12 : x.q ? -4 : -2);
-      a.last = { ch: x.ch, tab: x.tab, q: x.q, bad, revealed, redrill: !!x.redrill };
+      a.last = { ch: x.ch, tab: x.tab, q: x.q, c:x.c, part:x.part, bad, revealed, redrill: !!x.redrill };
       a.history.push(x.ch);
 
       if (x.q) {
         if (bad) {
           spQueueRedrill(a, x.q, x.ch);
-          a.needRecapCh = x.ch;
-          a.drillCh = x.ch;
+          a.needRecapCh = miss || action === 'weak' ? x.ch : null;
+          a.drillCh = null;
         } else {
           // Got it right! Graduate out of re-drill if it was in there
           const before = (a.redrill || []).length;
@@ -5918,13 +5974,13 @@
         a.recapAt[x.ch] = a.stepCount;
         if (typeof x.focusIdx === 'number') a.recapFocus[x.ch] = x.focusIdx;
         if (a.needRecapCh === x.ch) a.needRecapCh = null;
-        a.drillCh = x.ch; // Follow recap immediately with a drill question from this chapter!
+        a.drillCh = null;
       } else if (x.tab === 'crq') {
         const ck = x.c + ':' + x.part;
         if (bad) {
           spQueueRedrillCrq(a, x.c, x.part, x.ch);
           a.needRecapCh = x.ch;
-          a.drillCh = x.ch;
+          a.drillCh = null;
         } else {
           const before = (a.redrill || []).length;
           a.redrill = (a.redrill || []).filter(r => r.crqKey !== ck);
@@ -5936,7 +5992,7 @@
     delete a.pins[x.tab]; a.current = '';
     spRefresh();
     if (spPlan.length) spGo(spPlan[0]);
-    else { ST.tab = 'sba'; ST.qbView = 'hub'; saveState(); render(false); spList(); }
+    else { a.all = true; ST.tab = 'sba'; ST.qbView = 'hub'; saveState(); render(false); spList(); }
   }
 
   function spBody() {
@@ -5951,7 +6007,9 @@
     const rdCount = (a.redrill || []).length;
 
     // Live Sprint stats (matching regular QBank sidebar!)
-    const pickEntries = Object.entries(a.picks || {});
+    const latest = {...a.picks};
+    for (const rd of a.redrill) if (rd.q && !latest[rd.q]) latest[rd.q] = Object.values(a.done).findLast(d=>d.tab==='sba' && d.q===rd.q)?.pick || '?';
+    const pickEntries = Object.entries(latest);
     const mcqDone = pickEntries.length;
     const mcqOk = pickEntries.filter(([id, v]) => v !== '?' && DATA.qbank[Number(id) - 1]?.answer === v).length;
     const mcqBad = mcqDone - mcqOk;
@@ -6006,22 +6064,25 @@
       ${nextPreviewTxt ? `<span class="sp-upnext">Up next: <b>${esc(nextPreviewTxt)}</b></span>` : ''}
     </div>`;
 
-    const answeredQ = !!(x.q && a.picks[x.q] && !a.tries[x.q]);
-    const missedOrRev = answeredQ && (a.picks[x.q] === '?' || a.picks[x.q] !== DATA.qbank[x.q - 1].answer);
-    const nextAct = !atTip ? 'next-step' : 'done';
+    const oldPick = a.done[x.key]?.pick;
+    const shownPick = oldPick || a.picks[x.q];
+    const answeredQ = !!(x.q && shownPick && (oldPick || !a.tries[x.q]));
+    const missedOrRev = answeredQ && (shownPick === '?' || shownPick !== DATA.qbank[x.q - 1].answer);
+    const checkCrq = !!(atTip && x.c && !ST.crqOpen[x.c+':'+x.part]);
+    const nextAct = !atTip ? 'next-step' : checkCrq ? 'check-crq' : 'done';
     const nextLabel = !atTip
       ? 'Next ›'
       : x.q
         ? (missedOrRev ? 'Recap & Re-drill →' : 'Next ›')
         : x.tab === 'lessons'
-          ? ('Got it → Drill Ch ' + x.ch)
-          : x.ids ? 'Mark reviewed →' : 'Got it →';
+          ? 'Continue mix ›'
+          : x.ids ? 'Mark reviewed →' : checkCrq ? 'Check answer · 0' : 'Got it →';
     const showNextBtn = !atTip || !x.q || answeredQ;
     const footer = `<div class="sp-actions">
       <button type="button" class="btn sm" data-sp="prev"${canPrev ? '' : ' disabled'}>‹ Prev</button>
       ${atTip && x.q && !answeredQ ? spBtn('skip', 'Skip') : ''}
       ${atTip && x.q && answeredQ && !missedOrRev ? spBtn('weak', 'Shaky · Recap') : ''}
-      ${atTip && !x.q ? spBtn('weak', 'Still shaky') : ''}
+      ${atTip && x.c ? spBtn('weak', 'Still shaky') : ''}
       <span class="sp-keys-hint">${x.q ? 'Keys: 1–5 / A–E · 0 reveal · F formulas · R recap · ←/→ nav' : 'Keys: ←/→ nav · 0 reveal · F formulas · R recap'}</span>
       ${showNextBtn ? spBtn(nextAct, nextLabel, 'pri') : ''}
     </div>`;
@@ -6030,13 +6091,23 @@
     if (x.tab === 'lessons') {
       const l = getLesson(x.ch);
       const cs = l.crash_sheet || {};
+      const srcQ = x.triggerQ ? DATA.qbank[x.triggerQ-1] : null;
+      const srcC = x.triggerC && DATA.crqs.find(c=>c.id===x.triggerC)?.subs.find(s=>s.label===x.triggerPart);
+      const fix = srcQ || srcC;
       const focusItem = (spFocus[x.ch] && x.focusIdx >= 0) ? spFocus[x.ch][x.focusIdx] : null;
       html = `<div class="lesson-inner sp-recap"><article class="sec-card">
         <div class="sp-recap-top">
           <h1 class="ch-title">Ch ${l.id} Crash Recap · ${esc(l.title)}</h1>
           <button type="button" class="btn sm sp-full-ch-btn" data-sp="full-ch:${l.id}" title="Open full Chapter ${l.id} (QBank tab brings you right back here)">Full chapter ↗</button>
         </div>
-        ${focusItem ? `<div class="sp-focus-box">
+        ${fix ? `<div class="sp-focus-box">
+          <div class="sp-focus-eyebrow">Quick fix · ${srcQ ? 'Q'+srcQ.id : esc(x.triggerC+' · '+x.triggerPart)}</div>
+          <div class="sec-body">${linkGloss(esc(srcQ ? srcQ.pearl : srcC.golden_4line || srcC.model))}</div>
+          ${srcC?.rubric?.length ? `<div class="sp-trap"><b>Scoring points</b><ul>${srcC.rubric.map(t=>`<li>${linkGloss(esc(t))}</li>`).join('')}</ul></div>` : ''}
+          ${(srcQ?.why_trap || srcC?.trap) ? `<div class="sp-trap"><b>Exam trap</b>${linkGloss(esc(srcQ?.why_trap || srcC?.trap))}</div>` : ''}
+          <div class="sp-recall">ก่อนกดไปต่อ ลองไม่มองเฉลยแล้วตอบให้ได้ว่า ${srcQ ? 'โจทย์ให้เบาะแสอะไร แล้วทำไมถึงเลือกข้อนี้' : 'ถ้าเขียนใหม่ ต้องใส่ประเด็นไหนถึงได้คะแนน'}</div>
+        </div><details class="sp-more"><summary>Chapter formulas &amp; notes</summary>` : ''}
+        ${!fix && focusItem ? `<div class="sp-focus-box">
           <div class="sp-focus-eyebrow">${x.triggerQ ? 'Targeted fix for Q' + x.triggerQ : 'Core takeaway'}</div>
           <h2>${esc(focusItem[0])}</h2>
           <div class="sec-body">${linkGloss(esc(focusItem[1]))}</div>
@@ -6045,27 +6116,32 @@
         ${(cs.formulas || []).length ? `<div class="formula-grid" style="margin-bottom:14px">${cs.formulas.map(f => `<div class="fm-card"><div class="fm-name">${esc(f.name)}</div><div class="fm-eq">${esc(f.eq || f.expr || '')}</div></div>`).join('')}</div>` : ''}
         ${(cs.must_remember || []).length ? `<div class="rc-box must" style="margin-bottom:12px"><h4>Must-Know for Tomorrow</h4><ul>${cs.must_remember.map(m => `<li>${linkGloss(esc(m))}</li>`).join('')}</ul></div>` : ''}
         ${(cs.traps || []).length ? `<div class="rc-box trap"><h4>Common Exam Traps</h4><ul>${cs.traps.map(tp => `<li>${linkGloss(esc(tp))}</li>`).join('')}</ul></div>` : ''}
-        ${focusItem && l.deep_sections?.[x.focusIdx] ? `<details class="sp-more"><summary>Peek full section text</summary>${lessonSectionHTML(l.deep_sections[x.focusIdx])}</details>` : ''}
+        ${fix ? '</details>' : ''}
+        ${!fix && focusItem && l.deep_sections?.[x.focusIdx] ? `<details class="sp-more"><summary>Peek full section text</summary>${lessonSectionHTML(l.deep_sections[x.focusIdx])}</details>` : ''}
       </article></div>`;
     } else if (x.tab === 'crq') {
       const c = DATA.crqs.find(c => c.id === x.c);
-      html = crqCardHTML({ ...c, points_total: 0, subs: c.subs.filter(s => s.label === x.part) }, true);
+      html = '<div class="sp-crq-cue">Try from memory first. Check the scoring points, then choose Got it or Still shaky.</div>' + crqCardHTML({ ...c, points_total: 0, subs: c.subs.filter(s => s.label === x.part) }, true);
     } else if (x.tab === 'sba') {
-      const q = DATA.qbank[x.q - 1], trying = a.tries[x.q];
+      const q = DATA.qbank[x.q - 1], trying = !oldPick && a.tries[x.q];
       const state = {
         ...ST,
+        hints: { [x.q]: !!x.showHint },
+        struck: { [x.q]: x.crossed || {} },
         qbShowAns: false,
-        qbRetry: !!trying || (!a.picks[x.q] && ST.qbRetry),
-        ans: a.picks,
-        revealed: a.picks[x.q] === '?' ? { [x.q]: true } : {},
+        qbRetry: !!trying || (!shownPick && ST.qbRetry),
+        ans: { [x.q]: shownPick },
+        revealed: shownPick === '?' ? { [x.q]: true } : {},
         elim: a.tries
       };
       html = questionHTML(q, cursor, false, false, state, a.tries, true).qCardHTML;
-      if (answeredQ) {
+      if (answeredQ && atTip) {
         if (missedOrRev) {
-          html += `<div class="sp-banner"><span><b>Queued for re-drill</b> — Q${q.id} will come back after ~10 new questions so you have to re-think it fresh, and Ch ${q.ch} Crash Recap is up next.</span><button type="button" class="btn sm" data-open-drw="${q.ch}">Peek Ch ${q.ch} Recap</button></div>`;
+          html += `<div class="sp-banner"><span><b>Queued for re-drill</b> · Q${q.id} can return after at least 10 new questions. Quick fix next.</span><button type="button" class="btn sm" data-open-drw="${q.ch}">Peek Ch ${q.ch} Recap</button></div>`;
+        } else if (x.assisted) {
+          html += `<div class="sp-banner">Correct with help. Try it again without hints after at least 10 new questions.</div>`;
         } else if (x.redrill) {
-          html += `<div class="sp-banner ok"><span><b>Mastered!</b> You nailed this re-drill — hit Next to clear it from your weak queue.</span></div>`;
+          html += `<div class="sp-banner ok"><span><b>Correct on repeat</b> Next clears this item from the queue.</span></div>`;
         }
       }
     } else {
@@ -6126,7 +6202,7 @@
       if (entry.trailIdx === cursor) cls += ' cur';
       if (entry.trailIdx >= 0) {
         if (it.q) {
-          const p = a.picks?.[it.q];
+          const p = a.done[it.key]?.pick || a.picks?.[it.q];
           if (p) cls += (p !== '?' && p === DATA.qbank[it.q - 1]?.answer) ? ' o' : ' x';
           if (ST.saved[it.q]) cls += ' f';
         } else if (a.done?.[it.key]) {
@@ -6140,38 +6216,41 @@
       return `<button type="button" class="agbtn${cls}" data-sp="${act}" title="Step ${n + 1} · ${spNames[it.tab]} · Ch ${it.ch} · ${spLabel(it)}">${badge}</button>`;
     }).join('');
 
-    // Pass Radar: 6 Core High-Yield Chapters (~70% of EBM exam: Ch 2, 6, 7, 8, 9, 14) + survival milestones
-    const coreChs = [2, 6, 7, 8, 9, 14];
+    // Distinguish exposure, first attempts and delayed recall. No predicted grade.
+    const freshRows = spFresh(a).map(([,d])=>d);
+    const sbaRows = freshRows.filter(d=>d.tab==='sba');
+    const coverage = new Set(sbaRows.map(d=>d.ch));
+    const written = freshRows.length - sbaRows.length;
+    const recentNew = sbaRows.filter(d=>d.pick && !d.seen).slice(-10);
+    const repeatRows = Object.values(a.done).filter(d=>d.tab==='sba' && d.redrill);
+    const ratio = rows => rows.length ? rows.filter(d=>!d.bad && !d.assisted).length + '/' + rows.length : '–';
+    const coreChs = spCore;
     let coreTouched = 0;
     const coreChipsHTML = coreChs.map(ch => {
-      const qs = DATA.qbank.filter(q => q.ch === ch);
-      let tot = 0, ok = 0;
-      for (const q of qs) {
-        const v = a.picks?.[q.id] || ST.ans[q.id];
-        if (v) { tot++; if (v !== '?' && v === q.answer) ok++; }
-      }
-      const hasDoneOther = Object.values(a.done || {}).some(d => d.ch === ch);
-      const touched = tot > 0 || hasDoneOther;
-      if (touched) coreTouched++;
-      const acc = tot ? Math.round((ok / tot) * 100) : null;
-      const cls = !touched ? '' : (acc !== null && acc < 60) ? ' low' : ((tot >= 2 && acc >= 60) || (tot >= 1 && ok >= 1 && hasDoneOther)) ? ' ok' : ' seen';
+      const samples = sbaRows.filter(d=>d.ch===ch);
+      const tot = samples.length, ok = samples.filter(d=>!d.bad).length;
+      if (tot) coreTouched++;
+      const cls = !tot ? '' : !ok ? ' low' : ' seen';
       const l = getLesson(ch);
       return `<button type="button" class="sp-core-chip${cls}" data-sp="recap-ch:${ch}" title="Ch ${ch} · ${esc(l.title)}${tot ? ` (${ok}/${tot} correct)` : ' (not started)'} — click for Crash Recap">Ch ${ch}</button>`;
     }).join('');
-    const allMcqDone = new Set([...Object.keys(a.picks || {}), ...Object.keys(ST.ans || {}).filter(k => ST.ans[k])]).size;
-    const allCrqDone = Math.max(crqDone, Object.keys(ST.crqOpen || {}).filter(k => ST.crqOpen[k]).length);
-    const passPct = Math.min(100, Math.round((coreTouched / coreChs.length) * 40 + (Math.min(allMcqDone, 60) / 60) * 35 + (Math.min(allCrqDone, 12) / 12) * 25));
     const passRadarHTML = `<div class="sp-radar">
-      <div class="sp-radar-top"><span>Pass readiness</span><b class="${passPct >= 80 ? 'ok' : ''}">${passPct >= 80 ? 'Pass zone ✓' : passPct + '%'}</b></div>
-      <div class="sp-radar-bar"><i style="width:${passPct}%" class="${passPct >= 80 ? 'ok' : ''}"></i></div>
+      <div class="sp-radar-top"><span>MCQ chapters</span><b>${coverage.size}/14</b></div>
+      <div class="sp-radar-bar"><i style="width:${coverage.size/14*100}%"></i></div>
       <div class="sp-core-row" aria-label="6 core exam chapters">${coreChipsHTML}</div>
-      <div class="sp-radar-sub">Core Chs ${coreTouched}/6 · MCQs ${Math.min(allMcqDone, 60)}/60 · CRQs ${Math.min(allCrqDone, 12)}/12</div>
+      <div class="sp-radar-sub">Core ${coreTouched}/6 · ${sbaRows.length} MCQs · ${written} CRQ parts</div>
+      <div class="sbs-row"><span>New · last 10</span><b>${ratio(recentNew)}</b></div>
+      <div class="sbs-row"><span>MCQ re-drills</span><b>${ratio(repeatRows)}</b></div>
+      <div class="sp-radar-sub">Correct without help / attempts since update. Reveals and shaky answers count as misses.</div>
     </div>`;
 
+    const pulse = `<details class="sp-pulse"><summary>MCQ ${coverage.size}/14 chapters · New ${ratio(recentNew)} · Re-drill ${ratio(repeatRows)}</summary>
+      <div>New counts the last 10 unseen MCQs. Re-drill counts repeated MCQs. Only unaided, confident answers count as correct here. The first number is correct, the second is attempts. Both start with this update.</div>
+      <div>Use 0 when stuck. For CRQs, say the answer before checking the rubric. Choose Still shaky if you missed a scoring point.</div></details>`;
     const sideColHTML = `<aside class="qb-side-col" aria-label="Exam Sprint score and sheet">
       <div class="side-card">
         <div class="sbs-top">
-          <span class="sbs-lbl">Score (Exam Sprint)</span>
+          <span class="sbs-lbl">MCQ · latest answers</span>
           <b class="sbs-pct${pctNum !== null ? (pctNum >= 70 ? ' ok' : (pctNum < 50 ? ' no' : '')) : ''}">${pctNum !== null ? pctNum + '%' : '—'}</b>
         </div>
         <div class="sbs-bar">
@@ -6204,7 +6283,7 @@
       </div>
     </aside>`;
 
-    root.innerHTML = `<div class="qb-page sp-page"><div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div><div class="sp-work">${headRow}<div class="qb-grid"><div class="sp-main-col">${heading}${html}${footer}</div>${sideColHTML}</div></div></div>`;
+    root.innerHTML = `<div class="qb-page sp-page"><div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div><div class="sp-work">${headRow}<div class="qb-grid"><div class="sp-main-col">${heading}${pulse}${html}${footer}</div>${sideColHTML}</div></div></div>`;
 
     // Mobile sticky footer (same familiar layout as QBank!)
     const ftr = $('quizFtr');
@@ -6213,7 +6292,7 @@
         <button type="button" class="btn" data-sp="prev" ${canPrev ? '' : 'disabled'}>‹ Prev</button>
         ${x.q && !answeredQ ? `<button type="button" class="btn sq" data-sp="hint">Hint</button>` : `<button type="button" class="btn sq" data-open-drw="${x.ch}">Recap</button>`}
         <button type="button" class="btn sq" data-sp="list">${cursor + 1}/${Math.max(totalSteps, 1)} ▾</button>
-        <button type="button" class="btn pri" data-sp="${showNextBtn ? nextAct : 'skip'}">${showNextBtn ? (atTip && x.q && missedOrRev ? 'Recap ›' : 'Next ›') : 'Skip ›'}</button>
+        <button type="button" class="btn pri" data-sp="${showNextBtn ? nextAct : 'skip'}">${showNextBtn ? (checkCrq ? 'Check' : atTip && x.q && missedOrRev ? 'Recap ›' : atTip && x.c ? 'Got it' : 'Next ›') : 'Skip ›'}</button>
       `;
     }
     updateNavUI();
@@ -6241,15 +6320,26 @@
 
   function spHandle(t) {
     const act = t.closest('[data-sp]')?.dataset.sp;
+    if (spMode() && spAtTip() && act && /^(jump-tab:|recap-ch:|up:|go[0-9]|rd[0-9]|rdc:)/.test(act)) {
+      const x = spNow(), a = spState();
+      if (x?.q && a.picks[x.q] && !a.done[x.key]) {
+        toast('Tap Next to save this attempt first'); return true;
+      }
+    }
     if (act) {
       const a = spState();
       if (act === 'start') spStart(false);
       else if (act === 'reset') spStart(true);
+      else if (act === 'check-crq') {
+        const sub = document.querySelector('.sp-work [data-toggle-sub]');
+        if (sub && !ST.crqOpen[sub.dataset.toggleSub]) sub.click();
+        document.querySelector('.sp-work .sub-card')?.scrollIntoView({block:'start'});
+      }
       else if (act === 'prev') spMoveTrail(-1);
       else if (act === 'next-step') spMoveTrail(1);
       else if (act === 'hint') {
         const curX = spNow();
-        if (curX?.q) { ST.hints[curX.q] = !ST.hints[curX.q]; saveState(); render(false); }
+        if (curX?.q) { spAid(); curX.showHint = !curX.showHint; saveState(); render(false); }
       } else if (act.startsWith('trail:')) {
         const ti = Number(act.slice(6));
         if (!Number.isNaN(ti) && a?.trail?.[ti]) {
@@ -6310,7 +6400,10 @@
         if (ST.mock && !ST.mock.done) { toast('Finish the mock exam before returning to Sprint.'); return true; }
         bookmark(); a.all = false; spEnsureTrail(a); spRefresh();
         const curTrail = (a.cursor >= 0 && a.trail[a.cursor]) ? a.trail[a.cursor] : null;
-        if (curTrail) { spGo(curTrail, { trailIdx: a.cursor, reviewing: true }); return true; }
+        if (curTrail && !prev.current && prev.done[curTrail.key] && !spPlan.length) {
+        prev.all = true; spList('redrill'); return;
+      }
+      if (curTrail && prev.current) { spGo(curTrail, { trailIdx: a.cursor, reviewing: true }); return true; }
         const x = spPlan.find(r => r.key === a.current) || spPlan[0];
         if (x) spGo(x); else { ST.tab = 'sba'; ST.qbView = 'hub'; saveState(); render(false); }
       } else if (act === 'list' || act.startsWith('list-')) spList(act.slice(5) || 'all');
@@ -6337,6 +6430,14 @@
     }
 
     if (!spMode()) return false;
+    const sub = t.closest('[data-toggle-sub]');
+    if (sub && spNow()?.c) {
+      const key = sub.dataset.toggleSub;
+      ST.crqOpen[key] = !ST.crqOpen[key];
+      const y = $('viewRoot').scrollTop;
+      saveState(); render(false); $('viewRoot').scrollTop = y;
+      return true;
+    }
     if (t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-crq],#drawerFullBtn')) {
       bookmark(); saveState(); return false;
     }
@@ -6354,11 +6455,14 @@
     const x = spNow(), a = spState();
     if (!x?.q || !t.closest('.q-card')) return false;
     const q = DATA.qbank[x.q - 1], id = q.id;
+    if (a.done[x.key]?.pick && !spAtTip() && t.closest('[data-ans]')) {
+      t.closest('.orow').classList.toggle('open'); return true;
+    }
     const k = t.closest('[data-ans]')?.dataset.ans;
     const strike = t.closest('[data-strike]')?.dataset.strike;
     if (strike) {
-      ST.struck[id] ||= {}; ST.struck[id][strike] = !ST.struck[id][strike];
-      t.closest('.orow').classList.toggle('struck', ST.struck[id][strike]); saveState(); return true;
+      x.crossed ||= {}; x.crossed[strike] = !x.crossed[strike];
+      t.closest('.orow').classList.toggle('struck', x.crossed[strike]); saveState(); return true;
     }
     if (t.closest('#idkBtn')) {
       // "Don't know · Reveal" — show full explanation immediately without forcing a random guess!
@@ -6390,7 +6494,7 @@
     else if (t.closest('#toggleAllOexpBtn')) {
       const keys = Object.keys(q.options);
       openOpts[id] = new Set(keys.every(o => openOpts[id]?.has(o)) ? [] : keys);
-    } else if (t.closest('#toggleHintBtn')) ST.hints[id] = !ST.hints[id];
+    } else if (t.closest('#toggleHintBtn')) { spAid(); x.showHint = !x.showHint; }
     else if (t.closest('#saveQBtn')) ST.saved[id] = !ST.saved[id];
     else if (t.closest('#copyQBtn')) {
       navigator.clipboard?.writeText(q.stem + '\n' + Object.keys(q.options).map(o => o + '. ' + q.options[o]).join('\n'))
