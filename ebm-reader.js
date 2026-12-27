@@ -5075,21 +5075,22 @@
       <div class="ad-line">${adBtn('settings','‹ Settings')}${on?adBtn('adjust','Update time','pri'):''}${adBtn('start',on?'New plan':'Start adaptive study',on?'':'pri')}</div>
     </div>`);
     $('modalSheet').scrollTop=0;
-    $('adMin').oninput=$('adEnd').oninput=adPreview;adPreview();adTick();
+    $('adMin').oninput=$('adMin').onchange=$('adEnd').oninput=$('adEnd').onchange=adPreview;adPreview();adTick();
   }
   function adNew(){
     const kind=$('adDuration').hidden?'end':'active';
     const until=new Date($('adEnd').value).getTime();
-    const min=Number($('adMin').value);
+    const min=Math.round(Number($('adMin').value));
     const ms=kind==='end'?until-Date.now():min*60000;
-    if(!(ms>=10000&&ms<=86400000)||kind==='active'&&!Number.isInteger(min))return null;
+    if(kind==='active'&&!(min>=1&&min<=1440))return null;
+    if(!(ms>=10000&&ms<=72*3600000))return null;
     return {on:true,kind,ms,until,id:Date.now(),all:false,paused:false,done:{},pins:{},started:{},skip:[],rrSkip:[],weak:{},history:[],picks:{},tries:{},current:'',last:null};
   }
   function adPreview(){
     const a=adNew(),p=$('adPreview'),start=document.querySelector('[data-ad="start"]');
     start.disabled=!a;
     const adjust=document.querySelector('[data-ad=adjust]');if(adjust)adjust.disabled=!a||!!(ST.mock&&!ST.mock.done);
-    if(!a){p.textContent='Enter 1–1,440 minutes or a future time within 24 hours.';return}
+    if(!a){p.textContent='Enter 1–1,440 minutes or a future time within 72 hours.';return}
     const rows=adBuild(a,Math.floor(a.ms/1000));
     const x=rows[0];
     p.innerHTML=x?`<b>New plan · Ch ${x.ch} · ${esc(x.title)}</b><div>${adTabs.map(t=>rows.filter(r=>r.tab===t).length+' '+({lessons:'topics',sba:'MCQs',crq:'CRQ parts',rapid:'review blocks'})[t]).join(' · ')}</div>${adTotal(rows)<a.ms/1000-90?'<small>All available steps fit. Use the remaining time for review.</small>':''}`:'No pending steps fit. Try more time or browse the full course.';
@@ -5234,7 +5235,10 @@
       if(act==='setup')adSetup();
       else if(act==='settings')openSettings();
       else if(act==='active'||act==='end'){
-        $('adDuration').hidden=act==='end';$('adDeadline').hidden=act!=='end';adPreview();
+        $('adDuration').hidden=act==='end';$('adDeadline').hidden=act!=='end';
+        document.querySelector('[data-ad="active"]')?.setAttribute('aria-pressed',String(act==='active'));
+        document.querySelector('[data-ad="end"]')?.setAttribute('aria-pressed',String(act==='end'));
+        adPreview();
       }else if(/^m\d+$/.test(act)){$('adMin').value=act.slice(1);adPreview()}
       else if(act==='start'||act==='adjust'){
         const cfg=adNew();if(!cfg||ST.mock&&!ST.mock.done){adPreview();return true}
@@ -5245,17 +5249,23 @@
           Object.assign(cfg,{done:a.done,skip:a.skip,rrSkip:a.rrSkip,weak:a.weak,history:a.history,picks:a.picks,tries:a.tries,started:a.started,last:a.last,pins:keep?{[keep.tab]:keep}:{},current:keep?.key||''});
         }
         ST.adaptive=cfg;adWasActive=false;adLastPaint=-1;
-        if(act==='start'||!cfg.current)ST.tab='home';closeModal();saveState();render(false);resume();
+        adRefresh();
+        if(act==='start'||!cfg.current){
+          if(adPlan[0]){adGo(adPlan[0]);toast(act==='adjust'?'Adaptive time updated':'Adaptive study on · Ch '+adPlan[0].ch);}
+          else{ST.tab='home';closeModal();saveState();render(false);resume();toast('No pending steps fit this time limit');}
+        }else{
+          closeModal();saveState();render(false);resume();toast('Adaptive time updated');
+        }
       }else if(act==='off'||act==='all'){
         bookmark();adTick();
-        if(act==='off'){try{localStorage.removeItem(adClockKey())}catch{}delete ST.adaptive;adWasActive=false}
-        else a.all=true;
+        if(act==='off'){try{localStorage.removeItem(adClockKey())}catch{}delete ST.adaptive;adWasActive=false;toast('Adaptive study off · Full course restored');}
+        else{a.all=true;toast('Showing full course');}
         closeModal();saveState();render(false);resume();
       }else if(act==='pause'){adTick();a.paused=!a.paused;saveState();adToolbar()}
       else if(act==='back'){
         if(ST.mock&&!ST.mock.done){toast('Finish the mock exam before returning to the plan.');return true}
         bookmark();a.all=false;adRefresh();
-        const x=adPlan.find(r=>r.key===a.current);
+        const x=adPlan.find(r=>r.key===a.current)||adPlan[0];
         if(x)adGo(x);else adTab('home');
       }else if(act==='list'||act.startsWith('list-'))adList(act.slice(5)||'all');
       else if(act==='next')adGo(adPlan[0]);
