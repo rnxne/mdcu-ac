@@ -373,6 +373,94 @@
     });
   }
 
+  function copyText(txt, okMsg = 'Copied') {
+    const done = () => toast(okMsg);
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(ok ? okMsg : 'Copy failed');
+      } catch {
+        toast('Copy failed');
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function buildGeminiMcqPrompt(q, userChoice) {
+    if (!q) return '';
+    const lines = [
+      'ช่วยอธิบายข้อสอบ EBM ข้อนี้ให้เข้าใจง่ายเหมือนสอนคนไม่มีพื้นฐานเลย (ใช้ภาษาคนธรรมดา ยกตัวอย่างให้เห็นภาพ) พร้อมบอกว่าทำไมคำตอบที่ถูกถึงถูก และช้อยส์ที่เหลือผิดตรงไหน ถ้าผมเลือกผิดช่วยชี้จุดหลงทางให้ด้วยครับ',
+      '',
+      `[${[ `Q${q.id}`, q.code ? `รหัส ${q.code}` : '', q.ch ? `Ch ${q.ch}` : '', q.year || '' ].filter(Boolean).join(' · ')}]`,
+      `โจทย์: ${q.stem || ''}`,
+      '',
+      'ตัวเลือก:',
+      ...OPT_KEYS.filter(k => q.options && q.options[k] !== undefined).map(k => `${k}. ${q.options[k]}`)
+    ];
+    if (q.imgs && q.imgs.length) {
+      lines.push('', '(หมายเหตุ: ข้อนี้มีรูปประกอบในเว็บ/ไฟล์ข้อสอบต้นฉบับ)');
+    }
+    if (userChoice && userChoice !== '?') {
+      lines.push('', `คำตอบที่ผมเลือก: ${userChoice}${q.options?.[userChoice] ? `. ${q.options[userChoice]}` : ''}`);
+    }
+    lines.push('', `เฉลย: ${q.answer}${q.options?.[q.answer] ? `. ${q.options[q.answer]}` : ''}`);
+    const expParts = [];
+    if (q.why_basis) expParts.push(`- หลักคิด: ${q.why_basis}`);
+    if (q.why_solve) expParts.push(`- วิธีคิดทีละขั้น: ${q.why_solve}`);
+    if (q.why_trap) expParts.push(`- กับดักข้อสอบ: ${q.why_trap}`);
+    if (!expParts.length && q.why) expParts.push(q.why);
+    if (expParts.length) {
+      lines.push('', 'คำอธิบายในคลัง:', ...expParts);
+    }
+    if (q.pearl) lines.push('', `สรุปจำเข้าห้องสอบ: ${q.pearl}`);
+    if (q.opt_why) {
+      const optNotes = OPT_KEYS.filter(k => q.opt_why[k]).map(k => `- ${k}: ${q.opt_why[k]}`);
+      if (optNotes.length) lines.push('', 'เหตุผลรายตัวเลือก:', ...optNotes);
+    }
+    return lines.join('\n');
+  }
+
+  function buildGeminiCrqPrompt(cur, subLabel) {
+    if (!cur) return '';
+    const subs = subLabel ? (cur.subs || []).filter(s => s.label === subLabel) : (cur.subs || []);
+    const lines = [
+      'ช่วยอธิบายข้อสอบข้อเขียน (CRQ) วิชา EBM ข้อนี้ให้เข้าใจง่ายแบบคนไม่มีพื้นฐานเลย ว่าโจทย์ถามอะไร ควรมองตรงไหน คำตอบที่ได้คะแนนต้องเขียนยังไง และถ้าผมมีร่างคำตอบช่วยตรวจและแก้ให้ตรงเกณฑ์ให้หน่อยครับ',
+      '',
+      `[${[cur.id, cur.year_tag || '', cur.ch ? `Ch ${cur.ch}` : '', cur.points_total ? `${cur.points_total} pts` : ''].filter(Boolean).join(' · ')}] ${cur.title || ''}`
+    ];
+    if (cur.stem) lines.push('', `โจทย์หลัก: ${cur.stem}`);
+    if (cur.imgs && cur.imgs.length) lines.push('', '(หมายเหตุ: ข้อนี้มีรูปประกอบ/paper ในเว็บ/ไฟล์ข้อสอบต้นฉบับ)');
+    subs.forEach(s => {
+      const key = `${cur.id}:${s.label}`;
+      lines.push('', `--- ข้อย่อย ${s.label}${s.pts ? ` (${s.pts} pts)` : ''} ---`, `คำถาม: ${s.q || ''}`);
+      const draft = ST.crqDrafts?.[key]?.trim();
+      if (draft) lines.push(`ร่างคำตอบของผม: ${draft}`);
+      if (s.guide) {
+        if (s.guide.where) lines.push(`ควรมองตรงไหนใน paper: ${s.guide.where}`);
+        if (s.guide.why) lines.push(`วิธีคิด: ${s.guide.why}`);
+        if (s.guide.write) lines.push(`ตัวอย่างคำตอบสั้น: ${s.guide.write}`);
+      }
+      if (s.model) lines.push(`เฉลยละเอียด: ${s.model}`);
+      if (s.golden_4line) lines.push(`คำตอบสรุป 4 บรรทัด: ${s.golden_4line}`);
+      if (s.rubric && s.rubric.length) lines.push(`เกณฑ์ให้คะแนน:\n${s.rubric.map(r => `- ${r}`).join('\n')}`);
+      if (s.trap) lines.push(`จุดที่มักโดนหักคะแนน: ${s.trap}`);
+    });
+    return lines.join('\n');
+  }
+
   // Rolling odometer digits helper
   function rollHTML(valStr) {
     return `<span class="roll" data-roll="${esc(valStr)}">${String(valStr).split('').map(ch => {
@@ -1982,6 +2070,7 @@
           <div class="q-meta-r">
             <span class="q-idx">${focus?"":(idx+1)+" / "+currentPool.length+" · "}Q${q.id}</span>
             <button type="button" class="btn sm ghost" id="copyQBtn" title="Copy question">Copy</button>
+            ${isMockActive ? '' : `<button type="button" class="btn sm ghost" id="copyGeminiQBtn" title="คัดลอกโจทย์และเฉลยไปวางใน Gemini">Copy Gemini</button>`}
             ${isMockActive ? '' : `<button type="button" class="btn sm${ST.saved[q.id] ? ' pri' : ''}" id="saveQBtn">${ST.saved[q.id] ? '★ Saved' : '☆ Save'}</button>`}
           </div>
         </div>
@@ -2647,7 +2736,10 @@
         return `<div class="sub-card${focus ? ' guided' : open ? ' open' : ''}" data-sub-card="${esc(key)}">
           <div class="sub-head">
             <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
-            ${focus ? `<button type="button" class="btn sm" data-sp="flag-guide" aria-pressed="${saved}">${saved?'★ Saved':'☆ Save guide'}</button>` : `<button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>`}
+            <div class="sub-head-acts">
+              <button type="button" class="btn sm ghost" data-copy-gemini-crq="${esc(cur.id)}" data-copy-gemini-sub="${esc(s.label)}" title="คัดลอกข้อย่อยนี้และเฉลยไปวางใน Gemini">Copy Gemini</button>
+              ${focus ? `<button type="button" class="btn sm" data-sp="flag-guide" aria-pressed="${saved}">${saved?'★ Saved':'☆ Save guide'}</button>` : `<button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>`}
+            </div>
           </div>
           ${focus ? `${guideText(s)}
             <details class="sp-more guide-full"><summary>เฉลยละเอียดและจุดให้คะแนน · 0</summary>
@@ -2685,6 +2777,7 @@
             <span ${focus?"hidden":""} class="chip" data-crq-est-cur="${esc(cur.id)}">${curEstMins > 0 ? `Est. ${fmtDur(curEstMins)} left` : 'Done'}</span>
           </div>
           <div class="q-meta-r">
+            <button type="button" class="btn sm ghost" data-copy-gemini-crq="${esc(cur.id)}" title="คัดลอกโจทย์ทั้งข้อและเฉลยไปวางใน Gemini">Copy Gemini</button>
             <button type="button" class="btn sm" data-open-drw="${cur.ch}">Ch ${cur.ch} recap</button>
             ${focus ? '' : `${curHasProgress ? holdBtnHTML('crq-one:' + cur.id, 'Hold · Reset ' + cur.id, { cls: 'xs', holdText: 'Resetting…', title: 'Hold to clear drafts and revealed answers for ' + cur.id }) : ''}<button type="button" class="btn sm" id="crqToggleAllBtn" data-all-open="${allOpen ? '1' : '0'}">${allOpen ? 'Hide all' : 'Show all'}</button>`}
           </div>
@@ -4726,9 +4819,19 @@
       const q = currentPool[isMock ? ST.mock.idx : ST.qbIdx];
       if (q) {
         const txt = `Q${q.id} (${q.code || ''}): ${q.stem}\n` + OPT_KEYS.filter(k => q.options[k] !== undefined).map(k => `${k}. ${q.options[k]}`).join('\n');
-        if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Copied question')).catch(() => toast('Copy failed'));
-        else toast('Copied question');
+        copyText(txt, 'Copied question');
       }
+      return;
+    }
+    if (t.closest('#copyGeminiQBtn')) {
+      const q = currentPool[ST.qbIdx];
+      if (q) copyText(buildGeminiMcqPrompt(q, ST.ans[q.id]), 'Copied for Gemini');
+      return;
+    }
+    const gCrqBtn = t.closest('[data-copy-gemini-crq]');
+    if (gCrqBtn) {
+      const cur = DATA.crqs.find(c => c.id === gCrqBtn.dataset.copyGeminiCrq);
+      if (cur) copyText(buildGeminiCrqPrompt(cur, gCrqBtn.dataset.copyGeminiSub || ''), 'Copied CRQ for Gemini');
       return;
     }
     if (t.closest('#prevQBtn') || t.closest('#ftrPrevBtn')) { moveQ(-1); return; }
@@ -6703,8 +6806,10 @@
     } else if (t.closest('#toggleHintBtn')) { spAid(); x.showHint = !x.showHint; }
     else if (t.closest('#saveQBtn')) ST.saved[id] = !ST.saved[id];
     else if (t.closest('#copyQBtn')) {
-      navigator.clipboard?.writeText(q.stem + '\n' + Object.keys(q.options).map(o => o + '. ' + q.options[o]).join('\n'))
-        .then(() => toast('Copied question')).catch(() => toast('Copy failed'));
+      copyText(q.stem + '\n' + Object.keys(q.options).map(o => o + '. ' + q.options[o]).join('\n'), 'Copied question');
+      return true;
+    } else if (t.closest('#copyGeminiQBtn')) {
+      copyText(buildGeminiMcqPrompt(q, a.picks[id] || ST.ans[id]), 'Copied for Gemini');
       return true;
     } else return false;
     const y = $('viewRoot').scrollTop; saveState(); render(false); $('viewRoot').scrollTop = y;
