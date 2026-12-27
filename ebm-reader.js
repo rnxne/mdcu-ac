@@ -5343,14 +5343,15 @@
     const redrillList = a.redrill || [];
     const redrillMap = new Map(redrillList.map(r => [r.q, r]));
 
-    // 1. Targeted Chapter Crash Recap right after a miss / reveal
+    // 1. Targeted Chapter Crash Recap right after a miss / reveal / shaky flag
     if (a.needRecapCh != null) {
       const ch = a.needRecapCh;
       const lastRecap = a.recapAt?.[ch] ?? -99;
-      if (stepNow - lastRecap >= 2) {
+      const focusIdx = spBestFocusIndex(ch, a.last?.q);
+      const newSubtopic = focusIdx !== (a.recapFocus?.[ch] ?? -1);
+      if (stepNow - lastRecap >= 2 || newSubtopic) {
         const l = getLesson(ch);
         const key = 'RC' + ch + '-' + stepNow;
-        const focusIdx = spBestFocusIndex(ch, a.last?.q);
         if (!used.has(key) && l) {
           rows.push({
             tab: 'lessons', key, ch,
@@ -5358,7 +5359,7 @@
             focusIdx,
             triggerQ: a.last?.q || null,
             urgentRecap: true,
-            why: a.last?.q ? ('Instant recap after Q' + a.last.q) : ('Crash recap · Ch ' + ch),
+            why: a.last?.q ? ('Targeted recap for Q' + a.last.q) : ('Crash recap · Ch ' + ch),
             rank: 340
           });
         }
@@ -5428,18 +5429,7 @@
         add('sba', 'Q' + q.id, extra, { q: q.id, title: l.title, why });
       }
 
-      // On-demand / periodic Chapter Crash Recap (prioritizes weak or high-weight un-recapped chapters)
-      const lastRecap = a.recapAt?.[ch] ?? -99;
-      const neverRecapped = a.recapAt?.[ch] == null;
-      if (ch !== a.needRecapCh && stepNow - lastRecap >= 5 && (l.crash_sheet?.formulas?.length || l.crash_sheet?.must_remember?.length)) {
-        add('lessons', 'RC' + ch, (bad ? 18 : 0) + (neverRecapped ? 10 : 0) + (weight >= 14 ? 8 : 0), {
-          title: l.title,
-          focusIdx: spBestFocusIndex(ch, null),
-          why: bad
-            ? (bad + ' missed in Ch ' + ch + ' · High-yield recap')
-            : (neverRecapped ? ('High-yield formulas & traps · Ch ' + ch) : ('Refresh Ch ' + ch + ' key rules'))
-        });
-      }
+      // Note: Crash Recaps are strictly miss/reveal-triggered (never injected unprompted into the regular queue).
 
       // High-value CRQ parts (Past & Predicted, fast-cram style)
       for (const c of DATA.crqs.filter(c => c.ch === ch)) {
@@ -5468,9 +5458,9 @@
       }
     }
 
-    // Smart high-yield interleaving: MCQ, MCQ, CRQ, Crash Recap, MCQ, MCQ, Rapid Review, MCQ, CRQ, Crash Recap.
-    // Every mode surfaces early, while misses STILL trigger an immediate targeted Crash Recap + follow-up drill.
-    const cycle = ['sba', 'sba', 'crq', 'lessons', 'sba', 'sba', 'rapid', 'sba', 'crq', 'lessons'];
+    // Breadth-first high-yield practice cycle: 3 MCQs -> 1 CRQ -> 2 MCQs -> 1 Rapid Review burst.
+    // Crash Recaps ONLY trigger right after a miss, "Don't know · Reveal", or "Still shaky" (never unprompted).
+    const cycle = ['sba', 'sba', 'sba', 'crq', 'sba', 'sba', 'rapid'];
     let prev = a.last;
     let qsSinceRedrill = a.last?.redrill ? 0 : (a.qsSinceRedrill ?? 3);
     let followDrillPending = a.drillCh != null && a.last?.tab === 'lessons';
@@ -5716,7 +5706,7 @@
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
       <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${spBtn('shuffle', '↻ Shuffle mix')}${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
-      <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : 'No further steps in this filter.')}</p>
+      <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : filter === 'lessons' ? 'Crash Recaps trigger automatically right after a missed or revealed question (or pick any chapter from the sidebar).' : 'No further steps in this filter.')}</p>
       ${shown.map(({ x, i, rdQ }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
       <div class="sp-line" style="margin-top:14px">${spBtn('all', '‹ QBank')}${spBtn('close', 'Keep drilling', 'pri')}</div>
     </div>`);
@@ -5838,7 +5828,9 @@
         }
       } else if (x.tab === 'lessons') {
         a.recapAt = a.recapAt || {};
+        a.recapFocus = a.recapFocus || {};
         a.recapAt[x.ch] = a.stepCount;
+        if (typeof x.focusIdx === 'number') a.recapFocus[x.ch] = x.focusIdx;
         if (a.needRecapCh === x.ch) a.needRecapCh = null;
         a.drillCh = x.ch; // Follow recap immediately with a drill question from this chapter!
       } else if (x.tab === 'crq' && bad) {
@@ -5933,6 +5925,7 @@
     const footer = `<div class="sp-actions">
       <button type="button" class="btn sm" data-sp="prev"${canPrev ? '' : ' disabled'}>‹ Prev</button>
       ${atTip && x.q && !answeredQ ? spBtn('skip', 'Skip') : ''}
+      ${atTip && x.q && answeredQ && !missedOrRev ? spBtn('weak', 'Shaky · Recap') : ''}
       ${atTip && !x.q ? spBtn('weak', 'Still shaky') : ''}
       <span class="sp-keys-hint">${x.q ? 'Keys: 1–5 / A–E · 0 reveal · R recap · ←/→ nav' : 'Keys: ←/→ nav · 0 reveal · R recap'}</span>
       ${showNextBtn ? spBtn(nextAct, nextLabel, 'pri') : ''}
