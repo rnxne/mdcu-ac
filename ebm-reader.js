@@ -119,7 +119,8 @@
       highlights: {},       // scope -> [{ id, scope, label, color, text, prefix, suffix, occ, at }]
       hlPen: false,         // quick highlighter pen (auto-highlight on desktop select)
       hlColor: 'yellow',    // yellow | green | blue | pink
-      hlVisible: true
+      hlVisible: true,
+      revealed: {}          // qid -> true when user clicked "Don't know · Reveal"
     };
   }
 
@@ -560,7 +561,7 @@
   function updateNavUI() {
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === ST.tab));
     const ftr = $('quizFtr');
-    const showFtr = !adMode() && ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
+    const showFtr = !spMode() && ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
     ftr.classList.toggle('hide', !showFtr);
     document.body.classList.toggle('has-quiz-ftr', showFtr);
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
@@ -571,7 +572,7 @@
   }
 
   const positions=new Map();
-  function pageKey(){if(adMode())return 'adaptive:'+adState().id+':'+(adNow()?.key||ST.tab);return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
+  function pageKey(){if(spMode())return 'sprint:'+spState().id+':'+(spNow()?.key||ST.tab);return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
   function bookmark(){
     const el=$('lessonPane')||$('viewRoot');
     const list=document.querySelector('.rail-list');
@@ -747,7 +748,7 @@
   }
 
   function switchTab(tab) {
-    if(adMode()){adTab(tab);return}
+    if(spMode()){spTab(tab);return}
     clearTimeout(autoNextTimer);
     if (tab !== 'sba') { retrying = {}; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
@@ -759,14 +760,14 @@
     updateNavUI();
     hideGloss();
     hideHlPop();
-    if(adMode())adRefresh();
-    if (ST.tab === 'home') {renderHome(animate);adHome()}
-    else if(adMode())adBody();
+    if(spMode())spRefresh();
+    if (ST.tab === 'home') {renderHome(animate);spHome()}
+    else if(spMode())spBody();
     else if (ST.tab === 'lessons') renderLessons(animate);
     else if (ST.tab === 'sba') renderSba(animate);
     else if (ST.tab === 'crq') renderCrq(animate);
     else if (ST.tab === 'rapid') renderRapid(animate);
-    adToolbar();if(adMode())adCounts();
+    spToolbar();if(spMode())spCounts();
     attachPBlur($('viewRoot'));
     syncNavIndicator();
     applyHighlights();
@@ -1697,11 +1698,13 @@
   }
 
   function questionHTML(q,idx,isMockActive,poolAllDone,ST,retrying,focus){
-      const chosen = isMockActive ? ST.mock.ans[q.id] : ST.ans[q.id];
+      const rawChosen = isMockActive ? ST.mock.ans[q.id] : ST.ans[q.id];
+      const isRevealed = !isMockActive && (rawChosen === '?' || (!!ST.revealed?.[q.id] && !rawChosen));
+      const chosen = rawChosen === '?' ? '' : rawChosen;
       const elimMap = isMockActive ? {} : (ST.elim[q.id] || {});
       const struckMap = ST.struck[q.id] || {};
       const isRetrying = !isMockActive && !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
-      const isSolved = isMockActive ? false : (ST.qbShowAns || (!!chosen && !isRetrying));
+      const isSolved = isMockActive ? false : (ST.qbShowAns || isRevealed || (!!chosen && !isRetrying));
       const catInfo = catOfCh(q.ch);
       const chObj = getLesson(q.ch);
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
@@ -1756,18 +1759,26 @@
         ${isRetrying
           ? `<span class="status-pulse"></span><span>Counted as wrong (first try: <strong>${esc(chosen)}</strong>). Keep trying to see explanations.</span>`
           : (!isSolved ? (ST.qbRetry
-            ? `<span class="status-pulse"></span><span>Pick your first answer. If wrong, it still counts and lets you keep thinking.</span>`
-            : `<span>Pick an answer (A–E) or press × to eliminate choices.</span>`)
-            : (chosen === q.answer
-              ? `<span class="status-v ok">✓ Correct</span>`
-              : (chosen ? `<span class="status-v no">✗ Incorrect · First try: ${esc(chosen)} · Answer is ${esc(q.answer)}</span>` : `<span>Showing answer: <strong>${esc(q.answer)}</strong></span>`)))}
-        ${isRetrying ? `<button type="button" class="exp-all-btn" id="revealExpBtn">Show explanation</button>` : (isSolved ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>` : '')}
+            ? `<span class="status-pulse"></span><span>Pick your first answer (1–5 / A–E). If wrong, it still counts and lets you keep thinking.</span>`
+            : `<span>Pick an answer (1–5 / A–E) or press × to eliminate choices.</span>`)
+            : (isRevealed
+              ? `<span class="status-v warn">Revealed · Answer is ${esc(q.answer)}${focus ? ' · Queued for re-drill' : ' · Saved to Missed'}</span>`
+              : (chosen === q.answer
+                ? `<span class="status-v ok">✓ Correct</span>`
+                : (chosen ? `<span class="status-v no">✗ Incorrect · First try: ${esc(chosen)} · Answer is ${esc(q.answer)}</span>` : `<span>Showing answer: <strong>${esc(q.answer)}</strong></span>`))))}
+        ${isRetrying
+          ? `<button type="button" class="exp-all-btn" id="revealExpBtn">Show explanation</button>`
+          : (isSolved
+            ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>`
+            : `<button type="button" class="exp-all-btn idk-btn" id="idkBtn" title="Skip guessing and study explanation (Key: 0)">Don’t know · Reveal</button>`)}
       </div>`;
 
-      const verdictTxt = chosen === q.answer
-        ? `✓ Correct · Answer ${esc(q.answer)}`
-        : (chosen ? `✗ Incorrect · Answer is ${esc(q.answer)}` : `Showing answer: ${esc(q.answer)}`);
-      const verdictCls = chosen === q.answer ? 'ok' : (chosen ? 'no' : '');
+      const verdictTxt = isRevealed
+        ? `Revealed · Answer is ${esc(q.answer)}`
+        : (chosen === q.answer
+          ? `✓ Correct · Answer ${esc(q.answer)}`
+          : (chosen ? `✗ Incorrect · Answer is ${esc(q.answer)}` : `Showing answer: ${esc(q.answer)}`));
+      const verdictCls = isRevealed ? 'warn' : (chosen === q.answer ? 'ok' : (chosen ? 'no' : ''));
       const expHTML = isSolved ? `<div class="exp-box">
         <div class="exp-card">
           <div class="exp-card-head">
@@ -1819,7 +1830,7 @@
         </div>
         ${focus?"":`<div class="q-desk-nav">
           <button type="button" class="btn" id="prevQBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Previous</button>
-          <span class="q-keys-hint">Keys: A–E answer · H hint · S save · ← → move</span>
+          <span class="q-keys-hint">Keys: 1–5 / A–E answer · 0 reveal · R recap · H hint · S save · ← → move</span>
           <button type="button" class="btn pri" id="nextQBtn" ${idx >= currentPool.length - 1 && !poolAllDone ? 'disabled' : ''}>${idx >= currentPool.length - 1 && poolAllDone ? 'Finish & summary ›' : (isSolved || isMockActive ? 'Next ›' : 'Skip ›')}</button>
         </div>`}
       </article>`;
@@ -2155,6 +2166,23 @@
     updateNavUI();
   }
 
+  function revealDontKnow() {
+    const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
+    if (isMock) return;
+    const q = currentPool[ST.qbIdx];
+    if (!q) return;
+    if (ST.ans[q.id] && !retrying[q.id]) return;
+    ST.revealed = ST.revealed || {};
+    delete retrying[q.id];
+    delete openOpts[q.id];
+    ST.revealed[q.id] = true;
+    ST.wrongEver[q.id] = (ST.wrongEver[q.id] || 0) + 1;
+    const y = $('viewRoot').scrollTop;
+    saveState();
+    render(false);
+    $('viewRoot').scrollTop = y;
+  }
+
   function answerChoice(letter) {
     const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
     const curIdx = isMock ? ST.mock.idx : ST.qbIdx;
@@ -2169,8 +2197,9 @@
     }
 
     const chosen = ST.ans[q.id];
+    const isRevealed = !!ST.revealed?.[q.id] && !chosen;
     const isRetrying = !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
-    const isSolved = ST.qbShowAns || (!!chosen && !isRetrying);
+    const isSolved = ST.qbShowAns || isRevealed || (!!chosen && !isRetrying);
     if (isSolved) {
       // Smoothly toggle that individual option's explanation drawer!
       const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
@@ -2802,7 +2831,7 @@
     const curFn = document.documentElement.getAttribute('data-font') || 'sans';
     openModal(`
       <div class="sheet-head"><h3>Appearance &amp; Settings</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
-      ${adSettings()}
+      ${spSettings()}
       ${cloudPanel()}
       <div class="set-sub">Mode</div>
       <div class="seg" style="display:flex;width:100%">
@@ -2840,8 +2869,10 @@
       <div class="keys">
         <div class="row"><span class="kk"><kbd>⌘</kbd><kbd>K</kbd></span><span>Quick search</span></div>
         <div class="row"><span class="kk"><kbd>[</kbd></span><span>Collapse / expand chapters sidebar</span></div>
-        <div class="row"><span class="kk"><kbd>A</kbd>–<kbd>E</kbd></span><span>Answer or toggle choice explanation</span></div>
-        <div class="row"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>Previous / next question</span></div>
+        <div class="row"><span class="kk"><kbd>1</kbd>–<kbd>5</kbd> / <kbd>A</kbd>–<kbd>E</kbd></span><span>Answer or toggle choice explanation</span></div>
+        <div class="row"><span class="kk"><kbd>0</kbd></span><span>Don’t know · reveal answer &amp; explanation</span></div>
+        <div class="row"><span class="kk"><kbd>R</kbd></span><span>Toggle chapter Quick Recap drawer</span></div>
+        <div class="row"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>Previous / next question (Enter in Sprint)</span></div>
         <div class="row"><span class="kk"><kbd>H</kbd> <kbd>S</kbd></span><span>Toggle hint / save question</span></div>
         <div class="row"><span class="kk"><kbd>C</kbd></span><span>Cover / reveal answers in Rapid Review</span></div>
         <div class="row"><span class="kk"><kbd>M</kbd></span><span>Toggle quick highlighter pen</span></div>
@@ -3153,7 +3184,7 @@
   }
 
   function getHighlightContext() {
-    if(adMode())return adContext();
+    if(spMode())return spContext();
     if (ST.tab === 'lessons') {
       const root = document.querySelector('#lessonPane .lesson-inner');
       if (!root) return null;
@@ -3717,7 +3748,7 @@
   document.addEventListener('click', e => {
     const t = e.target;
 
-    if(adHandle(t))return;
+    if(spHandle(t))return;
     const gpClose = t.closest('#gpCloseBtn');
     if (gpClose) { hideGloss(); return; }
 
@@ -4290,6 +4321,10 @@
       if (q) { ST.hints[q.id] = !ST.hints[q.id]; saveState(); render(false); }
       return;
     }
+    if (t.closest('#idkBtn')) {
+      revealDontKnow();
+      return;
+    }
     if (t.closest('#revealExpBtn')) {
       const q = currentPool[ST.qbIdx];
       if (q) { delete retrying[q.id]; render(false); }
@@ -4297,7 +4332,7 @@
     }
     if (t.closest('#retryOneBtn') || t.closest('#ftrRetryBtn')) {
       const q = currentPool[ST.qbIdx];
-      if (q) { delete ST.ans[q.id]; delete ST.elim[q.id]; delete retrying[q.id]; delete ST.struck[q.id]; delete ST.hints[q.id]; delete openOpts[q.id]; ST.qbShowAns = false; saveState(); render(false); }
+      if (q) { delete ST.ans[q.id]; if (ST.revealed) delete ST.revealed[q.id]; delete ST.elim[q.id]; delete retrying[q.id]; delete ST.struck[q.id]; delete ST.hints[q.id]; delete openOpts[q.id]; ST.qbShowAns = false; saveState(); render(false); }
       return;
     }
     if (t.closest('#saveQBtn')) {
@@ -4539,7 +4574,7 @@
       if (ST.rrChecked[id]) delete ST.rrChecked[id];
       else ST.rrChecked[id] = true;
       saveState();
-      if (ST.rrUnchecked && !adMode()) {
+      if (ST.rrUnchecked && !spMode()) {
         render(false);
       } else {
         const row = rrChk.closest('.rr-row');
@@ -4650,7 +4685,7 @@
       searchDeb = setTimeout(() => render(false), 90);
     }
     if (e.target.id === 'qNoteInput') {
-      const q = adMode()?DATA.qbank[adNow().q-1]:currentPool[ST.qbIdx];
+      const q = spMode()?DATA.qbank[spNow().q-1]:currentPool[ST.qbIdx];
       if (q) { ST.notes[q.id] = e.target.value; saveState(); }
     }
   });
@@ -4693,7 +4728,7 @@
       hideHlPop();
       return;
     }
-    if (e.target.closest('input, textarea, select')) return;
+    if (e.target?.closest?.('input, textarea, select')) return;
     if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
       ST.hlPen = !ST.hlPen;
       saveState();
@@ -4711,11 +4746,38 @@
       e.preventDefault();
       return;
     }
-    if(adMode()){
-      if(adNow()?.q&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('.scrim.open,.modal-scrim.open,.lightbox.open')){
-        const k=e.key.toUpperCase();
-        const b=OPT_KEYS.includes(k)?document.querySelector('[data-ans="'+k+'"]'):k==='H'?$('toggleHintBtn'):k==='S'?$('saveQBtn'):null;
-        if(b){e.preventDefault();b.click()}
+    const keyToOpt = k => {
+      if (OPT_KEYS.includes(k)) return k;
+      if (/^[1-5]$/.test(k)) return OPT_KEYS[Number(k) - 1];
+      return null;
+    };
+    if (spMode()) {
+      const overlayOpen = !!document.querySelector('.modal-scrim.open,.lightbox.open,#cmdScrim.open');
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !overlayOpen) {
+        const k = e.key.toUpperCase();
+        const x = spNow();
+        if (k === 'R' && x && x.ch != null) {
+          if ($('drawerScrim').classList.contains('open')) closeDrawer();
+          else openDrawer(x.ch);
+          e.preventDefault();
+          return;
+        }
+        if ($('drawerScrim').classList.contains('open')) return;
+        if (x?.q) {
+          const opt = keyToOpt(k);
+          const b = opt ? document.querySelector('[data-ans="' + opt + '"]')
+            : k === '0' ? $('idkBtn')
+            : k === 'H' ? $('toggleHintBtn')
+            : k === 'S' ? $('saveQBtn')
+            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="done"]')
+            : null;
+          if (b) { e.preventDefault(); b.click(); }
+        } else if (x) {
+          const b = k === '0' ? document.querySelector('.sp-work [data-toggle-sub]')
+            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="done"]')
+            : null;
+          if (b) { e.preventDefault(); b.click(); }
+        }
       }
       return;
     }
@@ -4736,7 +4798,15 @@
     }
     if (ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
       const k = e.key.toUpperCase();
-      if (OPT_KEYS.includes(k) && k.length === 1) { answerChoice(k); e.preventDefault(); }
+      const opt = keyToOpt(k);
+      if (k === 'R' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if ($('drawerScrim').classList.contains('open')) closeDrawer();
+        else { const q = currentPool[ST.qbIdx]; if (q) openDrawer(q.ch); }
+        e.preventDefault();
+      } else if ($('drawerScrim').classList.contains('open')) {
+        return;
+      } else if (opt) { answerChoice(opt); e.preventDefault(); }
+      else if (k === '0' && ST.qbMode !== 'mock') { revealDontKnow(); e.preventDefault(); }
       else if (e.key === 'ArrowRight') {
         const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
         if (!isMock && ST.qbIdx >= currentPool.length - 1 && currentPool.length > 0 && currentPool.every(x => ST.ans[x.id])) openSetSummary();
@@ -4751,6 +4821,10 @@
         const q = currentPool[ST.qbIdx];
         if (q) { ST.saved[q.id] = !ST.saved[q.id]; saveState(); render(false); toast(ST.saved[q.id] ? 'Saved' : 'Removed from Saved'); }
       }
+    } else if (ST.tab === 'crq' && ST.crqView === 'active' && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === 'R' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
+      if ($('drawerScrim').classList.contains('open')) closeDrawer();
+      else { const c = DATA.crqs.find(c => c.id === ST.crqId); if (c) openDrawer(c.ch); }
+      e.preventDefault();
     }
   });
 
@@ -4795,181 +4869,298 @@
   }, { capture: true, passive: true });
 
 
-  // Adaptive study. Only stable ids and the current session live in the browser.
-  // Normal navigation, mock exams and first-attempt scoring keep their own state.
-  const adNames={lessons:'Lessons',sba:'QBank',crq:'CRQ',rapid:'Rapid Review'};
-  const adTabs=Object.keys(adNames);
-  const adMode=()=>ST.adaptive?.on && !ST.adaptive.all;
-  const adState=()=>ST.adaptive;
-  const adNow=()=>adState()?.pins?.[ST.tab];
-  const adClockKey=()=>STORE_KEY+'.focus.'+adState()?.id;
-  const adMinutes=s=>s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s<60?Math.ceil(s)+'s':Math.floor(s/60)+'m'+(s%60?' '+Math.ceil(s%60)+'s':'');
-  const adTotal=list=>list.reduce((n,x)=>n+x.cost,0);
-  const adLabel=x=>x.tab==='sba'?'Q'+x.q:x.tab==='crq'?x.c+' · '+x.part:x.tab==='rapid'?x.ids.length+' keywords':'Section '+(x.index+1);
-  const adClockString=s=>[...(s>=3600?[Math.floor(s/3600)]:[]),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
-  let adLast=Date.now(), adWasActive=false, adPlan=[],adLastPaint=0;
-  function adRemaining(){
-    const a=adState();
-    return a?.on?Math.max(0,Math.floor(((a.kind==='end'?a.until-Date.now():a.ms)+999)/1000)):0;
+  // Exam Sprint: question-first high-yield drill -> instant recap -> spaced re-drill.
+  // Uses safe sp- prefixes everywhere so adblockers never hide any controls.
+  if (ST.adaptive) {
+    try { localStorage.removeItem(STORE_KEY + '.focus.' + ST.adaptive.id); } catch {}
+    delete ST.adaptive;
+    saveState();
   }
-  function adPersistTime(){
-    const a=adState();
-    if(a?.on&&a.kind==='active')try{localStorage.setItem(adClockKey(),String(a.ms))}catch{}
+  const spNames = { sba: 'QBank', lessons: 'Recap', crq: 'CRQ', rapid: 'Rapid Review' };
+  const spTabs = Object.keys(spNames);
+  const spMode = () => !!(ST.sprint?.on && !ST.sprint.all);
+  const spState = () => ST.sprint;
+  const spNow = () => spState()?.pins?.[ST.tab];
+  const spClockKey = () => STORE_KEY + '.sprint.' + spState()?.id;
+  const spMinutes = s => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : s < 60 ? Math.ceil(s) + 's' : Math.floor(s / 60) + 'm' + (s % 60 ? ' ' + Math.ceil(s % 60) + 's' : '');
+  const spTotal = list => list.reduce((n, x) => n + x.cost, 0);
+  const spLabel = x => x.redrill ? ('Re-drill · Q' + x.q) : x.tab === 'sba' ? ('Q' + x.q) : x.tab === 'crq' ? (x.c + ' · ' + x.part) : x.tab === 'rapid' ? (x.ids.length + ' keywords') : 'Crash Recap';
+  const spClockString = s => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor(s % 3600 / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  let spLast = Date.now(), spWasActive = false, spPlan = [], spLastPaint = 0;
+
+  function spRemaining() {
+    const a = spState();
+    return a?.on ? Math.max(0, Math.floor(((a.kind === 'end' ? a.until - Date.now() : a.ms) + 999) / 1000)) : 0;
   }
-  function adTick(){
-    const a=adState(),now=Date.now();
-    if(!a?.on){adWasActive=false;adLast=now;return}
-    if(a.kind==='active'){
-      // Ignore sleep / suspended browser gaps. Never charge time twice across tabs.
-      const d=now-adLast;
-      const prev=stored(adClockKey());
-      if(typeof prev==='number')a.ms=Math.min(a.ms,prev);
-      if(adWasActive&&d>0&&d<15000){a.ms=Math.max(0,a.ms-d);adPersistTime()}
+  function spPersistTime() {
+    const a = spState();
+    if (a?.on && a.kind === 'active') try { localStorage.setItem(spClockKey(), String(a.ms)); } catch {}
+  }
+  function spTick() {
+    const a = spState(), now = Date.now();
+    if (!a?.on) { spWasActive = false; spLast = now; return; }
+    if (a.kind === 'active') {
+      const d = now - spLast;
+      const prev = stored(spClockKey());
+      if (typeof prev === 'number') a.ms = Math.min(a.ms, prev);
+      if (spWasActive && d > 0 && d < 15000) { a.ms = Math.max(0, a.ms - d); spPersistTime(); }
     }
-    adLast=now;
-    adWasActive=a.kind==='active'&&!a.paused&&!document.hidden&&ST.tab!=='home'&&
-      (a.all||!!adNow())&&!$('modalScrim').classList.contains('open')&&!$('cmdScrim').classList.contains('open');
-    const left=adRemaining();
-    document.querySelectorAll('[data-ad-time]').forEach(el=>{
-      const str=left?(a.paused?'Paused · ':'')+adClockString(left):'Time’s up';
-      if(el.textContent!==str)el.textContent=str;
-      el.classList.toggle('ad-low',left<300);
+    spLast = now;
+    spWasActive = a.kind === 'active' && !a.paused && !document.hidden && ST.tab !== 'home' &&
+      (a.all || !!spNow()) && !$('modalScrim').classList.contains('open') && !$('cmdScrim').classList.contains('open');
+    const left = spRemaining();
+    document.querySelectorAll('[data-sp-time]').forEach(el => {
+      const str = left ? (a.paused ? 'Paused · ' : '') + spClockString(left) : 'Time’s up';
+      if (el.textContent !== str) el.textContent = str;
+      el.classList.toggle('sp-low', left < 300);
     });
-    // Re-fit recommendations in place. Never replace the open question or draft.
-    if(adLastPaint!==left && (left===0 || left%15===0 || document.hidden===false&&Math.abs(adLastPaint-left)>15)){
-      adLastPaint=left;
-      if(adMode()&&!$('modalScrim').classList.contains('open')){
-        adRefresh();
-        if(ST.tab==='home')adHome();
-        else adCounts();
+    if (spLastPaint !== left && (left === 0 || left % 15 === 0 || document.hidden === false && Math.abs(spLastPaint - left) > 15)) {
+      spLastPaint = left;
+      if (spMode() && !$('modalScrim').classList.contains('open')) {
+        spRefresh();
+        if (ST.tab === 'home') spHome();
+        else spCounts();
       }
     }
   }
-  const adQuestions=DATA.qbank.map(q=>(q.stem+' '+q.pearl+' '+q.why_basis).toLowerCase());
-  const adByChapter=DATA.lessons.map(l=>{
-    const qs=DATA.qbank.filter(q=>q.ch===l.id);
-    const past=qs.filter(q=>q.source_type==='past').length;
-    const weight=(Number.parseInt(l.tos)||3)+l.stars*1.5+Math.min(8,past*.45);
-    return {l,qs,past,weight};
+
+  const spQuestions = DATA.qbank.map(q => (q.stem + ' ' + (q.pearl || '') + ' ' + (q.why_basis || '')).toLowerCase());
+  const spTosWeight = l => {
+    if (l.id === 0) return 6;
+    const nums = String(l.tos || '').match(/\d+/g);
+    return nums ? Math.max(...nums.map(Number)) : 4;
+  };
+  const spByChapter = DATA.lessons.map(l => {
+    const qs = DATA.qbank.filter(q => q.ch === l.id);
+    const past = qs.filter(q => q.source_type === 'past').length;
+    const pred = qs.filter(q => q.source_type === 'extra_pred').length;
+    const weight = spTosWeight(l) + (l.stars || 1) * 2 + Math.min(8, past * 0.35) + Math.min(4, pred * 0.6);
+    return { l, qs, past, pred, weight };
   });
-  function adBuild(a,seconds){
-    const used=new Set([...Object.keys(a.done),...a.skip]);
-    const pinned=Object.values(a.pins).sort((x,y)=>Number(y.key===a.current)-Number(x.key===a.current));
-    // A pinned step is a resume link, not a new allocation. Trim unstarted work first.
-    let room=seconds;
-    for(let i=0;i<pinned.length;){
-      if(pinned[i].cost<=room){room-=pinned[i].cost;i++}
-      else if(pinned[i].key===a.current){room=0;i++}
-      else pinned.splice(i,1);
+
+  function spBestFocusIndex(ch, qid) {
+    const list = spFocus[ch] || [];
+    if (!list.length) return -1;
+    if (!qid) return 0;
+    const text = spQuestions[qid - 1] || '';
+    let bestIdx = 0, bestHits = -1;
+    list.forEach(([title, cue], idx) => {
+      const terms = [...new Set((title + ' ' + cue).toLowerCase().match(/[a-z]{3,}/g) || [])];
+      const hits = terms.filter(t => text.includes(t)).length;
+      if (hits > bestHits) { bestHits = hits; bestIdx = idx; }
+    });
+    return bestIdx;
+  }
+
+  function spQuestionTier(q) {
+    const isPast = q.source_type === 'past';
+    const isPred = q.source_type === 'extra_pred';
+    const isHy = q.yield === 'high';
+    if (isPast && isHy) return { pts: 48, tag: 'Past · High-yield' };
+    if (isPred) return { pts: 44, tag: 'Predicted exam' };
+    if (isPast) return { pts: 38, tag: 'Past MDCU' };
+    if (isHy) return { pts: 30, tag: 'High-yield' };
+    if (q.yield === 'med') return { pts: 14, tag: 'Practice' };
+    return { pts: 6, tag: 'Foundation' };
+  }
+
+  function spBuild(a, seconds) {
+    const used = new Set([...Object.keys(a.done || {}), ...(a.skip || [])]);
+    const pinned = Object.values(a.pins || {}).sort((x, y) => Number(y.key === a.current) - Number(x.key === a.current));
+    let room = seconds;
+    for (let i = 0; i < pinned.length;) {
+      if (pinned[i].cost <= room) { room -= pinned[i].cost; i++; }
+      else if (pinned[i].key === a.current) { room = 0; i++; }
+      else pinned.splice(i, 1);
     }
-    const rrUsed=new Set(pinned.flatMap(x=>x.ids||[]));
-    let left=Math.max(0,seconds-adTotal(pinned));
-    const picked=pinned.slice();
-    const nByTab={},nByCh={},nByKind={};
-    function count(x){
+    const rrUsed = new Set(pinned.flatMap(x => x.ids || []));
+    const pinnedQids = new Set(pinned.filter(x => x.q).map(x => x.q));
+    let left = Math.max(0, seconds - spTotal(pinned));
+    const picked = pinned.slice();
+    const nByTab = {}, nByCh = {}, nByKind = {};
+    function count(x) {
       used.add(x.key);
-      for(const [map,key] of [[nByTab,x.tab],[nByCh,x.ch],[nByKind,x.tab+x.ch]])map[key]=(map[key]||0)+1;
+      for (const [map, key] of [[nByTab, x.tab], [nByCh, x.ch], [nByKind, x.tab + x.ch]]) map[key] = (map[key] || 0) + 1;
     }
     pinned.forEach(count);
-    const rows=[];
-    const last=a.last, recent=a.history.slice(-6);
-    for(const {l,qs,past,weight} of adByChapter){
-      const ch=l.id;
-      let bad=0,good=0;
-      for(const q of qs){
-        const ans=a.picks[q.id]||ST.ans[q.id];
-        if(ans)ans===q.answer?good++:bad++;
-      }
-      const weak=(bad+1)/(good+bad+3);
-      const boost=Math.max(-6,Math.min(10,a.weak[ch]||0));
-      const score=weight+23*weak+boost+(ST.readChs[ch]?-3:2)-recent.filter(x=>x===ch).length*1.5;
-      const why=bad?bad+' missed in Ch '+ch:past?past+' past questions':'Core concepts';
-      const add=(tab,key,cost,extra,info)=>{
-        if(used.has(key)||cost>left)return;
-        rows.push({tab,key,cost,ch,why,rank:score+extra,...info});
-      };
-      if(!ST.readChs[ch]||bad||boost>0){
-        const missed=qs.filter(q=>(a.picks[q.id]||ST.ans[q.id])&&(a.picks[q.id]||ST.ans[q.id])!==q.answer);
-        const focus=missed.map(q=>(q.stem+' '+q.why_basis+' '+q.pearl).toLowerCase());
-        adFocus[ch].forEach(([title,cue],index)=>{
-          const terms=[...new Set((title+' '+cue).toLowerCase().match(/[a-z]{3,}/g)||[])];
-          const hits=focus.reduce((n,text)=>Math.max(n,terms.filter(t=>text.includes(t)).length),0);
-          const revisit=last?.bad&&last.tab==='sba'&&last.ch===ch&&last.q&&terms.some(t=>adQuestions[last.q-1].includes(t));
-          const core=[3,0,1,0,1,2,2,2,3,1,2,0,1,0,1][ch]===index;
-          const original='L'+ch+'.'+index;
-          const review=revisit&&a.done[original];
-          add('lessons',review?original+'-Q'+last.q:original,45,(core?4:0)+Math.min(18,hits*8)+(revisit?18:0),{index,title,why:revisit?'Review after Q'+last.q:hits?'Related to a missed question':why});
-        });
-      }
-      for(const q of qs){
-        if(a.picks[q.id]||ST.ans[q.id]===q.answer)continue;
-        const missed=!!ST.ans[q.id];
-        const extra=(missed?9:0)+(q.yield==='high'?5:0)+(q.source_type==='past'?4:0)+Math.min(4,(q.yrs?.length||0))+(ST.saved[q.id]?2:0);
-        add('sba','Q'+q.id,90,extra,{q:q.id,title:l.title,why:missed?'Previously missed · new attempt':why});
-      }
-      for(const c of DATA.crqs.filter(c=>c.ch===ch)){
-        c.subs.forEach((s,i)=>{
-          const k=c.id+':'+s.label;
-          if(!a.started[k]&&ST.crqDrafts[k]?.trim())return;
-          add('crq',k,240,(c.source_type==='past'?9:0)-i*2+(a.started[k]?12:0),{c:c.id,part:s.label,title:c.title});
-        });
-      }
-      const rr=RR_ALL.filter(it=>+it.ch===ch&&!ST.rrChecked[it.id]&&!rrUsed.has(it.id)&&!a.rrSkip.includes(it.id)).sort((a,b)=>Number(b.hy)-Number(a.hy));
-      for(let i=0;i<rr.length;i+=5){
-        const ids=rr.slice(i,i+5).map(it=>it.id);
-        add('rapid','R'+ids[0],10,rr[i].hy?3:0,{ids,title:l.title});
+
+    const rows = [];
+    const stepNow = a.stepCount || 0;
+    const recent = (a.history || []).slice(-6);
+    const redrillList = a.redrill || [];
+    const redrillMap = new Map(redrillList.map(r => [r.q, r]));
+
+    // 1. Targeted Chapter Crash Recap right after a miss / reveal
+    if (a.needRecapCh != null) {
+      const ch = a.needRecapCh;
+      const lastRecap = a.recapAt?.[ch] ?? -99;
+      if (stepNow - lastRecap >= 4) {
+        const l = getLesson(ch);
+        const key = 'RC' + ch + '-' + stepNow;
+        const focusIdx = spBestFocusIndex(ch, a.last?.q);
+        if (!used.has(key) && 45 <= left && l) {
+          rows.push({
+            tab: 'lessons', key, cost: 45, ch,
+            title: l.title,
+            focusIdx,
+            triggerQ: a.last?.q || null,
+            urgentRecap: true,
+            why: a.last?.q ? ('Instant recap after Q' + a.last.q) : ('Crash recap · Ch ' + ch),
+            rank: 340
+          });
+        }
       }
     }
-    // A single shared budget. Reserve a first pass across formats when it fits,
-    // then interleave recall with practice and diversify by topic.
-    const minCost={lessons:45,sba:90,crq:240,rapid:10};
-    const available=adTabs.filter(t=>rows.some(x=>x.tab===t)&&!nByTab[t]);
-    const reserve=available.reduce((n,t)=>n+minCost[t],0)<=left;
-    const cycle=['lessons','sba','rapid','crq','sba','lessons','sba','rapid','sba','crq'];
-    let prev=last;
-    while(left>=10){
-      const missing=available.filter(t=>!nByTab[t]);
-      const due=reserve&&missing.length?missing:adTabs;
-      const target=prev?.bad?(prev.tab==='lessons'?'sba':'lessons'):prev?.tab==='lessons'?'sba':cycle[(a.history.length+picked.length)%cycle.length];
-      let best=null,bestScore=-Infinity;
-      for(const x of rows){
-        if(used.has(x.key)||x.cost>left)continue;
-        const reserveForOthers=reserve?missing.reduce((n,t)=>n+(x.tab===t?0:minCost[t]),0):0;
-        if(x.cost+reserveForOthers>left)continue;
-        const pair=prev&&x.ch===prev.ch&&x.tab!==prev.tab;
-        const match=pair&&(prev.bad||prev.tab==='lessons'&&x.tab==='sba');
-        const topic=prev?.tab==='lessons'&&x.q&&pair?adFocus[x.ch][prev.index][0].toLowerCase().match(/[a-z]{3,}/g):null;
-        const link=topic?topic.filter(t=>adQuestions[x.q-1].includes(t)).length:0;
-        const priority=x.rank+Math.min(24,link*13)+(x.tab===target?32:0)+(match?prev.bad?38:15:0)
-          -4*(nByCh[x.ch]||0)-5*(nByKind[x.tab+x.ch]||0)+(due.includes(x.tab)?60:0)
-          -(prev?.tab===x.tab?18:0);
-        if(priority>bestScore){bestScore=priority;best=x}
+
+    // 2. Spaced Re-drill items (missed or "Don't know · Reveal" questions coming back!)
+    for (const rd of redrillList) {
+      if (pinnedQids.has(rd.q)) continue;
+      const q = DATA.qbank[rd.q - 1];
+      if (!q) continue;
+      const key = 'RD' + rd.q + 'x' + (rd.misses || 1);
+      if (used.has(key) || 75 > left) continue;
+      const due = stepNow >= (rd.dueAt || 0);
+      const l = getLesson(q.ch);
+      rows.push({
+        tab: 'sba', key, cost: 75, ch: q.ch, q: q.id,
+        title: l.title,
+        redrill: true,
+        dueNow: due,
+        misses: rd.misses || 1,
+        why: due ? ('Re-drill · Missed earlier (try again)') : ('Queued re-drill · Missed earlier'),
+        rank: due ? (260 + Math.min(30, (stepNow - rd.dueAt) * 5) + (rd.misses || 1) * 8) : 95
+      });
+    }
+
+    // 3. All MCQs, Chapter Crash Recaps, CRQ Fast-Cram parts, and High-Yield Rapid Review bursts
+    for (const { l, qs, past, weight } of spByChapter) {
+      const ch = l.id;
+      let bad = 0, good = 0;
+      for (const q of qs) {
+        const ans = a.picks?.[q.id] || ST.ans[q.id];
+        if (ans === '?') bad++;
+        else if (ans) ans === q.answer ? good++ : bad++;
       }
-      if(!best)break;
-      if(best.ids){
-        best.ids=best.ids.slice(0,Math.floor((left-(reserve?missing.reduce((n,t)=>n+(t==='rapid'?0:minCost[t]),0):0))/10));
-        best.cost=best.ids.length*10;
+      const weakRatio = (bad + 1) / (good + bad + 3);
+      const boost = Math.max(-8, Math.min(28, a.weak?.[ch] || 0));
+      const followChBoost = a.drillCh === ch ? 46 : 0;
+      const baseScore = weight + 24 * weakRatio + boost - recent.filter(x => x === ch).length * 1.2;
+
+      const add = (tab, key, cost, extra, info) => {
+        if (used.has(key) || cost > left) return;
+        rows.push({ tab, key, cost, ch, rank: baseScore + extra, ...info });
+      };
+
+      // MCQs (strictly prioritized by exam importance!)
+      for (const q of qs) {
+        if (pinnedQids.has(q.id) || redrillMap.has(q.id)) continue;
+        const pickedInSprint = a.picks?.[q.id];
+        if (pickedInSprint) continue;
+        const alreadyRight = ST.ans[q.id] === q.answer && !ST.wrongEver[q.id];
+        if (alreadyRight) continue;
+        const tier = spQuestionTier(q);
+        const prevWrong = !!(ST.wrongEver[q.id] || (ST.ans[q.id] && ST.ans[q.id] !== q.answer) || ST.revealed?.[q.id]);
+        const multiYr = Math.min(12, Math.max(0, (q.yrs?.length || 1) - 1) * 6);
+        const extra = tier.pts + multiYr + (prevWrong ? 22 : 0) + (ST.saved[q.id] ? 6 : 0) + followChBoost;
+        const why = followChBoost
+          ? ('Follow-up drill · Ch ' + ch + ' (' + tier.tag + ')')
+          : prevWrong
+            ? ('Previously missed · ' + tier.tag)
+            : (tier.tag + (q.yrs?.length > 1 ? ' · ' + q.yrs.length + ' yrs' : ''));
+        add('sba', 'Q' + q.id, 75, extra, { q: q.id, title: l.title, why });
       }
-      picked.push(best);count(best);left-=best.cost;prev=best;
+
+      // On-demand / periodic Chapter Crash Recap (only if not recapped recently)
+      const lastRecap = a.recapAt?.[ch] ?? -99;
+      if (ch !== a.needRecapCh && stepNow - lastRecap >= 8 && (l.crash_sheet?.formulas?.length || l.crash_sheet?.must_remember?.length)) {
+        add('lessons', 'RC' + ch, 45, (bad ? 16 : 0) + (weight >= 14 ? 8 : 0), {
+          title: l.title,
+          focusIdx: spBestFocusIndex(ch, null),
+          why: bad ? (bad + ' missed in Ch ' + ch + ' · Crash recap') : ('High-yield formulas & traps · Ch ' + ch)
+        });
+      }
+
+      // High-value CRQ parts (Past & Predicted, fast-cram style)
+      for (const c of DATA.crqs.filter(c => c.ch === ch)) {
+        const isPastC = c.source_type === 'past';
+        const isPredC = c.source_type === 'extra_pred';
+        c.subs.forEach((s, i) => {
+          const k = c.id + ':' + s.label;
+          if (!a.started?.[k] && ST.crqDrafts[k]?.trim()) return;
+          const extra = (isPredC ? 36 : isPastC ? 34 : 18) - i * 2 + (a.started?.[k] ? 10 : 0);
+          add('crq', k, 150, extra, {
+            c: c.id, part: s.label, title: c.title,
+            why: (isPredC ? 'Predicted CRQ' : 'Past MDCU CRQ') + ' · Fast answer study'
+          });
+        });
+      }
+
+      // High-yield Rapid Review formula/keyword bursts
+      const rr = RR_ALL.filter(it => +it.ch === ch && !ST.rrChecked[it.id] && !rrUsed.has(it.id) && !(a.rrSkip || []).includes(it.id))
+        .sort((x, y) => Number(y.hy) - Number(x.hy));
+      for (let i = 0; i < rr.length; i += 5) {
+        const ids = rr.slice(i, i + 5).map(it => it.id);
+        add('rapid', 'R' + ids[0], ids.length * 6, (rr[i].hy ? 14 : 2) + (bad ? 8 : 0), {
+          ids, title: l.title,
+          why: rr[i].hy ? 'High-yield rapid formulas & keywords' : 'Quick recall burst'
+        });
+      }
+    }
+
+    // Question-first rhythm: drill MCQs -> interleave high-value CRQs & Rapid Review bursts -> trigger Recap on misses & Re-drills when due!
+    const cycle = ['sba', 'sba', 'sba', 'sba', 'crq', 'sba', 'sba', 'sba', 'rapid', 'sba', 'sba', 'crq'];
+    let prev = a.last;
+    while (left >= 12) {
+      const target = cycle[(stepNow + picked.length) % cycle.length];
+      let best = null, bestScore = -Infinity;
+      for (const x of rows) {
+        if (used.has(x.key) || x.cost > left) continue;
+        // Urgent recap or due re-drill always jump straight to the front of the queue!
+        if (x.urgentRecap || x.dueNow) {
+          const sc = x.rank + (x.urgentRecap ? 100 : 0);
+          if (sc > bestScore) { bestScore = sc; best = x; }
+          continue;
+        }
+        // Don't interrupt with unprompted recaps before doing questions unless no MCQ/CRQ fits
+        const passiveRecapPenalty = (x.tab === 'lessons' && !x.urgentRecap) ? -38 : 0;
+        const tabMatch = x.tab === target ? 28 : (x.tab === 'sba' ? 12 : 0);
+        const sameChPenalty = (a.drillCh === x.ch && x.tab === 'sba' && (nByKind['sba' + x.ch] || 0) === 0)
+          ? 0
+          : -5 * (nByCh[x.ch] || 0) - 6 * (nByKind[x.tab + x.ch] || 0);
+        const repeatNonSba = (prev?.tab === x.tab && x.tab !== 'sba') ? -24 : 0;
+        const sc = x.rank + tabMatch + passiveRecapPenalty + sameChPenalty + repeatNonSba;
+        if (sc > bestScore) { bestScore = sc; best = x; }
+      }
+      if (!best) break;
+      if (best.ids && best.cost > left) {
+        best.ids = best.ids.slice(0, Math.max(1, Math.floor(left / 6)));
+        best.cost = best.ids.length * 6;
+      }
+      picked.push(best);
+      count(best);
+      left -= best.cost;
+      prev = best;
     }
     return picked;
   }
-  function adRefresh(){
-    if(!adMode())return;
-    const a=adState();
-    adPlan=adBuild(a,adRemaining());
-    if(a.current)adPlan.sort((x,y)=>Number(y.key===a.current)-Number(x.key===a.current));
+
+  function spRefresh() {
+    if (!spMode()) return;
+    const a = spState();
+    spPlan = spBuild(a, spRemaining());
+    if (a.current) spPlan.sort((x, y) => Number(y.key === a.current) - Number(x.key === a.current));
   }
-  function adCounts(){
-    for(const [i,t] of adTabs.entries()){
-      const el=$(['navLesCount','navSbaCount','navCrqCount','navRapidCount'][i]);
-      if(el)el.textContent=adPlan.filter(x=>x.tab===t).length;
+
+  function spCounts() {
+    const map = [['navLesCount', 'lessons'], ['navSbaCount', 'sba'], ['navCrqCount', 'crq'], ['navRapidCount', 'rapid']];
+    for (const [id, t] of map) {
+      const el = $(id);
+      if (el) el.textContent = spPlan.filter(x => x.tab === t).length;
     }
   }
 
-
   // One decision and one common distractor per source section, in source order.
-  const adFocus=[
+  const spFocus=[
     [
       ["EBM · 5A · Three pillars", "Evidence-Based Medicine (EBM) ไม่ใช่การทำตามงานวิจัยหรือ RCT อย่างเดียว แต่คือการผสาน 3 เสาหลัก ได้แก่ หลักฐานวิจัยที่ดีที่สุด ประสบการณ์ทางคลินิกของแพทย์ และค่านิยมหรือบริบทของผู้ป่วย เวลาเจอโจทย์ทางคลินิกให้เดินตามวงจร 5A คือ Ask (ตั้งคำถาม PICO), Acquire, Appraise, Apply และ Assess", "ข้อสอบชอบหลอกว่า EBM คือการยึดผลวิจัยเป็นใหญ่จนตัดความต้องการผู้ป่วยออก หรือหลอกลืมขั้นสุดท้ายคือ Assess ซึ่งต้องกลับมาประเมินผลหลังนำไปใช้จริงเสมอ"],
       ["Study design · Cohort vs case-control", "วิธีแยก Study design ให้แม่นใน 5 วินาทีคือถาม 2 ข้อตามลำดับ: (1) ผู้วิจัยเป็นคนกำหนดหรือสุ่ม exposure เองไหม ถ้าสุ่มคือ RCT ถ้าสังเกตตามจริงคือ Observational (2) ในงาน observational เริ่มแบ่งกลุ่มจากอะไร ถ้าเริ่มจาก exposure แล้วตามดูผลคือ Cohort ถ้าเลือกคนป่วยกับไม่ป่วยก่อนแล้วย้อนดูประวัติคือ Case-control", "เห็นคำว่า retrospective หรือดึงข้อมูลเวชระเบียนย้อนหลัง (claims database) ห้ามเหมารวมว่าเป็น case-control ทันที ต้องดูว่าแบ่งกลุ่มตั้งต้นจาก exposure หรือจากโรค"],
@@ -5064,301 +5255,471 @@
   ];
 
 
-  function adSettings(){
-    const a=adState();
-    return `<button class="ad-setting" data-ad="setup"><span><b>Adaptive study</b><small>Prioritise weak topics within your time limit</small></span><strong>${a?.on?'On':'Off'} ›</strong></button>`;
+  function spSettings() {
+    const a = spState();
+    return `<button class="sp-setting" data-sp="setup"><span><b>Exam Sprint</b><small>Question-first high-yield drill · instant recaps &amp; re-drills</small></span><strong>${a?.on ? 'On' : 'Off'} ›</strong></button>`;
   }
-  const adBtn=(act,label,cls='')=>`<button type="button" class="btn sm ${cls}" data-ad="${act}">${label}</button>`;
-  const adHeading=t=>`<div class="sheet-head"><h3>${t}</h3><button class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>`;
-  function adSetup(){
-    const a=adState(),on=a?.on,ending=on&&a.kind==='end';
-    const date=new Date(ending&&a.until>Date.now()?a.until:Date.now()+3600000);
-    const local=d=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
-    const mins=on&&!ending&&adRemaining()?Math.ceil(adRemaining()/60):60;
-    openModal(adHeading('Adaptive study')+`<form id="adForm" class="ad-form">
-      ${on?`<div class="ad-line ad-status"><span>Remaining · <b data-ad-time></b></span>${adBtn('off','Turn off')}</div>`:''}
-      <div class="seg"><button type="button" data-ad="active" aria-pressed="${!ending}">Study time</button><button type="button" data-ad="end" aria-pressed="${ending}">Finish by</button></div>
-      <div id="adDuration" ${ending?'hidden':''}><label>Available minutes<input id="adMin" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="1440" value="${mins}"></label>
-        <div class="ad-presets">${[10,30,60,120,180].map(n=>adBtn('m'+n,n<60?n+'m':n/60+'h')).join('')}</div></div>
-      <div id="adDeadline" ${!ending?'hidden':''}><label>Finish by · device time<input type="datetime-local" id="adEnd" enterkeyhint="go" value="${local(date)}"></label></div>
-      <div id="adPreview" class="ad-preview" role="status"></div>
-      <div class="ad-submit-bar">
-        ${on?`<button type="submit" class="btn pri ad-go-btn" data-ad-go="adjust">Update time</button><button type="button" class="btn" data-ad="start">New plan</button>`:`<button type="submit" class="btn pri ad-go-btn" data-ad-go="start">Start adaptive study →</button>`}
+  const spBtn = (act, label, cls = '') => `<button type="button" class="btn sm ${cls}" data-sp="${act}">${label}</button>`;
+  const spHeading = t => `<div class="sheet-head"><h3>${t}</h3><button class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>`;
+
+  function spSetup() {
+    const a = spState(), on = a?.on, ending = on && a.kind === 'end';
+    const date = new Date(ending && a.until > Date.now() ? a.until : Date.now() + 7200000);
+    const local = d => new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    const mins = on && !ending && spRemaining() ? Math.ceil(spRemaining() / 60) : 120;
+    openModal(spHeading('Exam Sprint') + `<form id="spForm" class="sp-form">
+      ${on ? `<div class="sp-line sp-status"><span>Remaining · <b data-sp-time></b></span>${spBtn('off', 'Turn off', 'sp-off-btn')}</div>` : ''}
+      <div class="seg"><button type="button" data-sp="active" aria-pressed="${!ending}">Study time</button><button type="button" data-sp="end" aria-pressed="${ending}">Finish by</button></div>
+      <div id="spDuration" ${ending ? 'hidden' : ''}><label>Available minutes<input id="spMin" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="1440" value="${mins}"></label>
+        <div class="sp-presets">${[15, 30, 60, 120, 180].map(n => spBtn('m' + n, n < 60 ? n + 'm' : n / 60 + 'h')).join('')}</div></div>
+      <div id="spDeadline" ${!ending ? 'hidden' : ''}><label>Finish by · device time<input type="datetime-local" id="spEnd" enterkeyhint="go" value="${local(date)}"></label></div>
+      <div id="spPreview" class="sp-preview" role="status"></div>
+      <div class="sp-submit-bar">
+        ${on ? `<button type="submit" class="btn pri sp-go-btn" data-sp-go="adjust">Update time</button><button type="button" class="btn" data-sp="start">New sprint</button>` : `<button type="submit" class="btn pri sp-go-btn" data-sp-go="start">Start Exam Sprint →</button>`}
       </div>
-      <p class="ad-note">Ranks weak &amp; high-yield topics across Lessons, QBank, CRQ &amp; Rapid Review. Full course stays intact when off or via Show all.</p>
-      <div class="ad-line">${adBtn('settings','‹ Settings')}</div>
+      <p class="sp-note">Drops you straight into top-priority Past &amp; Predicted MCQs and fast-cram CRQs. Missed or revealed items auto-queue a Chapter Crash Recap and spaced re-drill until mastered.</p>
+      <div class="sp-line">${spBtn('settings', '‹ Settings')}</div>
     </form>`);
-    $('modalSheet').scrollTop=0;
-    $('adForm').onsubmit=e=>{
+    $('modalSheet').scrollTop = 0;
+    $('spForm').onsubmit = e => {
       e.preventDefault();
-      const go=document.querySelector('#adForm [data-ad-go]');
-      if(go&&!go.disabled)adApply(go.dataset.adGo);
+      const go = document.querySelector('#spForm [data-sp-go]');
+      if (go && !go.disabled) spApply(go.dataset.spGo);
     };
-    $('adMin').oninput=$('adMin').onchange=$('adEnd').oninput=$('adEnd').onchange=adPreview;adPreview();adTick();
+    $('spMin').oninput = $('spMin').onchange = $('spEnd').oninput = $('spEnd').onchange = spPreview;
+    spPreview();
+    spTick();
   }
-  function adNew(){
-    const kind=$('adDuration').hidden?'end':'active';
-    const until=new Date($('adEnd').value).getTime();
-    const min=Math.round(Number($('adMin').value));
-    const ms=kind==='end'?until-Date.now():min*60000;
-    if(kind==='active'&&!(min>=1&&min<=1440))return null;
-    if(!(ms>=10000&&ms<=72*3600000))return null;
-    return {on:true,kind,ms,until,id:Date.now(),all:false,paused:false,done:{},pins:{},started:{},skip:[],rrSkip:[],weak:{},history:[],picks:{},tries:{},current:'',last:null};
+
+  function spNew() {
+    const kind = $('spDuration').hidden ? 'end' : 'active';
+    const until = new Date($('spEnd').value).getTime();
+    const min = Math.round(Number($('spMin').value));
+    const ms = kind === 'end' ? until - Date.now() : min * 60000;
+    if (kind === 'active' && !(min >= 1 && min <= 1440)) return null;
+    if (!(ms >= 10000 && ms <= 72 * 3600000)) return null;
+    return {
+      on: true, kind, ms, until, id: Date.now(), all: false, paused: false,
+      stepCount: 0, done: {}, pins: {}, started: {}, skip: [], rrSkip: [],
+      weak: {}, recapAt: {}, redrill: [], history: [], picks: {}, tries: {},
+      current: '', last: null, needRecapCh: null, drillCh: null
+    };
   }
-  function adPreview(){
-    const a=adNew(),p=$('adPreview'),go=document.querySelector('#adForm [data-ad-go]'),start=document.querySelector('#adForm [data-ad="start"]');
-    const curMin=Math.round(Number($('adMin')?.value));
-    document.querySelectorAll('#adForm .ad-presets button').forEach(b=>b.classList.toggle('pri',Number(b.dataset.ad.slice(1))===curMin));
-    const blocked=!!(ST.mock&&!ST.mock.done);
-    if(go)go.disabled=!a||blocked;
-    if(start)start.disabled=!a||blocked;
-    if(!a){p.textContent='Enter 1–1,440 minutes or a future time within 72 hours.';return}
-    const rows=adBuild(a,Math.floor(a.ms/1000));
-    const x=rows[0];
-    p.innerHTML=x?`<b>First up · Ch ${x.ch} · ${esc(x.title)}</b><div>${adTabs.map(t=>rows.filter(r=>r.tab===t).length+' '+({lessons:'topics',sba:'MCQs',crq:'CRQ parts',rapid:'review blocks'})[t]).join(' · ')}</div>${adTotal(rows)<a.ms/1000-90?'<small>All available steps fit. Use the remaining time for review.</small>':''}`:'No pending steps fit. Try more time or browse the full course.';
-    if(blocked){p.textContent='Finish your current mock exam first. Its timer and answers will stay intact.'}
+
+  function spPreview() {
+    const a = spNew(), p = $('spPreview'), go = document.querySelector('#spForm [data-sp-go]'), start = document.querySelector('#spForm [data-sp="start"]');
+    const curMin = Math.round(Number($('spMin')?.value));
+    document.querySelectorAll('#spForm .sp-presets button').forEach(b => b.classList.toggle('pri', Number(b.dataset.sp.slice(1)) === curMin));
+    const blocked = !!(ST.mock && !ST.mock.done);
+    if (go) go.disabled = !a || blocked;
+    if (start) start.disabled = !a || blocked;
+    if (!a) { p.textContent = 'Enter 1–1,440 minutes or a future time within 72 hours.'; return; }
+    const rows = spBuild(a, Math.floor(a.ms / 1000));
+    const x = rows[0];
+    const counts = [
+      rows.filter(r => r.tab === 'sba').length + ' MCQs',
+      rows.filter(r => r.tab === 'crq').length + ' CRQ parts',
+      rows.filter(r => r.tab === 'rapid').length + ' rapid bursts'
+    ].join(' · ');
+    p.innerHTML = x
+      ? `<b>First up · Ch ${x.ch} · ${esc(x.why || x.title)}</b><div>${counts} · auto-recaps on misses</div>`
+      : 'No pending items fit this time limit. Try more minutes or browse the full course.';
+    if (blocked) p.textContent = 'Finish your current mock exam first. Its timer and answers will stay intact.';
   }
-  function adApply(act){
-    const a=adState(),cfg=adNew();
-    if(!cfg||ST.mock&&!ST.mock.done){adPreview();return}
-    bookmark();clearTimeout(autoNextTimer);
-    if(a)try{localStorage.removeItem(adClockKey())}catch{}
-    if(act==='adjust'){
-      const keep=adNow()&&adNow().cost*1000<=cfg.ms?adNow():null;
-      Object.assign(cfg,{done:a.done,skip:a.skip,rrSkip:a.rrSkip,weak:a.weak,history:a.history,picks:a.picks,tries:a.tries,started:a.started,last:a.last,pins:keep?{[keep.tab]:keep}:{},current:keep?.key||''});
+
+  function spApply(act) {
+    const a = spState(), cfg = spNew();
+    if (!cfg || (ST.mock && !ST.mock.done)) { spPreview(); return; }
+    bookmark(); clearTimeout(autoNextTimer);
+    if (a) try { localStorage.removeItem(spClockKey()); } catch {}
+    if (act === 'adjust' && a) {
+      const keep = spNow() && spNow().cost * 1000 <= cfg.ms ? spNow() : null;
+      Object.assign(cfg, {
+        stepCount: a.stepCount || 0, done: a.done || {}, skip: a.skip || [], rrSkip: a.rrSkip || [],
+        weak: a.weak || {}, recapAt: a.recapAt || {}, redrill: a.redrill || [],
+        history: a.history || [], picks: a.picks || {}, tries: a.tries || {},
+        started: a.started || {}, last: a.last || null,
+        needRecapCh: a.needRecapCh ?? null, drillCh: a.drillCh ?? null,
+        pins: keep ? { [keep.tab]: keep } : {}, current: keep?.key || ''
+      });
     }
-    ST.adaptive=cfg;adWasActive=false;adLastPaint=-1;
-    adRefresh();
-    if(act==='start'||!cfg.current){
-      if(adPlan[0]){adGo(adPlan[0]);toast(act==='adjust'?'Adaptive time updated':'Adaptive study on · Ch '+adPlan[0].ch);}
-      else{ST.tab='home';closeModal();saveState();render(false);resume();toast('No pending steps fit this time limit');}
-    }else{
-      closeModal();saveState();render(false);resume();toast('Adaptive time updated');
+    ST.sprint = cfg; spWasActive = false; spLastPaint = -1;
+    spRefresh();
+    if (act === 'start' || !cfg.current) {
+      if (spPlan[0]) { spGo(spPlan[0]); toast(act === 'adjust' ? 'Sprint time updated' : 'Exam Sprint started · Ch ' + spPlan[0].ch); }
+      else { ST.tab = 'home'; closeModal(); saveState(); render(false); resume(); toast('No pending items fit this time limit'); }
+    } else {
+      closeModal(); saveState(); render(false); resume(); toast('Sprint time updated');
     }
   }
-  function adHome(){
-    if(!adMode()||ST.tab!=='home')return;
-    const root=$('viewRoot'),a=adState(),next=adPlan[0],n=Object.keys(a.done).length;
-    const go=root.querySelector('[data-continue]');
-    if(!go)return;
-    go.innerHTML=`<span><small>${next?(a.current?'Resume':'Up next')+' · '+adNames[next.tab]+' · Ch '+next.ch+' · '+adMinutes(next.cost):'Session summary'}</small><span class="ad-title">${next?esc(next.title):adRemaining()?'No more steps fit':'Time’s up'}</span></span><b aria-hidden="true">→</b>`;
-    go.onclick=()=>next?adGo(next):adList();
-    root.querySelectorAll('[data-go]').forEach(b=>{
-      const t=b.dataset.go,items=adPlan.filter(x=>x.tab===t);
-      const done=Object.values(a.done).filter(x=>x.tab===t).length;
-      b.querySelector('.sb-count').textContent=done+' / '+(done+items.length);
-      b.querySelector('.sb-track i').style.width=(done*100/Math.max(1,done+items.length))+'%';
-      b.querySelector('.sb-detail').textContent=items.length?adMinutes(adTotal(items))+' · '+({sba:'questions',lessons:'topics',rapid:'blocks',crq:'parts'})[t]+' left':done?'Complete':'Outside plan';
-      b.onclick=()=>adTab(t);
+
+  function spHome() {
+    if (!spMode() || ST.tab !== 'home') return;
+    const root = $('viewRoot'), a = spState(), next = spPlan[0], n = Object.keys(a.done || {}).length;
+    const rd = (a.redrill || []).length;
+    const go = root.querySelector('[data-continue]');
+    if (!go) return;
+    go.innerHTML = `<span><small>${next ? (a.current ? 'Resume Sprint' : 'Next in Sprint') + ' · ' + spNames[next.tab] + ' · Ch ' + next.ch + (rd ? ' · ' + rd + ' in re-drill' : '') : 'Sprint summary'}</small><span class="sp-title">${next ? esc(next.why || next.title) : spRemaining() ? 'All planned items done' : 'Time’s up'}</span></span><b aria-hidden="true">→</b>`;
+    go.onclick = () => next ? spGo(next) : spList();
+    root.querySelectorAll('[data-go]').forEach(b => {
+      const t = b.dataset.go, items = spPlan.filter(x => x.tab === t);
+      const done = Object.values(a.done || {}).filter(x => x.tab === t).length;
+      b.querySelector('.sb-count').textContent = done + ' / ' + (done + items.length);
+      b.querySelector('.sb-track i').style.width = (done * 100 / Math.max(1, done + items.length)) + '%';
+      b.querySelector('.sb-detail').textContent = items.length
+        ? spMinutes(spTotal(items)) + ' · ' + ({ sba: 'questions', lessons: 'recaps', rapid: 'bursts', crq: 'CRQ parts' })[t] + ' queued'
+        : (done ? 'Complete' : (t === 'lessons' ? 'Auto-recaps on misses' : 'Outside plan'));
+      b.onclick = () => spTab(t);
     });
-    const foot=root.querySelector('.sb-foot');
-    foot.innerHTML=`<button data-ad="list">Plan · ${n} done</button><button data-ad="setup">Edit time</button><button data-ad="off">Turn off</button>`;
-    adCounts();
+    const foot = root.querySelector('.sb-foot');
+    foot.innerHTML = `<button data-sp="list">Sprint · ${n} done${rd ? ' · ' + rd + ' re-drill' : ''}</button><button data-sp="setup">Edit time</button><button data-sp="off">Turn off</button>`;
+    spCounts();
   }
-  function adList(filter='all'){
-    adTick();adRefresh();
-    const a=adState(),done=Object.values(a.done);
-    const qs=Object.entries(a.picks),correct=qs.filter(([id,v])=>DATA.qbank[id-1].answer===v).length;
-    const rows=adPlan.map((x,i)=>({x,i})).filter(({x})=>filter==='all'||filter===x.tab);
-    openModal(adHeading('Study plan')+`<div class="ad-list">
-      <div class="ad-line"><b data-ad-time></b>${adBtn('setup','Edit time')}</div>
-      <p>${done.length} step${done.length===1?'':'s'} done · ${correct}/${qs.length} correct this session · ${a.skip.length} skipped</p>
-      ${qs.length?`<p>${qs.filter(([id,v])=>DATA.qbank[id-1].answer!==v).map(([id])=>adBtn('review'+id,'Review Q'+id)).join(' ')}</p>`:''}
-      <div class="ad-presets">${['all',...adTabs].map(t=>adBtn('list-'+t,(adNames[t]||'All'),filter===t?'pri':'')).join('')}</div>
-      <p>${rows.length?adMinutes(adTotal(rows.map(r=>r.x)))+' estimated · Open steps stay available even if time runs out.':'No further steps in this selection.'}</p>
-      ${rows.map(({x,i})=>`<button class="ad-item" data-ad="go${i}"><span><small>${adNames[x.tab]} · Ch ${x.ch} · ${adLabel(x)}</small><b>${esc(x.title)}</b></span><strong>${adMinutes(x.cost)}</strong></button>`).join('')}
-      ${adBtn('all','Show all content')}</div>`);
-    $('modalSheet').scrollTop=0;adTick();
+
+  function spList(filter = 'all') {
+    spTick(); spRefresh();
+    const a = spState(), done = Object.values(a.done || {});
+    const qs = Object.entries(a.picks || {});
+    const correct = qs.filter(([id, v]) => v !== '?' && DATA.qbank[id - 1]?.answer === v).length;
+    const rdList = a.redrill || [];
+    const rows = filter === 'redrill'
+      ? rdList.map(rd => {
+          const q = DATA.qbank[rd.q - 1];
+          const l = getLesson(rd.ch);
+          return { x: { tab: 'sba', key: 'RD' + rd.q + 'x' + (rd.misses || 1), cost: 75, ch: rd.ch, q: rd.q, title: l.title, redrill: true, misses: rd.misses || 1, why: 'Re-drill · Missed ' + (rd.misses || 1) + '×' }, rdQ: rd.q };
+        })
+      : spPlan.map((x, i) => ({ x, i })).filter(({ x }) => filter === 'all' || filter === x.tab);
+    const tabs = [['all', 'All'], ['redrill', 'Re-drill (' + rdList.length + ')'], ...spTabs.map(t => [t, spNames[t]])];
+    openModal(spHeading('Exam Sprint Plan') + `<div class="sp-list">
+      <div class="sp-line"><b data-sp-time></b><div style="display:flex;gap:6px">${a.kind === 'active' ? spBtn('pause', a.paused ? 'Resume' : 'Pause') : ''}${spBtn('setup', 'Edit time')}${spBtn('off', 'Turn off', 'sp-off-btn')}</div></div>
+      <p>${done.length} step${done.length === 1 ? '' : 's'} done · ${correct}/${qs.length} correct · ${rdList.length} queued for re-drill</p>
+      <div class="sp-presets">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
+      <p>${rows.length ? spMinutes(spTotal(rows.map(r => r.x))) + ' estimated · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : 'No further steps in this filter.')}</p>
+      ${rows.map(({ x, i, rdQ }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${spMinutes(x.cost)}</strong></button>`).join('')}
+      <div class="sp-line" style="margin-top:14px">${spBtn('all', 'Browse full site')}${spBtn('off', 'Turn off Sprint', 'sp-off-btn')}</div>
+    </div>`);
+    $('modalSheet').scrollTop = 0; spTick();
   }
-  function adToolbar(){
-    const a=adState();let bar=$('adBar');
-    if(!a?.on){bar?.remove();return}
-    if(!bar){bar=document.createElement('div');bar.id='adBar';$('bodyShell').before(bar)}
-    bar.innerHTML=`<div><button data-ad="${a.all?'back':'list'}" class="ad-link">${a.all?'Back to plan':'Adaptive ▾'}</button>
-      <button data-ad="setup" title="Edit time"><span data-ad-time></span></button>
-      ${a.kind==='active'?adBtn('pause',a.paused?'Resume':'Pause'):''}
-      ${adBtn(a.all?'off':'all',a.all?'Turn off':'Show all')}</div>`;
-    adTick();
+
+  function spToolbar() {
+    const a = spState(); let bar = $('spBar');
+    if (!a?.on) { bar?.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'spBar'; $('bodyShell').before(bar); }
+    const rdCount = (a.redrill || []).length;
+    bar.innerHTML = a.all
+      ? `<div><button data-sp="back" class="sp-link">← Back to Sprint</button>
+          <button data-sp="setup" title="Edit time"><span data-sp-time></span></button>
+          ${spBtn('off', 'Turn off', 'sp-off-btn')}</div>`
+      : `<div><button data-sp="list" class="sp-link">Sprint ▾</button>
+          <button data-sp="setup" title="Edit time"><span data-sp-time></span></button>
+          ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
+          ${a.kind === 'active' ? spBtn('pause', a.paused ? 'Resume' : 'Pause', 'sp-hide-mob') : ''}
+          ${spBtn('all', 'Full site')}
+          ${spBtn('off', 'Off', 'sp-off-btn')}</div>`;
+    spTick();
   }
-  function adGo(x){
-    if(!x)return;
-    const a=adState();clearTimeout(autoNextTimer);
-    if(adMode()&&adNow())bookmark();
-    if(a.pins[x.tab]?.key!==x.key&&x.cost>adRemaining()){
-      closeModal();adTab('home');toast('Time changed. Plan updated.');return;
+
+  function spGo(x) {
+    if (!x) return;
+    const a = spState(); clearTimeout(autoNextTimer);
+    if (spMode() && spNow()) bookmark();
+    if (a.pins[x.tab]?.key !== x.key && x.cost > spRemaining() && !x.redrill && !x.urgentRecap) {
+      closeModal(); spTab('home'); toast('Time updated · Plan refreshed.'); return;
     }
-    a.all=false;a.pins[x.tab]=x;a.current=x.key;
-    if(x.tab==='crq')a.started[x.key]=true;
-    ST.tab=x.tab;
-    closeModal();saveState();render(false);resume();
+    if (x.redrill && x.q) {
+      delete a.picks[x.q];
+      delete a.tries[x.q];
+      delete openOpts[x.q];
+    }
+    a.all = false; a.pins[x.tab] = x; a.current = x.key;
+    if (x.tab === 'crq') a.started[x.key] = true;
+    ST.tab = x.tab;
+    closeModal(); saveState(); render(false); resume();
   }
-  function adTab(t){
-    adTick();adRefresh();
-    const x=adState().pins[t]||adPlan.find(r=>r.tab===t);
-    if(x){adGo(x);return}
-    bookmark();ST.tab=t;saveState();render(false);resume();
+
+  function spTab(t) {
+    spTick(); spRefresh();
+    const a = spState();
+    let x = a.pins[t] || spPlan.find(r => r.tab === t);
+    if (!x && t === 'lessons') {
+      // Allow opening Crash Recap for current/weakest chapter anytime on Recap tab
+      const ch = a.needRecapCh ?? a.last?.ch ?? 6;
+      const l = getLesson(ch);
+      x = { tab: 'lessons', key: 'RC' + ch + '-nav', cost: 45, ch, title: l.title, focusIdx: spBestFocusIndex(ch, a.last?.q), why: 'Chapter Crash Recap · Ch ' + ch };
+    }
+    if (x) { spGo(x); return; }
+    bookmark(); ST.tab = t; saveState(); render(false); resume();
   }
-  function adAdvance(action){
-    const a=adState(),x=adNow();if(!x)return;
-    adTick();
-    const miss=x.q&&a.picks[x.q]!==DATA.qbank[x.q-1].answer;
-    const skip=action==='skip'&&!(x.q&&a.picks[x.q]);
-    if(skip){
-      a.skip.push(x.key);if(x.ids)a.rrSkip.push(...x.ids);
-      a.last=null;
-    }else{
-      const bad=action==='weak'||!!miss;
-      if(x.ids)x.ids.forEach(id=>ST.rrChecked[id]=true);
-      a.done[x.key]={tab:x.tab,ch:x.ch,bad};
-      a.weak[x.ch]=(a.weak[x.ch]||0)+(bad?9:x.q?-5:-2);
-      a.last={ch:x.ch,tab:x.tab,index:x.index,q:x.q,bad};
+
+  function spQueueRedrill(a, qid, ch) {
+    a.redrill = a.redrill || [];
+    const cur = a.redrill.find(r => r.q === qid);
+    if (cur) {
+      cur.misses = (cur.misses || 1) + 1;
+      cur.dueAt = (a.stepCount || 0) + 3;
+    } else {
+      a.redrill.push({ q: qid, ch, dueAt: (a.stepCount || 0) + 3, misses: 1 });
+    }
+  }
+
+  function spAdvance(action) {
+    const a = spState(), x = spNow(); if (!x) return;
+    spTick();
+    a.stepCount = (a.stepCount || 0) + 1;
+    const pick = x.q ? a.picks[x.q] : null;
+    const revealed = pick === '?';
+    const miss = x.q && (revealed || pick !== DATA.qbank[x.q - 1].answer);
+    const skip = action === 'skip' && !(x.q && pick);
+
+    if (skip) {
+      a.skip.push(x.key);
+      if (x.ids) a.rrSkip.push(...x.ids);
+      if (x.tab === 'lessons' && a.needRecapCh === x.ch) { a.needRecapCh = null; a.recapAt[x.ch] = a.stepCount; }
+      a.last = null;
+    } else {
+      const bad = action === 'weak' || !!miss;
+      if (x.ids) x.ids.forEach(id => ST.rrChecked[id] = true);
+      a.done[x.key] = { tab: x.tab, ch: x.ch, bad, revealed };
+      a.weak[x.ch] = (a.weak[x.ch] || 0) + (bad ? 12 : x.q ? -4 : -2);
+      a.last = { ch: x.ch, tab: x.tab, q: x.q, bad, revealed };
       a.history.push(x.ch);
+
+      if (x.q) {
+        if (bad) {
+          spQueueRedrill(a, x.q, x.ch);
+          a.needRecapCh = x.ch;
+          a.drillCh = x.ch;
+        } else {
+          // Got it right! Graduate out of re-drill if it was in there
+          const before = (a.redrill || []).length;
+          a.redrill = (a.redrill || []).filter(r => r.q !== x.q);
+          if (a.redrill.length < before) toast('Locked in! Cleared from re-drill');
+          if (a.drillCh === x.ch) a.drillCh = null;
+        }
+      } else if (x.tab === 'lessons') {
+        a.recapAt = a.recapAt || {};
+        a.recapAt[x.ch] = a.stepCount;
+        if (a.needRecapCh === x.ch) a.needRecapCh = null;
+        a.drillCh = x.ch; // Follow recap immediately with a drill question from this chapter!
+      } else if (x.tab === 'crq' && bad) {
+        a.needRecapCh = x.ch;
+        a.drillCh = x.ch;
+      }
     }
-    delete a.pins[x.tab];a.current='';
-    adRefresh();
-    if(adPlan.length&&adRemaining())adGo(adPlan[0]);
-    else{ST.tab='home';saveState();render(false);adList()}
+
+    delete a.pins[x.tab]; a.current = '';
+    spRefresh();
+    if (spPlan.length && (spRemaining() || spPlan[0].redrill || spPlan[0].urgentRecap)) spGo(spPlan[0]);
+    else { ST.tab = 'home'; saveState(); render(false); spList(); }
   }
-  function adBody(){
-    const a=adState(),root=$('viewRoot'),x=adNow();
-    if(!x){
-      root.innerHTML=`<div class="ad-work"><article class="sec-card"><h2>${adNames[ST.tab]}</h2><p>No more steps here fit the plan. Your full course is still available.</p><div class="ad-line">${adBtn('all','Show all')}${adBtn(adPlan.length?'next':'list',adPlan.length?'Next step →':'Session summary','pri')}</div></article></div>`;
+
+  function spBody() {
+    const a = spState(), root = $('viewRoot'), x = spNow();
+    if (!x) {
+      root.innerHTML = `<div class="sp-work"><article class="sec-card"><h2>${spNames[ST.tab]}</h2><p>No more items queued here. Switch back to the main sprint queue or browse the full site.</p><div class="sp-line">${spBtn('all', 'Browse full site')}${spBtn(spPlan.length ? 'next' : 'list', spPlan.length ? 'Next in Sprint →' : 'Sprint summary', 'pri')}</div></article></div>`;
       return;
     }
-    const heading=`<div class="ad-caption"><button data-ad="list-${x.tab}">${adNames[x.tab]} · Ch ${x.ch} ▾</button><span>${adMinutes(x.cost)} · ${esc(x.why)}</span></div>`;
-    const footer=`<div class="ad-actions">${x.q&&a.picks[x.q]?'':adBtn('skip','Skip')}${!x.q?adBtn('weak','Still unsure'):''}${x.q&&!a.picks[x.q]?'':adBtn('done',x.q?'Next step →':x.ids?'Mark reviewed →':'Got it →','pri')}</div>`;
-    let html='';
-    if(x.tab==='lessons'){
-      const l=getLesson(x.ch),[title,cue,trap]=adFocus[x.ch][x.index];
-      html=`<div class="lesson-inner ad-lesson"><article class="sec-card">
-        <h1 class="ch-title">${esc(title)}</h1><div class="sec-body">${linkGloss(esc(cue))}</div>
-        <div class="ad-trap"><b>Exam trap</b>${linkGloss(esc(trap))}</div>
-        <details><summary>Read full explanation</summary>${lessonSectionHTML(l.deep_sections[x.index])}</details>
-        <button class="ad-link" data-open-drw="${x.ch}">Ch ${x.ch} · Formulas &amp; recap ↗</button>
+    const rdBadge = x.redrill ? `<span class="sp-rd-tag">↺ Re-drill · Missed earlier</span>` : '';
+    const heading = `<div class="sp-caption"><button data-sp="list-${x.tab}">${spNames[x.tab]} · Ch ${x.ch} ▾</button>${rdBadge}<span>${spMinutes(x.cost)} · ${esc(x.why || x.title)}</span></div>`;
+    const answeredQ = !!(x.q && a.picks[x.q] && !a.tries[x.q]);
+    const missedOrRev = answeredQ && (a.picks[x.q] === '?' || a.picks[x.q] !== DATA.qbank[x.q - 1].answer);
+    const nextLabel = x.q
+      ? (missedOrRev ? 'Recap & Re-drill →' : 'Next question →')
+      : x.tab === 'lessons'
+        ? ('Got it → Drill Ch ' + x.ch)
+        : x.ids ? 'Mark reviewed →' : 'Got it →';
+    const footer = `<div class="sp-actions">
+      ${x.q && a.picks[x.q] ? '' : spBtn('skip', 'Skip')}
+      ${x.q ? `<span class="sp-keys-hint">Keys: 1–5 / A–E · 0 reveal · R recap · Enter next</span>` : ''}
+      ${!x.q ? spBtn('weak', 'Still shaky') : ''}
+      ${x.q && !answeredQ ? '' : spBtn('done', nextLabel, 'pri')}
+    </div>`;
+
+    let html = '';
+    if (x.tab === 'lessons') {
+      const l = getLesson(x.ch);
+      const cs = l.crash_sheet || {};
+      const focusItem = (spFocus[x.ch] && x.focusIdx >= 0) ? spFocus[x.ch][x.focusIdx] : null;
+      html = `<div class="lesson-inner sp-recap"><article class="sec-card">
+        <h1 class="ch-title">Ch ${l.id} Crash Recap · ${esc(l.title)}</h1>
+        ${focusItem ? `<div class="sp-focus-box">
+          <div class="sp-focus-eyebrow">${x.triggerQ ? 'Targeted fix for Q' + x.triggerQ : 'Core takeaway'}</div>
+          <h2>${esc(focusItem[0])}</h2>
+          <div class="sec-body">${linkGloss(esc(focusItem[1]))}</div>
+          <div class="sp-trap"><b>Exam trap</b>${linkGloss(esc(focusItem[2]))}</div>
+        </div>` : ''}
+        ${(cs.formulas || []).length ? `<div class="formula-grid" style="margin-bottom:14px">${cs.formulas.map(f => `<div class="fm-card"><div class="fm-name">${esc(f.name)}</div><div class="fm-eq">${esc(f.eq || f.expr || '')}</div></div>`).join('')}</div>` : ''}
+        ${(cs.must_remember || []).length ? `<div class="rc-box must" style="margin-bottom:12px"><h4>Must-Know for Tomorrow</h4><ul>${cs.must_remember.map(m => `<li>${linkGloss(esc(m))}</li>`).join('')}</ul></div>` : ''}
+        ${(cs.traps || []).length ? `<div class="rc-box trap"><h4>Common Exam Traps</h4><ul>${cs.traps.map(tp => `<li>${linkGloss(esc(tp))}</li>`).join('')}</ul></div>` : ''}
+        ${focusItem && l.deep_sections?.[x.focusIdx] ? `<details class="sp-more"><summary>Peek full section text</summary>${lessonSectionHTML(l.deep_sections[x.focusIdx])}</details>` : ''}
       </article></div>`;
-    }else if(x.tab==='crq'){
-      const c=DATA.crqs.find(c=>c.id===x.c);
-      html=crqCardHTML({...c,points_total:0,subs:c.subs.filter(s=>s.label===x.part)},true);
-    }else if(x.tab==='sba'){
-      const q=DATA.qbank[x.q-1],trying=a.tries[x.q];
-      const state={...ST,qbShowAns:false,qbRetry:!!trying||(!a.picks[x.q]&&ST.qbRetry),ans:a.picks,elim:a.tries};
-      html=questionHTML(q,0,false,false,state,a.tries,true).qCardHTML;
-    }else{
-      const items=x.ids.map(id=>RR_ALL.find(it=>it.id===id));
-      html=`<div id="rrWrap" class="${ST.rrCover?'rr-covered':''}"><div class="ad-line"><h2>${esc(x.title)}</h2>${adBtn('cover',ST.rrCover?'Uncover':'Cover answers')}</div>
+    } else if (x.tab === 'crq') {
+      const c = DATA.crqs.find(c => c.id === x.c);
+      html = crqCardHTML({ ...c, points_total: 0, subs: c.subs.filter(s => s.label === x.part) }, true);
+    } else if (x.tab === 'sba') {
+      const q = DATA.qbank[x.q - 1], trying = a.tries[x.q];
+      const state = {
+        ...ST,
+        qbShowAns: false,
+        qbRetry: !!trying || (!a.picks[x.q] && ST.qbRetry),
+        ans: a.picks,
+        revealed: a.picks[x.q] === '?' ? { [x.q]: true } : {},
+        elim: a.tries
+      };
+      html = questionHTML(q, 0, false, false, state, a.tries, true).qCardHTML;
+      if (answeredQ) {
+        if (missedOrRev) {
+          html += `<div class="sp-banner"><span><b>Queued for re-drill</b> — Q${q.id} will come back in ~3 questions to lock it in, and Ch ${q.ch} Crash Recap is up next.</span><button type="button" class="btn sm" data-open-drw="${q.ch}">Peek Ch ${q.ch} Recap</button></div>`;
+        } else if (x.redrill) {
+          html += `<div class="sp-banner ok"><span><b>Mastered!</b> You nailed this re-drill — hit Next to clear it from your weak queue.</span></div>`;
+        }
+      }
+    } else {
+      const items = x.ids.map(id => RR_ALL.find(it => it.id === id)).filter(Boolean);
+      html = `<div id="rrWrap" class="${ST.rrCover ? 'rr-covered' : ''}"><div class="sp-line"><h2>${esc(x.title)}</h2>${spBtn('cover', ST.rrCover ? 'Uncover' : 'Cover answers')}</div>
         <section class="rr-sec"><div class="rr-list">${rapidRowsHTML(items)}</div></section></div>`;
     }
-    root.innerHTML=`<div class="ad-work">${heading}${html}${footer}</div>`;
-    // Keep the short answer on top; never remove reasoning or scoring rubrics.
-    const fold=(parent,selector,label)=>{
-      const boxes=[...parent.querySelectorAll(selector)];if(!boxes.length)return;
-      const d=document.createElement('details'),summary=document.createElement('summary');
-      summary.textContent=label;d.append(summary,...boxes);parent.append(d);
-    };
-    const exp=root.querySelector('.exp-box');
-    if(exp&&exp.querySelector('.pearl'))fold(exp,'.exp-card:not(.pearl),.ref-line','Full explanation & sources');
-    root.querySelector('[data-crq-est-cur]')?.remove();
-    const sub=root.querySelector('.sub-body');
-    if(sub?.querySelector('.sub-golden'))fold(sub,':scope > div:first-child,.sub-rubric','Full answer & rubric');
-    root.querySelectorAll('.rr-why').forEach(el=>{
-      const d=document.createElement('details'),summary=document.createElement('summary');
-      summary.textContent='Why?';d.append(summary,...el.childNodes);el.append(d);
+
+    root.innerHTML = `<div class="sp-work">${heading}${html}${footer}</div>`;
+    // Keep MCQ & CRQ full explanations UNFOLDED so learning from explanations takes zero extra clicks.
+    // For CRQ in Sprint mode, tuck only the slow typing box into an optional toggle so fast-cramming is effortless.
+    root.querySelectorAll('.crq-write').forEach(box => {
+      const d = document.createElement('details');
+      d.className = 'sp-write-opt';
+      const sm = document.createElement('summary');
+      sm.textContent = 'Practice typing answer (optional)';
+      box.before(d);
+      d.append(sm, box);
     });
-    root.querySelectorAll('table').forEach(el=>{if(!el.closest('.tbl-wrap')){const wrap=document.createElement('div');wrap.className='tbl-wrap';el.before(wrap);wrap.append(el)}});
+    root.querySelector('[data-crq-est-cur]')?.remove();
+    root.querySelectorAll('table').forEach(el => {
+      if (!el.closest('.tbl-wrap')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'tbl-wrap';
+        el.before(wrap);
+        wrap.append(el);
+      }
+    });
   }
 
-
-  function adHandle(t){
-    const act=t.closest('[data-ad]')?.dataset.ad;
-    if(act){
-      const a=adState();
-      if(act==='setup')adSetup();
-      else if(act==='settings')openSettings();
-      else if(act==='active'||act==='end'){
-        $('adDuration').hidden=act==='end';$('adDeadline').hidden=act!=='end';
-        document.querySelector('[data-ad="active"]')?.setAttribute('aria-pressed',String(act==='active'));
-        document.querySelector('[data-ad="end"]')?.setAttribute('aria-pressed',String(act==='end'));
-        adPreview();
-      }else if(/^m\d+$/.test(act)){$('adMin').value=act.slice(1);adPreview()}
-      else if(act==='start'||act==='adjust'){
-        adApply(act);
-      }else if(act==='off'||act==='all'){
-        bookmark();adTick();
-        if(act==='off'){try{localStorage.removeItem(adClockKey())}catch{}delete ST.adaptive;adWasActive=false;toast('Adaptive study off · Full course restored');}
-        else{a.all=true;toast('Showing full course');}
-        closeModal();saveState();render(false);resume();
-      }else if(act==='pause'){adTick();a.paused=!a.paused;saveState();adToolbar()}
-      else if(act==='back'){
-        if(ST.mock&&!ST.mock.done){toast('Finish the mock exam before returning to the plan.');return true}
-        bookmark();a.all=false;adRefresh();
-        const x=adPlan.find(r=>r.key===a.current)||adPlan[0];
-        if(x)adGo(x);else adTab('home');
-      }else if(act==='list'||act.startsWith('list-'))adList(act.slice(5)||'all');
-      else if(act==='next')adGo(adPlan[0]);
-      else if(/^go\d+$/.test(act))adGo(adPlan[+act.slice(2)]);
-      else if(/^review\d+$/.test(act)){
-        const q=DATA.qbank[Number(act.slice(6))-1];
-        openModal(adHeading('Review · Q'+q.id)+`<p>${esc(q.stem)}</p><p>Your answer · ${esc(q.options[a.picks[q.id]])}</p><p><b>Correct · ${esc(q.options[q.answer])}</b></p><p>${esc(q.why_solve||q.why)}</p>${adBtn('list','‹ Plan')}`);
-        $('modalSheet').scrollTop=0;
-      }else if(act==='cover'){ST.rrCover=!ST.rrCover;rrRevealed.clear();saveState();render(false)}
-      else if(['skip','done','weak'].includes(act))adAdvance(act);
+  function spHandle(t) {
+    const act = t.closest('[data-sp]')?.dataset.sp;
+    if (act) {
+      const a = spState();
+      if (act === 'setup') spSetup();
+      else if (act === 'settings') openSettings();
+      else if (act === 'active' || act === 'end') {
+        $('spDuration').hidden = act === 'end';
+        $('spDeadline').hidden = act !== 'end';
+        document.querySelector('[data-sp="active"]')?.setAttribute('aria-pressed', String(act === 'active'));
+        document.querySelector('[data-sp="end"]')?.setAttribute('aria-pressed', String(act === 'end'));
+        spPreview();
+      } else if (/^m\d+$/.test(act)) { $('spMin').value = act.slice(1); spPreview(); }
+      else if (act === 'start' || act === 'adjust') { spApply(act); }
+      else if (act === 'off' || act === 'all') {
+        bookmark(); spTick();
+        if (act === 'off') {
+          try { localStorage.removeItem(spClockKey()); } catch {}
+          delete ST.sprint;
+          spWasActive = false;
+          toast('Exam Sprint off · Full course restored');
+        } else {
+          a.all = true;
+          toast('Browsing full site · Sprint paused in bar');
+        }
+        closeModal(); saveState(); render(false); resume();
+      } else if (act === 'pause') { spTick(); a.paused = !a.paused; saveState(); spToolbar(); }
+      else if (act === 'back') {
+        if (ST.mock && !ST.mock.done) { toast('Finish the mock exam before returning to Sprint.'); return true; }
+        bookmark(); a.all = false; spRefresh();
+        const x = spPlan.find(r => r.key === a.current) || spPlan[0];
+        if (x) spGo(x); else spTab('home');
+      } else if (act === 'list' || act.startsWith('list-')) spList(act.slice(5) || 'all');
+      else if (act === 'next') spGo(spPlan[0]);
+      else if (/^go\d+$/.test(act)) spGo(spPlan[+act.slice(2)]);
+      else if (/^rd\d+$/.test(act)) {
+        const qid = Number(act.slice(2));
+        const q = DATA.qbank[qid - 1];
+        if (q) {
+          const l = getLesson(q.ch);
+          const rd = (a.redrill || []).find(r => r.q === qid);
+          spGo({ tab: 'sba', key: 'RD' + qid + 'x' + (rd?.misses || 1), cost: 75, ch: q.ch, q: qid, title: l.title, redrill: true, misses: rd?.misses || 1, why: 'Re-drill · Missed earlier' });
+        }
+      } else if (act === 'cover') { ST.rrCover = !ST.rrCover; rrRevealed.clear(); saveState(); render(false); }
+      else if (['skip', 'done', 'weak'].includes(act)) spAdvance(act);
       return true;
     }
-    if(!adMode())return false;
-    if(t.closest('.rr-why summary')&&(!ST.rrCover||t.closest('.revealed')))return true;
-    if(t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-q],[data-cmd-crq],[data-cmd-hl],[data-hl-jump],#drawerFullBtn')){
-      bookmark();adState().all=true;saveState();render(false);return false;
+
+    if (!spMode()) return false;
+    if (t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-q],[data-cmd-crq],[data-cmd-hl],[data-hl-jump],#drawerFullBtn')) {
+      bookmark(); spState().all = true; saveState(); render(false); return false;
     }
-    const x=adNow(),a=adState();
-    if(!x?.q||!t.closest('.q-card'))return false;
-    const q=DATA.qbank[x.q-1],id=q.id,k=t.closest('[data-ans]')?.dataset.ans,strike=t.closest('[data-strike]')?.dataset.strike;
-    if(strike){
-      ST.struck[id] ||= {};ST.struck[id][strike]=!ST.struck[id][strike];
-      t.closest('.orow').classList.toggle('struck',ST.struck[id][strike]);saveState();return true;
+    const x = spNow(), a = spState();
+    if (!x?.q || !t.closest('.q-card')) return false;
+    const q = DATA.qbank[x.q - 1], id = q.id;
+    const k = t.closest('[data-ans]')?.dataset.ans;
+    const strike = t.closest('[data-strike]')?.dataset.strike;
+    if (strike) {
+      ST.struck[id] ||= {}; ST.struck[id][strike] = !ST.struck[id][strike];
+      t.closest('.orow').classList.toggle('struck', ST.struck[id][strike]); saveState(); return true;
     }
-    if(k){
-      if(a.picks[id]&&!a.tries[id]){
-        const set=openOpts[id] ||= new Set();
-        if(set.has(k))set.delete(k);else set.add(k);
-        t.closest('.orow').classList.toggle('open',set.has(k));
-        $('toggleAllOexpBtn').textContent=Object.keys(q.options).every(o=>set.has(o))?'Collapse choices':'Expand choices';
+    if (t.closest('#idkBtn')) {
+      // "Don't know · Reveal" — show full explanation immediately without forcing a random guess!
+      a.picks[id] = '?';
+      delete a.tries[id];
+      delete openOpts[id];
+      ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
+      const y = $('viewRoot').scrollTop; saveState(); render(false); $('viewRoot').scrollTop = y;
+      return true;
+    }
+    if (k) {
+      if (a.picks[id] && !a.tries[id]) {
+        const set = openOpts[id] ||= new Set();
+        if (set.has(k)) set.delete(k); else set.add(k);
+        t.closest('.orow').classList.toggle('open', set.has(k));
+        const btn = $('toggleAllOexpBtn');
+        if (btn) btn.textContent = Object.keys(q.options).every(o => set.has(o)) ? 'Collapse choices' : 'Expand choices';
         return true;
       }
-      if(!a.picks[id]){
-        a.picks[id]=k;
-        if(!ST.ans[id])ST.ans[id]=k;
-        if(k!==q.answer)ST.wrongEver[id]=(ST.wrongEver[id]||0)+1;
+      if (!a.picks[id]) {
+        a.picks[id] = k;
+        if (!ST.ans[id]) ST.ans[id] = k;
+        if (k !== q.answer) ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
         delete openOpts[id];
       }
-      if(ST.qbRetry&&k!==q.answer){a.tries[id] ||= {};a.tries[id][k]=true}
+      if (ST.qbRetry && k !== q.answer) { a.tries[id] ||= {}; a.tries[id][k] = true; }
       else delete a.tries[id];
-    }else if(t.closest('#revealExpBtn'))delete a.tries[id];
-    else if(t.closest('#toggleAllOexpBtn')){
-      const keys=Object.keys(q.options);openOpts[id]=new Set(keys.every(o=>openOpts[id]?.has(o))?[]:keys);
-    }else if(t.closest('#toggleHintBtn'))ST.hints[id]=!ST.hints[id];
-    else if(t.closest('#saveQBtn'))ST.saved[id]=!ST.saved[id];
-    else if(t.closest('#copyQBtn')){
-      navigator.clipboard?.writeText(q.stem+'\n'+Object.keys(q.options).map(o=>o+'. '+q.options[o]).join('\n')).then(()=>toast('Copied question')).catch(()=>toast('Copy failed'));return true;
-    }else return false;
-    const y=$('viewRoot').scrollTop;saveState();render(false);$('viewRoot').scrollTop=y;
+    } else if (t.closest('#revealExpBtn')) delete a.tries[id];
+    else if (t.closest('#toggleAllOexpBtn')) {
+      const keys = Object.keys(q.options);
+      openOpts[id] = new Set(keys.every(o => openOpts[id]?.has(o)) ? [] : keys);
+    } else if (t.closest('#toggleHintBtn')) ST.hints[id] = !ST.hints[id];
+    else if (t.closest('#saveQBtn')) ST.saved[id] = !ST.saved[id];
+    else if (t.closest('#copyQBtn')) {
+      navigator.clipboard?.writeText(q.stem + '\n' + Object.keys(q.options).map(o => o + '. ' + q.options[o]).join('\n'))
+        .then(() => toast('Copied question')).catch(() => toast('Copy failed'));
+      return true;
+    } else return false;
+    const y = $('viewRoot').scrollTop; saveState(); render(false); $('viewRoot').scrollTop = y;
     return true;
   }
-  function adContext(){
-    const x=adNow();if(!x)return null;
-    const scope=x.q?'Q:'+x.q:x.c?'C:'+x.c:x.ids?'RR':'L:'+x.ch;
-    const root=document.querySelector('.ad-work .q-card,.ad-work .crq-card,.ad-work #rrWrap,.ad-work .lesson-inner');
-    return root?{scope,label:adLabel(x)+' · Ch '+x.ch,root}:null;
-  }
-  document.addEventListener('visibilitychange',adTick);
-  window.addEventListener('pagehide',()=>{adTick();adWasActive=false;adPersistTime()});
-  window.addEventListener('pageshow',adTick);
-  setInterval(adTick,1000);
-  if(adState()?.on&&adState().kind==='active'){
-    const ms=stored(adClockKey());
-    if(typeof ms==='number')adState().ms=Math.min(adState().ms,ms);
-  }
-  if(ST.mock&&!ST.mock.done&&adState()?.on)adState().all=true;
 
+  function spContext() {
+    const x = spNow(); if (!x) return null;
+    const scope = x.q ? 'Q:' + x.q : x.c ? 'C:' + x.c : x.ids ? 'RR' : 'L:' + x.ch;
+    const root = document.querySelector('.sp-work .q-card,.sp-work .crq-card,.sp-work #rrWrap,.sp-work .lesson-inner');
+    return root ? { scope, label: spLabel(x) + ' · Ch ' + x.ch, root } : null;
+  }
+
+  document.addEventListener('visibilitychange', spTick);
+  window.addEventListener('pagehide', () => { spTick(); spWasActive = false; spPersistTime(); });
+  window.addEventListener('pageshow', spTick);
+  setInterval(spTick, 1000);
+  if (spState()?.on && spState().kind === 'active') {
+    const ms = stored(spClockKey());
+    if (typeof ms === 'number') spState().ms = Math.min(spState().ms, ms);
+  }
+  if (ST.mock && !ST.mock.done && spState()?.on) spState().all = true;
 
   render(true);
   startCountdownLoop();
