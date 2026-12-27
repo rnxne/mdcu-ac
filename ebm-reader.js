@@ -728,6 +728,7 @@
     $('viewRoot').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchTab(b.dataset.go));
     $('viewRoot').querySelectorAll('[data-mode-link]').forEach(b=>b.onclick=()=>{
       const mode=b.dataset.modeLink;
+      if (ST.sprint?.on) ST.sprint.all = true;
       setSummaryOpen = false;
       ST.qbSummaryOpen = false;
       ST.qbView = 'active';
@@ -749,7 +750,7 @@
 
   function switchTab(tab) {
     clearTimeout(autoNextTimer);
-    if (tab !== 'sba' && spMode()) { bookmark(); spState().all = true; }
+    if (tab !== 'sba' && spMode()) bookmark();
     if (tab !== 'sba') { retrying = {}; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
     bookmark(); ST.tab = tab;
@@ -3948,6 +3949,7 @@
     }
     if (scope.startsWith('Q:')) {
       const qid = Number(scope.slice(2));
+      if (ST.sprint?.on) ST.sprint.all = true;
       clearSetSummary();
       resetFiltersOnly();
       ST.tab = 'sba';
@@ -4417,6 +4419,7 @@
     const goSbaCh = t.closest('[data-go-sba-ch]');
     if (goSbaCh) {
       bookmark();
+      if (ST.sprint?.on) ST.sprint.all = true;
       resetFiltersOnly();
       ST.tab = 'sba';
       ST.qbView = 'active';
@@ -4428,6 +4431,7 @@
     }
     if (t.closest('[data-go-sba-past]')) {
       bookmark();
+      if (ST.sprint?.on) ST.sprint.all = true;
       resetFiltersOnly();
       ST.tab = 'sba';
       ST.qbView = 'active';
@@ -4810,6 +4814,7 @@
     if (cQ) {
       closeCmd();
       const targetId = Number(cQ.dataset.cmdQ);
+      if (ST.sprint?.on) ST.sprint.all = true;
       resetFiltersOnly();
       ST.tab = 'sba';
       ST.qbView = 'active';
@@ -5243,6 +5248,7 @@
   const spStepTab = () => spNow()?.tab || ST.sprint?.stepTab || 'sba';
   function spEnsureTrail(a) {
     if (!a) return;
+    if (!a.seed) a.seed = ((a.id || Date.now()) % 999983) || 17;
     if (!Array.isArray(a.trail)) {
       a.trail = [];
       const cur = a.pins?.[a.stepTab || 'sba'];
@@ -5251,6 +5257,15 @@
     }
     if (typeof a.cursor !== 'number' || a.cursor < 0) a.cursor = a.trail.length - 1;
     if (a.cursor >= a.trail.length) a.cursor = a.trail.length - 1;
+  }
+  function spJitter(seed, key) {
+    let h = (seed | 0) ^ 2166136261;
+    const s = String(key);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return ((h >>> 0) % 10000) / 10000;
   }
   const spNow = () => {
     const a = spState();
@@ -5390,7 +5405,8 @@
 
       const add = (tab, key, extra, info) => {
         if (used.has(key)) return;
-        rows.push({ tab, key, ch, rank: baseScore + extra, ...info });
+        const jit = spJitter(a.seed || 17, key) * (tab === 'sba' || tab === 'crq' ? 7 : 5);
+        rows.push({ tab, key, ch, rank: baseScore + extra + jit, ...info });
       };
 
       // MCQs (strictly prioritized by exam importance!)
@@ -5412,13 +5428,16 @@
         add('sba', 'Q' + q.id, extra, { q: q.id, title: l.title, why });
       }
 
-      // On-demand / periodic Chapter Crash Recap (only if not recapped recently)
+      // On-demand / periodic Chapter Crash Recap (prioritizes weak or high-weight un-recapped chapters)
       const lastRecap = a.recapAt?.[ch] ?? -99;
-      if (ch !== a.needRecapCh && stepNow - lastRecap >= 8 && (l.crash_sheet?.formulas?.length || l.crash_sheet?.must_remember?.length)) {
-        add('lessons', 'RC' + ch, (bad ? 16 : 0) + (weight >= 14 ? 8 : 0), {
+      const neverRecapped = a.recapAt?.[ch] == null;
+      if (ch !== a.needRecapCh && stepNow - lastRecap >= 5 && (l.crash_sheet?.formulas?.length || l.crash_sheet?.must_remember?.length)) {
+        add('lessons', 'RC' + ch, (bad ? 18 : 0) + (neverRecapped ? 10 : 0) + (weight >= 14 ? 8 : 0), {
           title: l.title,
           focusIdx: spBestFocusIndex(ch, null),
-          why: bad ? (bad + ' missed in Ch ' + ch + ' · Crash recap') : ('High-yield formulas & traps · Ch ' + ch)
+          why: bad
+            ? (bad + ' missed in Ch ' + ch + ' · High-yield recap')
+            : (neverRecapped ? ('High-yield formulas & traps · Ch ' + ch) : ('Refresh Ch ' + ch + ' key rules'))
         });
       }
 
@@ -5449,9 +5468,9 @@
       }
     }
 
-    // Question-first rhythm with GUARANTEED interleaving of CRQ, Rapid Review, and Crash Recaps!
-    // Slot order: 3 MCQs -> 1 CRQ -> 2 MCQs -> 1 Rapid Review -> 2 MCQs -> 1 CRQ -> 1 MCQ -> 1 Crash Recap
-    const cycle = ['sba', 'sba', 'sba', 'crq', 'sba', 'sba', 'rapid', 'sba', 'sba', 'crq', 'sba', 'lessons'];
+    // Smart high-yield interleaving: MCQ, MCQ, CRQ, Crash Recap, MCQ, MCQ, Rapid Review, MCQ, CRQ, Crash Recap.
+    // Every mode surfaces early, while misses STILL trigger an immediate targeted Crash Recap + follow-up drill.
+    const cycle = ['sba', 'sba', 'crq', 'lessons', 'sba', 'sba', 'rapid', 'sba', 'crq', 'lessons'];
     let prev = a.last;
     let qsSinceRedrill = a.last?.redrill ? 0 : (a.qsSinceRedrill ?? 3);
     let followDrillPending = a.drillCh != null && a.last?.tab === 'lessons';
@@ -5651,12 +5670,15 @@
     if (!fresh && prev?.on) {
       prev.all = false;
       delete prev.kind; delete prev.ms; delete prev.until; delete prev.paused;
+      spEnsureTrail(prev);
       spRefresh();
+      const curTrail = (prev.cursor >= 0 && prev.trail[prev.cursor]) ? prev.trail[prev.cursor] : null;
+      if (curTrail) { spGo(curTrail, { trailIdx: prev.cursor, reviewing: true }); toast('Resumed Exam Sprint · Ch ' + curTrail.ch); return; }
       const target = spPlan.find(r => r.key === prev.current) || spPlan[0];
       if (target) { spGo(target); toast('Resumed Exam Sprint · Ch ' + target.ch); return; }
     }
     ST.sprint = {
-      on: true, id: Date.now(), all: false, stepTab: 'sba',
+      on: true, id: Date.now(), seed: Math.floor(Math.random() * 900000) + 17, all: false, stepTab: 'sba',
       stepCount: 0, qStep: 0, qsSinceRedrill: 3, done: {}, pins: {}, started: {}, skip: [], rrSkip: [],
       weak: {}, recapAt: {}, redrill: [], history: [], picks: {}, tries: {},
       trail: [], cursor: -1,
@@ -5692,7 +5714,7 @@
     const tagRight = x => x.redrill ? (x.wait > 0 ? 'In ' + x.wait + ' Qs' : 'Ready') : x.tab === 'lessons' ? 'Recap' : x.tab === 'crq' ? 'CRQ' : x.tab === 'rapid' ? (x.ids.length + ' terms') : ('Ch ' + x.ch);
     modalKind = 'sprint';
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
-      <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
+      <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${spBtn('shuffle', '↻ Shuffle mix')}${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
       <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : 'No further steps in this filter.')}</p>
       ${shown.map(({ x, i, rdQ }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
@@ -5874,6 +5896,7 @@
       <div class="sp-type-pills" role="navigation" aria-label="Sprint mix">
         ${[['sba', 'MCQ'], ['lessons', 'Recap'], ['crq', 'CRQ'], ['rapid', 'Rapid']].map(([tb, lb]) => `<button type="button" class="sp-tpill${x?.tab === tb ? ' on' : ''}" data-sp="jump-tab:${tb}" title="Switch to next ${lb} in Sprint">${lb}</button>`).join('')}
       </div>
+      <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress & re-drill queue)">↻ Mix</button>
       <button type="button" class="sp-stat" data-sp="list">${cursor + 1}/${Math.max(totalSteps, 1)}${pctNum !== null ? ' · ' + pctNum + '%' : ''}</button>
       ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
     </div>`;
@@ -5921,7 +5944,10 @@
       const cs = l.crash_sheet || {};
       const focusItem = (spFocus[x.ch] && x.focusIdx >= 0) ? spFocus[x.ch][x.focusIdx] : null;
       html = `<div class="lesson-inner sp-recap"><article class="sec-card">
-        <h1 class="ch-title">Ch ${l.id} Crash Recap · ${esc(l.title)}</h1>
+        <div class="sp-recap-top">
+          <h1 class="ch-title">Ch ${l.id} Crash Recap · ${esc(l.title)}</h1>
+          <button type="button" class="btn sm sp-full-ch-btn" data-sp="full-ch:${l.id}" title="Open full Chapter ${l.id} (QBank tab brings you right back here)">Full chapter ↗</button>
+        </div>
         ${focusItem ? `<div class="sp-focus-box">
           <div class="sp-focus-eyebrow">${x.triggerQ ? 'Targeted fix for Q' + x.triggerQ : 'Core takeaway'}</div>
           <h2>${esc(focusItem[0])}</h2>
@@ -5977,9 +6003,28 @@
     const recHTML = weakList.length
       ? `<div class="sbs-rec"><div class="sbs-rec-lbl"><span>Weak chapters</span></div><div class="sbs-rec-list">${weakList.map(w => {
           const l = getLesson(w.ch);
-          return `<button type="button" class="sbs-rec-btn" data-open-drw="${w.ch}" title="${w.ok}/${w.tot} correct · click for recap"><span class="sbs-rec-name"><b>Ch ${w.ch}</b>${esc(l.title)}</span><span class="sbs-rec-stat${w.acc < 50 ? ' low' : ''}">${w.acc}%</span></button>`;
+          return `<button type="button" class="sbs-rec-btn" data-sp="recap-ch:${w.ch}" title="${w.ok}/${w.tot} correct · open Crash Recap in Sprint"><span class="sbs-rec-name"><b>Ch ${w.ch}</b>${esc(l.title)}</span><span class="sbs-rec-stat${w.acc < 50 ? ' low' : ''}">${w.acc}%</span></button>`;
         }).join('')}</div></div>`
-      : `<div class="sbs-rec"><div class="sbs-rec-lbl"><span>Weak chapters</span></div><div class="sbs-rec-empty">${mcqDone ? 'Solid so far in this Sprint.' : 'Answer questions to track weak chapters.'}</div></div>`;
+      : '';
+
+    // Proactive "Sprint focus · Read next" guide: top 2 highest-impact chapters (exam weight + misses + not yet recapped)
+    const focusChs = spByChapter
+      .map(({ l, qs, weight }) => {
+        let bad = 0, tot = 0;
+        for (const q of qs) {
+          const v = a.picks?.[q.id] || ST.ans[q.id];
+          if (v) { tot++; if (v === '?' || v !== q.answer) bad++; }
+        }
+        const recapped = a.recapAt?.[l.id] != null;
+        const priScore = weight * 1.5 + bad * 14 + (recapped ? -10 : 12);
+        const tag = bad ? `${bad}/${tot} missed` : (recapped ? 'Recapped' : 'High-yield');
+        return { ch: l.id, title: l.title, priScore, tag, bad, recapped };
+      })
+      .sort((u, v) => v.priScore - u.priScore)
+      .slice(0, 2);
+    const guideHTML = `<div class="sbs-rec"><div class="sbs-rec-lbl"><span>Read next (High-yield)</span></div><div class="sbs-rec-list">${focusChs.map(f =>
+      `<button type="button" class="sbs-rec-btn" data-sp="recap-ch:${f.ch}" title="Open Ch ${f.ch} Crash Recap in Sprint"><span class="sbs-rec-name"><b>Ch ${f.ch}</b>${esc(f.title)}</span><span class="sbs-rec-stat${f.bad ? ' low' : ''}">${esc(f.tag)}</span></button>`
+    ).join('')}</div></div>`;
 
     // Build clickable Session Sheet (visited trail + next 16 upcoming preview circles!)
     const previewCount = Math.min(upcoming.length, Math.max(12, 30 - trail.length));
@@ -6024,7 +6069,7 @@
           <div class="sbs-row"><span>Done</span><b>${doneCount} · ${crqDone} CRQ · ${recapDone} Recap · ${rapidDone} Rapid</b></div>
           <div class="sbs-row"><span>Re-drill queue</span><b style="color:${rdCount ? 'var(--warn)' : 'var(--muted)'}">${rdCount}</b></div>
         </div>
-        ${recHTML}
+        ${recHTML || guideHTML}
       </div>
 
       <div class="side-card">
@@ -6101,6 +6146,33 @@
       } else if (act.startsWith('jump-tab:')) {
         const tb = act.slice(9);
         spTab(tb);
+      } else if (act === 'shuffle') {
+        if (a) {
+          a.seed = ((a.seed || 17) * 1664525 + 1013904223 + Date.now()) % 999983 || 31;
+          spRefresh();
+          saveState();
+          if (modalKind === 'sprint') spList('all');
+          else render(false);
+          toast('Shuffled upcoming high-yield mix');
+        }
+      } else if (act.startsWith('recap-ch:')) {
+        const ch = Number(act.slice(9));
+        const l = getLesson(ch);
+        if (l) {
+          spGo({
+            tab: 'lessons',
+            key: 'RC' + ch + '-pick' + (a?.stepCount || 0) + '-' + Date.now() % 1000,
+            ch,
+            title: l.title,
+            focusIdx: spBestFocusIndex(ch, null),
+            why: 'Priority Crash Recap · Ch ' + ch
+          });
+        }
+      } else if (act.startsWith('full-ch:')) {
+        const ch = Number(act.slice(8));
+        bookmark();
+        saveState();
+        openChapter(ch);
       } else if (act === 'close') closeModal();
       else if (act === 'off' || act === 'all') {
         bookmark();
@@ -6117,7 +6189,9 @@
         closeModal(); saveState(); render(false); resume();
       } else if (act === 'back') {
         if (ST.mock && !ST.mock.done) { toast('Finish the mock exam before returning to Sprint.'); return true; }
-        bookmark(); a.all = false; spRefresh();
+        bookmark(); a.all = false; spEnsureTrail(a); spRefresh();
+        const curTrail = (a.cursor >= 0 && a.trail[a.cursor]) ? a.trail[a.cursor] : null;
+        if (curTrail) { spGo(curTrail, { trailIdx: a.cursor, reviewing: true }); return true; }
         const x = spPlan.find(r => r.key === a.current) || spPlan[0];
         if (x) spGo(x); else { ST.tab = 'sba'; ST.qbView = 'hub'; saveState(); render(false); }
       } else if (act === 'list' || act.startsWith('list-')) spList(act.slice(5) || 'all');
@@ -6137,8 +6211,19 @@
     }
 
     if (!spMode()) return false;
-    if (t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-q],[data-cmd-crq],[data-cmd-hl],[data-hl-jump],#drawerFullBtn')) {
+    if (t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-crq],#drawerFullBtn')) {
+      bookmark(); saveState(); return false;
+    }
+    if (t.closest('[data-cmd-q]')) {
       bookmark(); spState().all = true; saveState(); render(false); return false;
+    }
+    const hlJumpEl = t.closest('[data-cmd-hl],[data-hl-jump]');
+    if (hlJumpEl) {
+      const sc = hlJumpEl.dataset.cmdHlScope || hlJumpEl.dataset.hlJscope || '';
+      bookmark();
+      if (sc.startsWith('Q:')) spState().all = true;
+      saveState();
+      return false;
     }
     const x = spNow(), a = spState();
     if (!x?.q || !t.closest('.q-card')) return false;
