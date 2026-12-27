@@ -771,7 +771,65 @@
     spToolbar();if(spMode())spCounts();
     attachPBlur($('viewRoot'));
     syncNavIndicator();
+    formatMath($('viewRoot'));
     applyHighlights();
+  }
+
+  const MATH_RE = /(vᵢ|wᵢ|ρ_c|α_adj|n_adj|C_new|C_old|E_new|E_old|Cost_new|Cost_old|Effect_new|Effect_old|QALY_new|QALY_old|e\^β₁|e\^β|H₀)/g;
+  const MATH_HTML = {
+    'vᵢ': '<var class="mvar">v</var><sub>i</sub>',
+    'wᵢ': '<var class="mvar">w</var><sub>i</sub>',
+    'ρ_c': '<var class="mvar">ρ</var><sub>c</sub>',
+    'α_adj': '<var class="mvar">α</var><sub>adj</sub>',
+    'n_adj': '<var class="mvar">n</var><sub>adj</sub>',
+    'C_new': 'C<sub>new</sub>',
+    'C_old': 'C<sub>old</sub>',
+    'E_new': 'E<sub>new</sub>',
+    'E_old': 'E<sub>old</sub>',
+    'Cost_new': 'Cost<sub>new</sub>',
+    'Cost_old': 'Cost<sub>old</sub>',
+    'Effect_new': 'Effect<sub>new</sub>',
+    'Effect_old': 'Effect<sub>old</sub>',
+    'QALY_new': 'QALY<sub>new</sub>',
+    'QALY_old': 'QALY<sub>old</sub>',
+    'e^β₁': '<var class="mvar">e</var><sup>β₁</sup>',
+    'e^β': '<var class="mvar">e</var><sup>β</sup>',
+    'H₀': 'H<sub>0</sub>',
+  };
+  function formatMath(root) {
+    if (!root) return;
+    const isWord = ch => ch && /[A-Za-z0-9_]/.test(ch);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        const p = n.parentElement;
+        if (!p || !n.nodeValue) return NodeFilter.FILTER_REJECT;
+        const tag = p.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'OPTION' || tag === 'SELECT' || tag === 'SUB' || tag === 'SUP' || tag === 'VAR' || tag === 'SVG') return NodeFilter.FILTER_REJECT;
+        MATH_RE.lastIndex = 0;
+        return MATH_RE.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      const s = n.nodeValue;
+      MATH_RE.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0, m, changed = false;
+      while ((m = MATH_RE.exec(s)) !== null) {
+        const before = s[m.index - 1], after = s[m.index + m[0].length];
+        if (isWord(before) || isWord(after)) continue;
+        if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+        const tmp = document.createElement('span');
+        tmp.innerHTML = MATH_HTML[m[1]];
+        while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+        last = m.index + m[0].length;
+        changed = true;
+      }
+      if (!changed) continue;
+      if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    }
   }
 
   /* ============================================================
@@ -2817,6 +2875,7 @@
      ============================================================ */
   function openModal(html) {
     $('modalSheet').innerHTML = html;
+    formatMath($('modalSheet'));
     $('modalScrim').classList.add('open');
     $('modalScrim').setAttribute('aria-hidden', 'false');
   }
@@ -2940,6 +2999,7 @@
       ${(cs.must_remember || []).length ? `<div class="rc-box must" style="margin-bottom:10px"><h4>Must-Know</h4><ul>${cs.must_remember.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul></div>` : ''}
       ${(cs.traps || []).length ? `<div class="rc-box trap"><h4>Common Traps</h4><ul>${cs.traps.map(x => `<li>${linkGloss(esc(x))}</li>`).join('')}</ul></div>` : ''}
     `;
+    formatMath($('drawerBody'));
     $('drawerScrim').classList.add('open');
     $('drawerScrim').setAttribute('aria-hidden', 'false');
   }
@@ -3108,6 +3168,7 @@
       ${entry.ex ? `<div class="gp-ex"><b>Ex:</b>${esc(entry.ex)}</div>` : ''}
       ${seeBtns ? `<div class="gp-see"><span class="gp-see-lbl">Related:</span>${seeBtns}</div>` : ''}
     `;
+    formatMath(pop);
     pop.dataset.curGid = gid;
     return true;
   }
