@@ -986,6 +986,39 @@
     `;
   }
 
+  function bindTestPractice(guide) {
+    const picker = guide.querySelector('[data-case-picker]');
+    const cases = [...guide.querySelectorAll('[data-practice-case]')];
+    function showCase() {
+      for (const item of cases) item.hidden = item.dataset.practiceCase !== picker.value;
+    }
+    picker.onchange = showCase;
+    guide.addEventListener('click', event => {
+      const button = event.target.closest('[data-case-answer]');
+      if (button) {
+        const step = button.closest('fieldset');
+        const feedback = step.querySelector('output');
+        feedback.textContent = button.dataset.caseAnswer;
+        for (const choice of step.querySelectorAll('button')) {
+          choice.setAttribute('aria-pressed', String(button === choice));
+        }
+        const next = step.nextElementSibling;
+        next.hidden = !button.hasAttribute('data-right');
+        if (next.hidden && next.matches('fieldset')) {
+          next.querySelector('output').textContent = '';
+          next.querySelectorAll('button').forEach(choice => choice.setAttribute('aria-pressed','false'));
+          next.nextElementSibling.hidden = true;
+        }
+      }
+      const nextCase = event.target.closest('[data-next-case]');
+      if (nextCase) {
+        picker.selectedIndex = (picker.selectedIndex + 1) % cases.length;
+        showCase();
+        picker.focus();
+      }
+    });
+  }
+
   function lessonSectionHTML(s){return `<article class="sec-card">
       <div class="sec-h-row">
         <h3 class="sec-h"><span class="sec-num">${esc(s.num || '')}</span>${esc(s.title)}</h3>
@@ -1008,7 +1041,6 @@
     const qCount = l.id === 0 ? DATA.qbank.length : DATA.qbank.filter(q => q.ch === l.id).length;
     const isDone = !!ST.readChs[l.id];
     const readAction = `<button type="button" class="btn ${isDone ? 'ok' : ''}" aria-pressed="${isDone}" data-toggle-read="${l.id}">${isDone ? '✓ Completed' : 'Mark as read'}</button>`;
-    const er = l.exam_rules;
     const lesRemHero = tabTimes(ST.fastOnly).lesRem;
 
     const ch0Hero = l.id === 0 ? `<div class="hero">
@@ -1024,13 +1056,6 @@
         <span class="hero-pill" data-les-est><span class="pdot"></span>${lesRemHero > 0 ? `${fmtDur(lesRemHero)} left` : 'All read'}</span>
         <button type="button" class="btn pri sm" data-go-sba-past="1">Practice Past Exams →</button>
       </div>
-    </div>` : '';
-
-    const examStrip = er ? `<div class="exam-strip">
-      <div class="es-row"><b>Exam Date &amp; Venue</b>${esc(er.date)}</div>
-      <div class="es-row"><b>Paper Format</b>${esc(er.format)}</div>
-      <div class="es-row"><b>Grading Scale (A–F)</b>${esc(er.grading)}</div>
-      <div class="es-row"><b>Mandatory Hurdles</b>${esc(er.hurdles)}</div>
     </div>` : '';
 
     const sections = (l.deep_sections || []).map(lessonSectionHTML).join('');
@@ -1071,7 +1096,6 @@
 
     return `
       ${ch0Hero}
-      ${examStrip}
       <div class="ch-head">
         <div class="ch-eyebrow">
           <span class="chip accent">${esc(codeLabel)}</span>
@@ -1168,6 +1192,8 @@
     </div>`;
     attachPBlur($('lessonPane'));
     const pane=$('lessonPane');
+    const guide = pane.querySelector('#choose-a-test');
+    if (guide) bindTestPractice(guide);
     pane.querySelectorAll('[data-ch-page]').forEach(btn => {
       btn.onclick = () => {
         const guide = btn.dataset.chPage === 'guide';
