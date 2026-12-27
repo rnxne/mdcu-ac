@@ -560,7 +560,7 @@
   function updateNavUI() {
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === ST.tab));
     const ftr = $('quizFtr');
-    const showFtr = ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
+    const showFtr = !adMode() && ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
     ftr.classList.toggle('hide', !showFtr);
     document.body.classList.toggle('has-quiz-ftr', showFtr);
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
@@ -571,7 +571,7 @@
   }
 
   const positions=new Map();
-  function pageKey(){return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
+  function pageKey(){if(adMode())return 'adaptive:'+adState().id+':'+(adNow()?.key||ST.tab);return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch:ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
   function bookmark(){
     const el=$('lessonPane')||$('viewRoot');
     const list=document.querySelector('.rail-list');
@@ -747,6 +747,7 @@
   }
 
   function switchTab(tab) {
+    if(adMode()){adTab(tab);return}
     clearTimeout(autoNextTimer);
     if (tab !== 'sba') { retrying = {}; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
@@ -758,11 +759,14 @@
     updateNavUI();
     hideGloss();
     hideHlPop();
-    if (ST.tab === 'home') renderHome(animate);
+    if(adMode())adRefresh();
+    if (ST.tab === 'home') {renderHome(animate);adHome()}
+    else if(adMode())adBody();
     else if (ST.tab === 'lessons') renderLessons(animate);
     else if (ST.tab === 'sba') renderSba(animate);
     else if (ST.tab === 'crq') renderCrq(animate);
     else if (ST.tab === 'rapid') renderRapid(animate);
+    adToolbar();if(adMode())adCounts();
     attachPBlur($('viewRoot'));
     syncNavIndicator();
     applyHighlights();
@@ -871,6 +875,16 @@
     `;
   }
 
+  function lessonSectionHTML(s){return `<article class="sec-card">
+      <div class="sec-h-row">
+        <h3 class="sec-h"><span class="sec-num">${esc(s.num || '')}</span>${esc(s.title)}</h3>
+        ${s.cite ? `<span class="sec-cite">${esc(s.cite)}</span>` : ''}
+      </div>
+      <div class="sec-body">${linkGloss(s.body_html || '')}</div>
+      ${s.figures && s.figures.length ? renderFigs(s.figures) : ''}
+      ${s.analogy ? `<div class="sec-analogy"><b>Analogy:</b> ${esc(s.analogy)}</div>` : ''}
+      ${s.lecture_note ? `<div class="sec-lec"><b>Lecturer note:</b> ${linkGloss(esc(s.lecture_note))}</div>` : ''}
+    </article>`}
   function buildLessonBodyHTML(l) {
     const cs = l.crash_sheet || {};
     const qCount = l.id === 0 ? DATA.qbank.length : DATA.qbank.filter(q => q.ch === l.id).length;
@@ -901,16 +915,7 @@
       <div class="es-row"><b>Mandatory Hurdles</b>${esc(er.hurdles)}</div>
     </div>` : '';
 
-    const sections = (l.deep_sections || []).map(s => `<article class="sec-card">
-      <div class="sec-h-row">
-        <h3 class="sec-h"><span class="sec-num">${esc(s.num || '')}</span>${esc(s.title)}</h3>
-        ${s.cite ? `<span class="sec-cite">${esc(s.cite)}</span>` : ''}
-      </div>
-      <div class="sec-body">${linkGloss(s.body_html || '')}</div>
-      ${s.figures && s.figures.length ? renderFigs(s.figures) : ''}
-      ${s.analogy ? `<div class="sec-analogy"><b>Analogy:</b> ${esc(s.analogy)}</div>` : ''}
-      ${s.lecture_note ? `<div class="sec-lec"><b>Lecturer note:</b> ${linkGloss(esc(s.lecture_note))}</div>` : ''}
-    </article>`).join('');
+    const sections = (l.deep_sections || []).map(lessonSectionHTML).join('');
 
     const m77Box = (l.mdcu77_highlights && l.mdcu77_highlights.length) ? `<div class="callout m77">
       <div class="callout-h">MDCU 77 Past Exam Highlights</div>
@@ -1691,6 +1696,136 @@
     </div>`;
   }
 
+  function questionHTML(q,idx,isMockActive,poolAllDone,ST,retrying,focus){
+      const chosen = isMockActive ? ST.mock.ans[q.id] : ST.ans[q.id];
+      const elimMap = isMockActive ? {} : (ST.elim[q.id] || {});
+      const struckMap = ST.struck[q.id] || {};
+      const isRetrying = !isMockActive && !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
+      const isSolved = isMockActive ? false : (ST.qbShowAns || (!!chosen && !isRetrying));
+      const catInfo = catOfCh(q.ch);
+      const chObj = getLesson(q.ch);
+      const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
+      const manualSet = openOpts[q.id] || null;
+      const allOpenNow = isSolved ? (manualSet ? optKeys.every(k => manualSet.has(k)) : false) : false;
+
+      const optsHTML = optKeys.map(k => {
+        const isCorrect = k === q.answer;
+        const isChosen = chosen === k;
+        const isElim = !!elimMap[k] && !isSolved;
+        const isStruck = !!struckMap[k] && !isSolved && !isElim;
+        let cls = '';
+        let badge = '';
+        let open = false;
+        let rs = '';
+        if (isSolved) {
+          cls += ' done';
+          open = manualSet ? manualSet.has(k) : false;
+          if (isCorrect) { cls += ' correct'; badge = 'Correct'; rs = '✓'; }
+          else if (isChosen) { cls += ' wrong'; badge = 'Your pick'; rs = '✗'; }
+          else { badge = 'Incorrect'; }
+        } else if (isElim) {
+          cls += ' tried';
+          if (lastTriedKey === `${q.id}:${k}`) cls += ' just-tried';
+          rs = '✗';
+        } else if (isMockActive && isChosen) {
+          cls += ' picked';
+        }
+        if (isStruck) cls += ' struck';
+        const hasOw = isSolved && !!(q.opt_why && q.opt_why[k]);
+        return `<div class="orow${cls}${open && hasOw ? ' open' : ''}" data-orow="${k}">
+          <div class="ohead">
+            <button type="button" class="opt-btn" data-ans="${k}" ${isElim ? 'disabled' : ''}>
+              <span class="L">${k}</span>
+              <span class="T">${esc(q.options[k])}</span>
+              ${rs ? `<span class="rs">${rs}</span>` : ''}
+              ${isSolved && hasOw ? `<span class="chev">›</span>` : ''}
+            </button>
+            ${!isSolved && !isElim ? `<button type="button" class="strike-btn" data-strike="${k}" title="Cross out option" aria-label="Cross out option ${k}">×</button>` : ''}
+          </div>
+          ${hasOw ? `<div class="oexp-wrap"><div class="oexp-inner"><div class="oexp"><span class="ow-badge">${badge}</span>${linkGloss(esc(q.opt_why[k]))}</div></div></div>` : ''}
+        </div>`;
+      }).join('');
+
+      const hintVisible = !isMockActive && !isSolved && !!ST.hints[q.id];
+      const hintHTML = (!isMockActive && !isSolved && q.hint) ? `<div class="hint-wrap">
+        <button type="button" class="btn sm" id="toggleHintBtn">${hintVisible ? 'Hide hint' : 'Hint'}</button>
+        ${hintVisible ? `<div class="hint-box"><strong>Hint:</strong> ${linkGloss(esc(q.hint))}</div>` : ''}
+      </div>` : '';
+
+      const statusBar = isMockActive ? '' : `<div class="status-bar">
+        ${isRetrying
+          ? `<span class="status-pulse"></span><span>Counted as wrong (first try: <strong>${esc(chosen)}</strong>). Keep trying to see explanations.</span>`
+          : (!isSolved ? (ST.qbRetry
+            ? `<span class="status-pulse"></span><span>Pick your first answer. If wrong, it still counts and lets you keep thinking.</span>`
+            : `<span>Pick an answer (A–E) or press × to eliminate choices.</span>`)
+            : (chosen === q.answer
+              ? `<span class="status-v ok">✓ Correct</span>`
+              : (chosen ? `<span class="status-v no">✗ Incorrect · First try: ${esc(chosen)} · Answer is ${esc(q.answer)}</span>` : `<span>Showing answer: <strong>${esc(q.answer)}</strong></span>`)))}
+        ${isRetrying ? `<button type="button" class="exp-all-btn" id="revealExpBtn">Show explanation</button>` : (isSolved ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>` : '')}
+      </div>`;
+
+      const verdictTxt = chosen === q.answer
+        ? `✓ Correct · Answer ${esc(q.answer)}`
+        : (chosen ? `✗ Incorrect · Answer is ${esc(q.answer)}` : `Showing answer: ${esc(q.answer)}`);
+      const verdictCls = chosen === q.answer ? 'ok' : (chosen ? 'no' : '');
+      const expHTML = isSolved ? `<div class="exp-box">
+        <div class="exp-card">
+          <div class="exp-card-head">
+            <span class="exp-verdict${verdictCls ? ' ' + verdictCls : ''}">${verdictTxt}</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn sm" data-open-drw="${q.ch}">Ch ${q.ch} recap</button>
+              ${focus?"":`<button type="button" class="btn sm" id="retryOneBtn">↺ Try again</button>`}
+            </div>
+          </div>
+          ${q.why_basis ? `<div style="margin-bottom:10px"><span class="elbl">1. Core Concept</span><div>${linkGloss(esc(q.why_basis))}</div></div>` : ''}
+          ${q.why_solve ? `<div style="margin-bottom:10px"><span class="elbl" style="color:var(--ok)">2. Step-by-Step Walkthrough</span><div>${linkGloss(esc(q.why_solve))}</div></div>` : ''}
+          ${q.why_trap ? `<div><span class="elbl" style="color:var(--no)">3. Common Exam Trap</span><div>${linkGloss(esc(q.why_trap))}</div></div>` : ''}
+          ${(!q.why_basis && q.why) ? `<div>${linkGloss(esc(q.why).replace(/\n+/g, '<br><br>'))}</div>` : ''}
+        </div>
+        ${q.pearl ? `<div class="exp-card pearl"><span class="elbl">Exam Takeaway</span><div>${linkGloss(esc(q.pearl))}</div></div>` : ''}
+        ${q.note ? `<div class="exp-card note"><strong>Note:</strong> ${esc(q.note)}</div>` : ''}
+        ${q.ref ? `<div class="ref-line">Source: ${esc(q.ref)}</div>` : ''}
+      </div>` : '';
+
+      const noteHTML = isMockActive ? '' : `<div class="note-box">
+        <label for="qNoteInput">My note (Q${q.id})</label>
+        <textarea id="qNoteInput" placeholder="Write a quick reminder for this question...">${esc(ST.notes[q.id] || '')}</textarea>
+      </div>`;
+
+      const qCardHTML = `<article class="q-card">
+        <div class="q-meta">
+          <div class="q-meta-l">
+            <span class="chip cat-${catInfo.id}">${esc(catInfo.label)}</span>
+            ${qSourceBadge(q)}
+            <button type="button" class="chip accent clickable" data-open-drw="${q.ch}">Ch ${q.ch} · ${esc(chObj.code)}</button>
+            <span class="chip y-${esc(q.yield || 'med')}"><span class="ydot"></span>${yieldLabel(q.yield)}</span>
+          </div>
+          <div class="q-meta-r">
+            <span class="q-idx">${focus?"":(idx+1)+" / "+currentPool.length+" · "}Q${q.id}</span>
+            <button type="button" class="btn sm ghost" id="copyQBtn" title="Copy question">Copy</button>
+            ${isMockActive ? '' : `<button type="button" class="btn sm${ST.saved[q.id] ? ' pri' : ''}" id="saveQBtn">${ST.saved[q.id] ? '★ Saved' : '☆ Save'}</button>`}
+          </div>
+        </div>
+        <div class="q-body${isSolved ? ' has-exp' : ''}">
+          <div class="q-main-pane">
+            <div class="q-stem">${isMockActive ? esc(q.stem) : linkGloss(esc(q.stem))}</div>
+            ${renderFigs(q.imgs)}
+            ${hintHTML}
+            <div class="opts">${optsHTML}</div>
+            ${statusBar}
+            ${noteHTML}
+          </div>
+          ${isSolved ? `<div class="q-exp-pane">${expHTML}</div>` : ''}
+        </div>
+        ${focus?"":`<div class="q-desk-nav">
+          <button type="button" class="btn" id="prevQBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Previous</button>
+          <span class="q-keys-hint">Keys: A–E answer · H hint · S save · ← → move</span>
+          <button type="button" class="btn pri" id="nextQBtn" ${idx >= currentPool.length - 1 && !poolAllDone ? 'disabled' : ''}>${idx >= currentPool.length - 1 && poolAllDone ? 'Finish & summary ›' : (isSolved || isMockActive ? 'Next ›' : 'Skip ›')}</button>
+        </div>`}
+      </article>`;
+
+    return {qCardHTML,isSolved};
+  }
   function renderSba(animate) {
     if (ST.qbView === 'hub' && !setSummaryOpen) {
       renderQBankHub(animate);
@@ -1895,101 +2030,7 @@
     } else if (setSummaryOpen && !isMockActive) {
       workspaceHTML = renderSetSummaryHTML(currentPool);
     } else {
-      const chosen = isMockActive ? ST.mock.ans[q.id] : ST.ans[q.id];
-      const elimMap = isMockActive ? {} : (ST.elim[q.id] || {});
-      const struckMap = ST.struck[q.id] || {};
-      const isRetrying = !isMockActive && !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
-      const isSolved = isMockActive ? false : (ST.qbShowAns || (!!chosen && !isRetrying));
-      const catInfo = catOfCh(q.ch);
-      const chObj = getLesson(q.ch);
-      const optKeys = OPT_KEYS.filter(k => q.options && q.options[k] !== undefined);
-      const manualSet = openOpts[q.id] || null;
-      const allOpenNow = isSolved ? (manualSet ? optKeys.every(k => manualSet.has(k)) : false) : false;
-
-      const optsHTML = optKeys.map(k => {
-        const isCorrect = k === q.answer;
-        const isChosen = chosen === k;
-        const isElim = !!elimMap[k] && !isSolved;
-        const isStruck = !!struckMap[k] && !isSolved && !isElim;
-        let cls = '';
-        let badge = '';
-        let open = false;
-        let rs = '';
-        if (isSolved) {
-          cls += ' done';
-          open = manualSet ? manualSet.has(k) : false;
-          if (isCorrect) { cls += ' correct'; badge = 'Correct'; rs = '✓'; }
-          else if (isChosen) { cls += ' wrong'; badge = 'Your pick'; rs = '✗'; }
-          else { badge = 'Incorrect'; }
-        } else if (isElim) {
-          cls += ' tried';
-          if (lastTriedKey === `${q.id}:${k}`) cls += ' just-tried';
-          rs = '✗';
-        } else if (isMockActive && isChosen) {
-          cls += ' picked';
-        }
-        if (isStruck) cls += ' struck';
-        const hasOw = isSolved && !!(q.opt_why && q.opt_why[k]);
-        return `<div class="orow${cls}${open && hasOw ? ' open' : ''}" data-orow="${k}">
-          <div class="ohead">
-            <button type="button" class="opt-btn" data-ans="${k}" ${isElim ? 'disabled' : ''}>
-              <span class="L">${k}</span>
-              <span class="T">${esc(q.options[k])}</span>
-              ${rs ? `<span class="rs">${rs}</span>` : ''}
-              ${isSolved && hasOw ? `<span class="chev">›</span>` : ''}
-            </button>
-            ${!isSolved && !isElim ? `<button type="button" class="strike-btn" data-strike="${k}" title="Cross out option" aria-label="Cross out option ${k}">×</button>` : ''}
-          </div>
-          ${hasOw ? `<div class="oexp-wrap"><div class="oexp-inner"><div class="oexp"><span class="ow-badge">${badge}</span>${linkGloss(esc(q.opt_why[k]))}</div></div></div>` : ''}
-        </div>`;
-      }).join('');
-
-      const hintVisible = !isMockActive && !isSolved && !!ST.hints[q.id];
-      const hintHTML = (!isMockActive && !isSolved && q.hint) ? `<div class="hint-wrap">
-        <button type="button" class="btn sm" id="toggleHintBtn">${hintVisible ? 'Hide hint' : 'Hint'}</button>
-        ${hintVisible ? `<div class="hint-box"><strong>Hint:</strong> ${linkGloss(esc(q.hint))}</div>` : ''}
-      </div>` : '';
-
-      const statusBar = isMockActive ? '' : `<div class="status-bar">
-        ${isRetrying
-          ? `<span class="status-pulse"></span><span>Counted as wrong (first try: <strong>${esc(chosen)}</strong>). Keep trying to see explanations.</span>`
-          : (!isSolved ? (ST.qbRetry
-            ? `<span class="status-pulse"></span><span>Pick your first answer. If wrong, it still counts and lets you keep thinking.</span>`
-            : `<span>Pick an answer (A–E) or press × to eliminate choices.</span>`)
-            : (chosen === q.answer
-              ? `<span class="status-v ok">✓ Correct</span>`
-              : (chosen ? `<span class="status-v no">✗ Incorrect · First try: ${esc(chosen)} · Answer is ${esc(q.answer)}</span>` : `<span>Showing answer: <strong>${esc(q.answer)}</strong></span>`)))}
-        ${isRetrying ? `<button type="button" class="exp-all-btn" id="revealExpBtn">Show explanation</button>` : (isSolved ? `<button type="button" class="exp-all-btn" id="toggleAllOexpBtn">${allOpenNow ? 'Collapse choices' : 'Expand choices'}</button>` : '')}
-      </div>`;
-
-      const verdictTxt = chosen === q.answer
-        ? `✓ Correct · Answer ${esc(q.answer)}`
-        : (chosen ? `✗ Incorrect · Answer is ${esc(q.answer)}` : `Showing answer: ${esc(q.answer)}`);
-      const verdictCls = chosen === q.answer ? 'ok' : (chosen ? 'no' : '');
-      const expHTML = isSolved ? `<div class="exp-box">
-        <div class="exp-card">
-          <div class="exp-card-head">
-            <span class="exp-verdict${verdictCls ? ' ' + verdictCls : ''}">${verdictTxt}</span>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn sm" data-open-drw="${q.ch}">Ch ${q.ch} recap</button>
-              <button type="button" class="btn sm" id="retryOneBtn">↺ Try again</button>
-            </div>
-          </div>
-          ${q.why_basis ? `<div style="margin-bottom:10px"><span class="elbl">1. Core Concept</span><div>${linkGloss(esc(q.why_basis))}</div></div>` : ''}
-          ${q.why_solve ? `<div style="margin-bottom:10px"><span class="elbl" style="color:var(--ok)">2. Step-by-Step Walkthrough</span><div>${linkGloss(esc(q.why_solve))}</div></div>` : ''}
-          ${q.why_trap ? `<div><span class="elbl" style="color:var(--no)">3. Common Exam Trap</span><div>${linkGloss(esc(q.why_trap))}</div></div>` : ''}
-          ${(!q.why_basis && q.why) ? `<div>${linkGloss(esc(q.why).replace(/\n+/g, '<br><br>'))}</div>` : ''}
-        </div>
-        ${q.pearl ? `<div class="exp-card pearl"><span class="elbl">Exam Takeaway</span><div>${linkGloss(esc(q.pearl))}</div></div>` : ''}
-        ${q.note ? `<div class="exp-card note"><strong>Note:</strong> ${esc(q.note)}</div>` : ''}
-        ${q.ref ? `<div class="ref-line">Source: ${esc(q.ref)}</div>` : ''}
-      </div>` : '';
-
-      const noteHTML = isMockActive ? '' : `<div class="note-box">
-        <label for="qNoteInput">My note (Q${q.id})</label>
-        <textarea id="qNoteInput" placeholder="Write a quick reminder for this question...">${esc(ST.notes[q.id] || '')}</textarea>
-      </div>`;
-
+      const {qCardHTML,isSolved}=questionHTML(q,idx,isMockActive,poolAllDone,ST,retrying,false);
       // Right sticky Score card + Circular Answer Sheet
       const mapAns = isMockActive ? ST.mock.ans : ST.ans;
       const doneCnt = currentPool.filter(x => mapAns[x.id]).length;
@@ -2042,38 +2083,6 @@
           </div>`;
         }
       }
-
-      const qCardHTML = `<article class="q-card">
-        <div class="q-meta">
-          <div class="q-meta-l">
-            <span class="chip cat-${catInfo.id}">${esc(catInfo.label)}</span>
-            ${qSourceBadge(q)}
-            <button type="button" class="chip accent clickable" data-open-drw="${q.ch}">Ch ${q.ch} · ${esc(chObj.code)}</button>
-            <span class="chip y-${esc(q.yield || 'med')}"><span class="ydot"></span>${yieldLabel(q.yield)}</span>
-          </div>
-          <div class="q-meta-r">
-            <span class="q-idx">${idx + 1} / ${currentPool.length} · Q${q.id}</span>
-            <button type="button" class="btn sm ghost" id="copyQBtn" title="Copy question">Copy</button>
-            ${isMockActive ? '' : `<button type="button" class="btn sm${ST.saved[q.id] ? ' pri' : ''}" id="saveQBtn">${ST.saved[q.id] ? '★ Saved' : '☆ Save'}</button>`}
-          </div>
-        </div>
-        <div class="q-body${isSolved ? ' has-exp' : ''}">
-          <div class="q-main-pane">
-            <div class="q-stem">${isMockActive ? esc(q.stem) : linkGloss(esc(q.stem))}</div>
-            ${renderFigs(q.imgs)}
-            ${hintHTML}
-            <div class="opts">${optsHTML}</div>
-            ${statusBar}
-            ${noteHTML}
-          </div>
-          ${isSolved ? `<div class="q-exp-pane">${expHTML}</div>` : ''}
-        </div>
-        <div class="q-desk-nav">
-          <button type="button" class="btn" id="prevQBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Previous</button>
-          <span class="q-keys-hint">Keys: A–E answer · H hint · S save · ← → move</span>
-          <button type="button" class="btn pri" id="nextQBtn" ${idx >= currentPool.length - 1 && !poolAllDone ? 'disabled' : ''}>${idx >= currentPool.length - 1 && poolAllDone ? 'Finish & summary ›' : (isSolved || isMockActive ? 'Next ›' : 'Skip ›')}</button>
-        </div>
-      </article>`;
 
       const sideColHTML = `<aside class="qb-side-col" aria-label="Score and answer sheet">
         <div class="side-card">
@@ -2467,6 +2476,53 @@
     </div>`;
   }
 
+  function crqCardHTML(cur,focus){
+      const allOpen = (cur.subs || []).every(s => ST.crqOpen[`${cur.id}:${s.label}`]);
+      const subsHTML = (cur.subs || []).map(s => {
+        const key = `${cur.id}:${s.label}`;
+        const open = !!ST.crqOpen[key];
+        return `<div class="sub-card${open ? ' open' : ''}" data-sub-card="${esc(key)}">
+          <div class="sub-head">
+            <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
+            <button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>
+          </div>
+          <div class="crq-write note-box">
+            <label for="draft-${esc(key)}">Your answer</label>
+            <textarea id="draft-${esc(key)}" rows="4" data-crq-draft="${esc(key)}" placeholder="Type your answer here…" aria-label="Your answer for ${esc(key)}">&#10;${esc(ST.crqDrafts[key] || '')}</textarea>
+            <small>Autosaves in this browser</small>
+            <button type="button" class="btn sm pri" data-check-draft>Check answer</button>
+            <div class="sub-rubric" role="status" hidden></div>
+          </div>
+          <div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body">
+            <div>${linkGloss(esc(s.model || '').replace(/\n+/g, '<br><br>'))}</div>
+            ${s.golden_4line ? `<div class="sub-golden"><b>4-Line Model Answer:</b> ${linkGloss(esc(s.golden_4line))} <button type="button" class="btn sm ghost" style="margin-left:6px" data-copy="${esc(s.golden_4line)}">Copy</button></div>` : ''}
+            ${s.rubric && s.rubric.length ? `<div class="sub-rubric"><b>Scoring Rubric:</b><ul>${s.rubric.map(r => `<li>${linkGloss(esc(r))}</li>`).join('')}</ul></div>` : ''}
+            ${s.trap ? `<div class="sub-trap"><b>Common Deduction:</b> ${linkGloss(esc(s.trap))}</div>` : ''}
+          </div></div></div>
+        </div>`;
+      }).join('');
+
+    const curEstMins = cur ? (cur.subs || []).filter(s => !ST.crqDrafts[`${cur.id}:${s.label}`]?.trim()).length * 4 : 0;
+      return `<article class="crq-card">
+        <div class="q-meta">
+          <div class="q-meta-l">
+            <span class="chip ${cur.source_type === 'past' ? 'past' : 'extra'}">${esc(crqBadgeText(cur))}</span>
+            <span class="chip">Ch ${cur.ch}</span>
+            ${cur.points_total ? `<span class="chip">${cur.points_total} pts</span>` : ''}
+            <span ${focus?"hidden":""} class="chip" data-crq-est-cur="${esc(cur.id)}">${curEstMins > 0 ? `Est. ${fmtDur(curEstMins)} left` : 'Done'}</span>
+          </div>
+          <div class="q-meta-r">
+            <button type="button" class="btn sm" data-open-drw="${cur.ch}">Ch ${cur.ch} recap</button>
+            ${focus?"":`<button type="button" class="btn sm" id="crqToggleAllBtn" data-all-open="${allOpen ? '1' : '0'}">${allOpen ? 'Hide all' : 'Show all'}</button>`}
+          </div>
+        </div>
+        <h2 style="font-family:var(--display-font);font-size:20px;margin:4px 0 8px">${esc(cur.id)} · ${esc(cur.title)}</h2>
+        ${paperLinks(cur.id)}
+        <div class="crq-stem">${linkGloss(esc(cur.stem || ''))}</div>
+        ${renderFigs(cur.imgs)}
+        ${subsHTML}
+      </article>`;
+  }
   function renderCrq(animate) {
     if (ST.crqView === 'hub') {
       renderCrqHub(animate);
@@ -2515,51 +2571,7 @@
 
     let body = '';
     if (cur) {
-      const allOpen = (cur.subs || []).every(s => ST.crqOpen[`${cur.id}:${s.label}`]);
-      const subsHTML = (cur.subs || []).map(s => {
-        const key = `${cur.id}:${s.label}`;
-        const open = !!ST.crqOpen[key];
-        return `<div class="sub-card${open ? ' open' : ''}" data-sub-card="${esc(key)}">
-          <div class="sub-head">
-            <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
-            <button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>
-          </div>
-          <div class="crq-write note-box">
-            <label for="draft-${esc(key)}">Your answer</label>
-            <textarea id="draft-${esc(key)}" rows="4" data-crq-draft="${esc(key)}" placeholder="Type your answer here…" aria-label="Your answer for ${esc(key)}">&#10;${esc(ST.crqDrafts[key] || '')}</textarea>
-            <small>Autosaves in this browser</small>
-            <button type="button" class="btn sm pri" data-check-draft>Check answer</button>
-            <div class="sub-rubric" role="status" hidden></div>
-          </div>
-          <div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body">
-            <div>${linkGloss(esc(s.model || '').replace(/\n+/g, '<br><br>'))}</div>
-            ${s.golden_4line ? `<div class="sub-golden"><b>4-Line Model Answer:</b> ${linkGloss(esc(s.golden_4line))} <button type="button" class="btn sm ghost" style="margin-left:6px" data-copy="${esc(s.golden_4line)}">Copy</button></div>` : ''}
-            ${s.rubric && s.rubric.length ? `<div class="sub-rubric"><b>Scoring Rubric:</b><ul>${s.rubric.map(r => `<li>${linkGloss(esc(r))}</li>`).join('')}</ul></div>` : ''}
-            ${s.trap ? `<div class="sub-trap"><b>Common Deduction:</b> ${linkGloss(esc(s.trap))}</div>` : ''}
-          </div></div></div>
-        </div>`;
-      }).join('');
-
-    const curEstMins = cur ? (cur.subs || []).filter(s => !ST.crqDrafts[`${cur.id}:${s.label}`]?.trim()).length * 4 : 0;
-      body = `<article class="crq-card">
-        <div class="q-meta">
-          <div class="q-meta-l">
-            <span class="chip ${cur.source_type === 'past' ? 'past' : 'extra'}">${esc(crqBadgeText(cur))}</span>
-            <span class="chip">Ch ${cur.ch}</span>
-            ${cur.points_total ? `<span class="chip">${cur.points_total} pts</span>` : ''}
-            <span class="chip" data-crq-est-cur="${esc(cur.id)}">${curEstMins > 0 ? `Est. ${fmtDur(curEstMins)} left` : 'Done'}</span>
-          </div>
-          <div class="q-meta-r">
-            <button type="button" class="btn sm" data-open-drw="${cur.ch}">Ch ${cur.ch} recap</button>
-            <button type="button" class="btn sm" id="crqToggleAllBtn" data-all-open="${allOpen ? '1' : '0'}">${allOpen ? 'Hide all' : 'Show all'}</button>
-          </div>
-        </div>
-        <h2 style="font-family:var(--display-font);font-size:20px;margin:4px 0 8px">${esc(cur.id)} · ${esc(cur.title)}</h2>
-        ${paperLinks(cur.id)}
-        <div class="crq-stem">${linkGloss(esc(cur.stem || ''))}</div>
-        ${renderFigs(cur.imgs)}
-        ${subsHTML}
-      </article>`;
+      body=crqCardHTML(cur,false);
     }
 
     root.innerHTML = `<div class="crq-wrap${animate ? ' view-enter' : ''}"><div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>${pills}${selRow}${body}</div>`;
@@ -2589,6 +2601,29 @@
     });
   }
 
+  function rapidRowsHTML(items){return items.map(it => {
+              const isChk = !!ST.rrChecked[it.id];
+              const isRev = rrRevealed.has(it.id);
+              return `<div class="rr-row${isChk ? ' checked' : ''}${isRev ? ' revealed' : ''}" id="rr_${esc(it.id)}" data-rr-row="${esc(it.id)}">
+                <div class="rr-chk-cell">
+                  <button type="button" class="rr-chk" data-rr-chk="${esc(it.id)}" aria-label="Mark association reviewed" aria-pressed="${isChk}">✓</button>
+                </div>
+                <div class="rr-clue-cell">
+                  <div class="rr-clue">${linkGloss(it.clue || '')}</div>
+                  <div class="rr-clue-meta">
+                    ${it.hy ? `<span class="rr-hy-tag">High-yield</span>` : ''}
+                    <button type="button" class="rr-ch-btn" data-open-drw="${it.ch}" title="Open Chapter ${it.ch} Quick Recap">Ch ${it.ch}</button>
+                  </div>
+                </div>
+                <div class="rr-ans-cell" data-rr-reveal="${esc(it.id)}">
+                  <div class="rr-ans-inner">
+                    <div class="rr-ans">${linkGloss(esc(it.ans || ''))}</div>
+                    ${it.why ? `<div class="rr-why">${linkGloss(esc(it.why))}</div>` : ''}
+                  </div>
+                  <span class="rr-mask-pill">Tap to reveal</span>
+                </div>
+              </div>`;
+            }).join('')}
   function renderRapid(animate) {
     const root = $('viewRoot');
     const activeEl = document.activeElement;
@@ -2687,29 +2722,7 @@
             <div>Instant Answer · Differentiator &amp; Trap</div>
           </div>
           <div class="rr-list">
-            ${items.map(it => {
-              const isChk = !!ST.rrChecked[it.id];
-              const isRev = rrRevealed.has(it.id);
-              return `<div class="rr-row${isChk ? ' checked' : ''}${isRev ? ' revealed' : ''}" id="rr_${esc(it.id)}" data-rr-row="${esc(it.id)}">
-                <div class="rr-chk-cell">
-                  <button type="button" class="rr-chk" data-rr-chk="${esc(it.id)}" aria-label="Mark association reviewed" aria-pressed="${isChk}">✓</button>
-                </div>
-                <div class="rr-clue-cell">
-                  <div class="rr-clue">${linkGloss(it.clue || '')}</div>
-                  <div class="rr-clue-meta">
-                    ${it.hy ? `<span class="rr-hy-tag">High-yield</span>` : ''}
-                    <button type="button" class="rr-ch-btn" data-open-drw="${it.ch}" title="Open Chapter ${it.ch} Quick Recap">Ch ${it.ch}</button>
-                  </div>
-                </div>
-                <div class="rr-ans-cell" data-rr-reveal="${esc(it.id)}">
-                  <div class="rr-ans-inner">
-                    <div class="rr-ans">${linkGloss(esc(it.ans || ''))}</div>
-                    ${it.why ? `<div class="rr-why">${linkGloss(esc(it.why))}</div>` : ''}
-                  </div>
-                  <span class="rr-mask-pill">Tap to reveal</span>
-                </div>
-              </div>`;
-            }).join('')}
+            ${rapidRowsHTML(items)}
           </div>
         </section>`;
       }).join('');
@@ -2789,6 +2802,7 @@
     const curFn = document.documentElement.getAttribute('data-font') || 'sans';
     openModal(`
       <div class="sheet-head"><h3>Appearance &amp; Settings</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
+      ${adSettings()}
       ${cloudPanel()}
       <div class="set-sub">Mode</div>
       <div class="seg" style="display:flex;width:100%">
@@ -3139,6 +3153,7 @@
   }
 
   function getHighlightContext() {
+    if(adMode())return adContext();
     if (ST.tab === 'lessons') {
       const root = document.querySelector('#lessonPane .lesson-inner');
       if (!root) return null;
@@ -3702,6 +3717,7 @@
   document.addEventListener('click', e => {
     const t = e.target;
 
+    if(adHandle(t))return;
     const gpClose = t.closest('#gpCloseBtn');
     if (gpClose) { hideGloss(); return; }
 
@@ -4369,7 +4385,7 @@
     const checkBtn=t.closest('[data-check-draft]');
     if(checkBtn){
       const box=checkBtn.parentElement, field=box.querySelector('textarea'), out=checkBtn.nextElementSibling;
-      const q=DATA.crqs.find(c=>c.id===ST.crqId);
+      const q=DATA.crqs.find(c=>c.id===field.dataset.crqDraft.split(':')[0]);
       const sub=q.subs.find(x=>q.id+':'+x.label===field.dataset.crqDraft);
       out.innerHTML=checkDraft(sub,field.value);
       out.hidden=false;
@@ -4523,7 +4539,7 @@
       if (ST.rrChecked[id]) delete ST.rrChecked[id];
       else ST.rrChecked[id] = true;
       saveState();
-      if (ST.rrUnchecked) {
+      if (ST.rrUnchecked && !adMode()) {
         render(false);
       } else {
         const row = rrChk.closest('.rr-row');
@@ -4634,7 +4650,7 @@
       searchDeb = setTimeout(() => render(false), 90);
     }
     if (e.target.id === 'qNoteInput') {
-      const q = currentPool[ST.qbIdx];
+      const q = adMode()?DATA.qbank[adNow().q-1]:currentPool[ST.qbIdx];
       if (q) { ST.notes[q.id] = e.target.value; saveState(); }
     }
   });
@@ -4693,6 +4709,14 @@
       render(false);
       toast(ST.rrCover ? 'Answers covered · tap any row to reveal' : 'All answers revealed');
       e.preventDefault();
+      return;
+    }
+    if(adMode()){
+      if(adNow()?.q&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('.scrim.open,.modal-scrim.open,.lightbox.open')){
+        const k=e.key.toUpperCase();
+        const b=OPT_KEYS.includes(k)?document.querySelector('[data-ans="'+k+'"]'):k==='H'?$('toggleHintBtn'):k==='S'?$('saveQBtn'):null;
+        if(b){e.preventDefault();b.click()}
+      }
       return;
     }
     if (e.key === '[' && ST.tab === 'lessons' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
@@ -4769,6 +4793,536 @@
   document.addEventListener('scroll', () => {
     if ($('hlPop')?.classList.contains('show') && window.innerWidth > 860) hideHlPop();
   }, { capture: true, passive: true });
+
+
+  // Adaptive study. Only stable ids and the current session live in the browser.
+  // Normal navigation, mock exams and first-attempt scoring keep their own state.
+  const adNames={lessons:'Lessons',sba:'QBank',crq:'CRQ',rapid:'Rapid Review'};
+  const adTabs=Object.keys(adNames);
+  const adMode=()=>ST.adaptive?.on && !ST.adaptive.all;
+  const adState=()=>ST.adaptive;
+  const adNow=()=>adState()?.pins?.[ST.tab];
+  const adClockKey=()=>STORE_KEY+'.focus.'+adState()?.id;
+  const adMinutes=s=>s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s<60?Math.ceil(s)+'s':Math.floor(s/60)+'m'+(s%60?' '+Math.ceil(s%60)+'s':'');
+  const adTotal=list=>list.reduce((n,x)=>n+x.cost,0);
+  const adLabel=x=>x.tab==='sba'?'Q'+x.q:x.tab==='crq'?x.c+' · '+x.part:x.tab==='rapid'?x.ids.length+' keywords':'Section '+(x.index+1);
+  const adClockString=s=>[...(s>=3600?[Math.floor(s/3600)]:[]),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
+  let adLast=Date.now(), adWasActive=false, adPlan=[],adLastPaint=0;
+  function adRemaining(){
+    const a=adState();
+    return a?.on?Math.max(0,Math.floor(((a.kind==='end'?a.until-Date.now():a.ms)+999)/1000)):0;
+  }
+  function adPersistTime(){
+    const a=adState();
+    if(a?.on&&a.kind==='active')try{localStorage.setItem(adClockKey(),String(a.ms))}catch{}
+  }
+  function adTick(){
+    const a=adState(),now=Date.now();
+    if(!a?.on){adWasActive=false;adLast=now;return}
+    if(a.kind==='active'){
+      // Ignore sleep / suspended browser gaps. Never charge time twice across tabs.
+      const d=now-adLast;
+      const prev=stored(adClockKey());
+      if(typeof prev==='number')a.ms=Math.min(a.ms,prev);
+      if(adWasActive&&d>0&&d<15000){a.ms=Math.max(0,a.ms-d);adPersistTime()}
+    }
+    adLast=now;
+    adWasActive=a.kind==='active'&&!a.paused&&!document.hidden&&ST.tab!=='home'&&
+      (a.all||!!adNow())&&!$('modalScrim').classList.contains('open')&&!$('cmdScrim').classList.contains('open');
+    const left=adRemaining();
+    document.querySelectorAll('[data-ad-time]').forEach(el=>{
+      const str=left?(a.paused?'Paused · ':'')+adClockString(left):'Time’s up';
+      if(el.textContent!==str)el.textContent=str;
+      el.classList.toggle('ad-low',left<300);
+    });
+    // Re-fit recommendations in place. Never replace the open question or draft.
+    if(adLastPaint!==left && (left===0 || left%15===0 || document.hidden===false&&Math.abs(adLastPaint-left)>15)){
+      adLastPaint=left;
+      if(adMode()&&!$('modalScrim').classList.contains('open')){
+        adRefresh();
+        if(ST.tab==='home')adHome();
+        else adCounts();
+      }
+    }
+  }
+  const adQuestions=DATA.qbank.map(q=>(q.stem+' '+q.pearl+' '+q.why_basis).toLowerCase());
+  const adByChapter=DATA.lessons.map(l=>{
+    const qs=DATA.qbank.filter(q=>q.ch===l.id);
+    const past=qs.filter(q=>q.source_type==='past').length;
+    const weight=(Number.parseInt(l.tos)||3)+l.stars*1.5+Math.min(8,past*.45);
+    return {l,qs,past,weight};
+  });
+  function adBuild(a,seconds){
+    const used=new Set([...Object.keys(a.done),...a.skip]);
+    const pinned=Object.values(a.pins).sort((x,y)=>Number(y.key===a.current)-Number(x.key===a.current));
+    // A pinned step is a resume link, not a new allocation. Trim unstarted work first.
+    let room=seconds;
+    for(let i=0;i<pinned.length;){
+      if(pinned[i].cost<=room){room-=pinned[i].cost;i++}
+      else if(pinned[i].key===a.current){room=0;i++}
+      else pinned.splice(i,1);
+    }
+    const rrUsed=new Set(pinned.flatMap(x=>x.ids||[]));
+    let left=Math.max(0,seconds-adTotal(pinned));
+    const picked=pinned.slice();
+    const nByTab={},nByCh={},nByKind={};
+    function count(x){
+      used.add(x.key);
+      for(const [map,key] of [[nByTab,x.tab],[nByCh,x.ch],[nByKind,x.tab+x.ch]])map[key]=(map[key]||0)+1;
+    }
+    pinned.forEach(count);
+    const rows=[];
+    const last=a.last, recent=a.history.slice(-6);
+    for(const {l,qs,past,weight} of adByChapter){
+      const ch=l.id;
+      let bad=0,good=0;
+      for(const q of qs){
+        const ans=a.picks[q.id]||ST.ans[q.id];
+        if(ans)ans===q.answer?good++:bad++;
+      }
+      const weak=(bad+1)/(good+bad+3);
+      const boost=Math.max(-6,Math.min(10,a.weak[ch]||0));
+      const score=weight+23*weak+boost+(ST.readChs[ch]?-3:2)-recent.filter(x=>x===ch).length*1.5;
+      const why=bad?bad+' missed in Ch '+ch:past?past+' past questions':'Core concepts';
+      const add=(tab,key,cost,extra,info)=>{
+        if(used.has(key)||cost>left)return;
+        rows.push({tab,key,cost,ch,why,rank:score+extra,...info});
+      };
+      if(!ST.readChs[ch]||bad||boost>0){
+        const missed=qs.filter(q=>(a.picks[q.id]||ST.ans[q.id])&&(a.picks[q.id]||ST.ans[q.id])!==q.answer);
+        const focus=missed.map(q=>(q.stem+' '+q.why_basis+' '+q.pearl).toLowerCase());
+        adFocus[ch].forEach(([title,cue],index)=>{
+          const terms=[...new Set((title+' '+cue).toLowerCase().match(/[a-z]{3,}/g)||[])];
+          const hits=focus.reduce((n,text)=>Math.max(n,terms.filter(t=>text.includes(t)).length),0);
+          const revisit=last?.bad&&last.tab==='sba'&&last.ch===ch&&last.q&&terms.some(t=>adQuestions[last.q-1].includes(t));
+          const core=[3,0,1,0,1,2,2,2,3,1,2,0,1,0,1][ch]===index;
+          const original='L'+ch+'.'+index;
+          const review=revisit&&a.done[original];
+          add('lessons',review?original+'-Q'+last.q:original,45,(core?4:0)+Math.min(18,hits*8)+(revisit?18:0),{index,title,why:revisit?'Review after Q'+last.q:hits?'Related to a missed question':why});
+        });
+      }
+      for(const q of qs){
+        if(a.picks[q.id]||ST.ans[q.id]===q.answer)continue;
+        const missed=!!ST.ans[q.id];
+        const extra=(missed?9:0)+(q.yield==='high'?5:0)+(q.source_type==='past'?4:0)+Math.min(4,(q.yrs?.length||0))+(ST.saved[q.id]?2:0);
+        add('sba','Q'+q.id,90,extra,{q:q.id,title:l.title,why:missed?'Previously missed · new attempt':why});
+      }
+      for(const c of DATA.crqs.filter(c=>c.ch===ch)){
+        c.subs.forEach((s,i)=>{
+          const k=c.id+':'+s.label;
+          if(!a.started[k]&&ST.crqDrafts[k]?.trim())return;
+          add('crq',k,240,(c.source_type==='past'?9:0)-i*2+(a.started[k]?12:0),{c:c.id,part:s.label,title:c.title});
+        });
+      }
+      const rr=RR_ALL.filter(it=>+it.ch===ch&&!ST.rrChecked[it.id]&&!rrUsed.has(it.id)&&!a.rrSkip.includes(it.id)).sort((a,b)=>Number(b.hy)-Number(a.hy));
+      for(let i=0;i<rr.length;i+=5){
+        const ids=rr.slice(i,i+5).map(it=>it.id);
+        add('rapid','R'+ids[0],10,rr[i].hy?3:0,{ids,title:l.title});
+      }
+    }
+    // A single shared budget. Reserve a first pass across formats when it fits,
+    // then interleave recall with practice and diversify by topic.
+    const minCost={lessons:45,sba:90,crq:240,rapid:10};
+    const available=adTabs.filter(t=>rows.some(x=>x.tab===t)&&!nByTab[t]);
+    const reserve=available.reduce((n,t)=>n+minCost[t],0)<=left;
+    const cycle=['lessons','sba','rapid','crq','sba','lessons','sba','rapid','sba','crq'];
+    let prev=last;
+    while(left>=10){
+      const missing=available.filter(t=>!nByTab[t]);
+      const due=reserve&&missing.length?missing:adTabs;
+      const target=prev?.bad?(prev.tab==='lessons'?'sba':'lessons'):prev?.tab==='lessons'?'sba':cycle[(a.history.length+picked.length)%cycle.length];
+      let best=null,bestScore=-Infinity;
+      for(const x of rows){
+        if(used.has(x.key)||x.cost>left)continue;
+        const reserveForOthers=reserve?missing.reduce((n,t)=>n+(x.tab===t?0:minCost[t]),0):0;
+        if(x.cost+reserveForOthers>left)continue;
+        const pair=prev&&x.ch===prev.ch&&x.tab!==prev.tab;
+        const match=pair&&(prev.bad||prev.tab==='lessons'&&x.tab==='sba');
+        const topic=prev?.tab==='lessons'&&x.q&&pair?adFocus[x.ch][prev.index][0].toLowerCase().match(/[a-z]{3,}/g):null;
+        const link=topic?topic.filter(t=>adQuestions[x.q-1].includes(t)).length:0;
+        const priority=x.rank+Math.min(24,link*13)+(x.tab===target?32:0)+(match?prev.bad?38:15:0)
+          -4*(nByCh[x.ch]||0)-5*(nByKind[x.tab+x.ch]||0)+(due.includes(x.tab)?60:0)
+          -(prev?.tab===x.tab?18:0);
+        if(priority>bestScore){bestScore=priority;best=x}
+      }
+      if(!best)break;
+      if(best.ids){
+        best.ids=best.ids.slice(0,Math.floor((left-(reserve?missing.reduce((n,t)=>n+(t==='rapid'?0:minCost[t]),0):0))/10));
+        best.cost=best.ids.length*10;
+      }
+      picked.push(best);count(best);left-=best.cost;prev=best;
+    }
+    return picked;
+  }
+  function adRefresh(){
+    if(!adMode())return;
+    const a=adState();
+    adPlan=adBuild(a,adRemaining());
+    if(a.current)adPlan.sort((x,y)=>Number(y.key===a.current)-Number(x.key===a.current));
+  }
+  function adCounts(){
+    for(const [i,t] of adTabs.entries()){
+      const el=$(['navLesCount','navSbaCount','navCrqCount','navRapidCount'][i]);
+      if(el)el.textContent=adPlan.filter(x=>x.tab===t).length;
+    }
+  }
+
+
+  // One decision and one common distractor per source section, in source order.
+  const adFocus=[
+    [
+      ['EBM · 5A','เริ่มจากคำถามที่ตอบได้ แล้วค่อยหาและประเมินหลักฐานก่อนใช้กับผู้ป่วย','Ask → Acquire → Appraise → Apply → Assess อย่าลืมกลับมาดูผลหลังใช้จริง'],
+      ['Study design','ดูว่าใครกำหนด exposure ถ้าผู้วิจัยกำหนด ให้ดูต่อว่าสุ่มเข้ากลุ่มหรือเปล่า','อ่านเวชระเบียนย้อนหลังอาจเป็น cohort ได้ ให้ดูว่าคัดคนเข้าจากอะไร'],
+      ['Critical appraisal','เช็กก่อนว่าผลน่าเชื่อแค่ไหน แล้วค่อยดูขนาดผลกับความแม่นยำ สุดท้ายค่อยถามว่าใช้กับคนไข้เราได้ไหม','เพิ่มขนาดตัวอย่างช่วยลด random error แต่ bias เดิมยังอยู่'],
+      ['p-value · Power','Type I คือสรุปว่าต่างทั้งที่จริงไม่ต่าง ส่วน Type II คือพลาดความต่างที่มีจริง','Power = 1 − β ส่วน p-value ไม่ได้บอกโอกาสที่ H₀ เป็นจริง'],
+      ['Risk · Odds','ถ้าเกิดเหตุการณ์ 20 ใน 100 คน risk คือ 20/100 ส่วน odds คือ 20/80','เวลาแปลผลเป็นจำนวนคน ให้เริ่มจาก absolute risk ของทั้งสองกลุ่ม'],
+      ['Regression','เลือกจาก outcome ก่อน ถ้าเป็นตัวเลขต่อเนื่องให้คิดถึง linear ถ้าเป็นใช่หรือไม่ให้คิดถึง logistic','ถ้าสนใจเวลาถึงเหตุการณ์และมี censoring ให้คิดถึง survival analysis']
+    ],[
+      ['PICO','มองหาคำถามที่บอกว่าศึกษาใคร ให้ intervention อะไร เทียบกับอะไร และวัดผลอะไร','คำถามที่ละเอียดแต่ขาดตัวเปรียบเทียบอาจยังตอบโจทย์การตัดสินใจไม่ได้'],
+      ['Cohort vs case-control','ถ้าแบ่งตาม exposure แล้วดูว่าใครเกิดโรค ให้คิดถึง cohort ถ้าเลือกคนมีโรคกับไม่มีโรคก่อน ให้คิดถึง case-control','คำว่า retrospective อย่างเดียวตัดสิน design ไม่ได้'],
+      ['Sampling vs randomization','สุ่มคนจากประชากรเพื่อให้ได้ตัวอย่างที่เป็นตัวแทน ส่วนสุ่มเข้ากลุ่มเพื่อให้เปรียบเทียบกันได้','ตัวอย่างใหญ่ยังลำเอียงได้ถ้าเลือกคนผิดกลุ่ม']
+    ],[
+      ['Diagnostic bias','ส่งเฉพาะคนที่ index test บวกไปยืนยัน ให้คิดถึง partial verification bias','ถ้าเอา index test ไปเป็นส่วนหนึ่งของเกณฑ์ยืนยันเอง เรียก incorporation bias'],
+      ['2×2 · Sensitivity vs PPV','ถามว่าในคนเป็นโรคตรวจเจอกี่คน ให้หารด้วยคนเป็นโรคทั้งหมด ถามว่าผลบวกแล้วป่วยจริงกี่คน ให้หารด้วยคนผลบวกทั้งหมด','เมื่อ sensitivity และ specificity คงที่ ถ้าความชุกลดลง PPV จะลดลง'],
+      ['ROC · AUC','แกนตั้งเป็น sensitivity แกนนอนเป็น 1 − specificity จุดที่เข้าใกล้มุมซ้ายบนให้ผลบวกจริงสูงและผลบวกลวงต่ำ','AUC บอกความสามารถในการแยกกลุ่ม แต่ไม่ได้เลือก cut-off ที่เหมาะกับคนไข้ให้เรา'],
+      ['Likelihood ratio','แปลง p เป็น odds ด้วย p/(1−p) แล้วคูณ LR ตามผลตรวจ จากนั้นแปลงกลับด้วย odds/(1+odds)','อย่าเอา probability ไปคูณ LR ตรง ๆ'],
+      ['Test threshold','เทียบโอกาสเป็นโรคก่อนและหลังตรวจกับเกณฑ์ที่ทำให้เปลี่ยนการตัดสินใจ','ผลตรวจแม่นแค่ไหนก็อาจไม่ช่วย ถ้าทั้งผลบวกและผลลบนำไปสู่การตัดสินใจเดียวกัน'],
+      ['Screening bias','วินิจฉัยเร็วขึ้นแต่เสียชีวิตเวลาเดิม ทำให้ดูเหมือนอยู่ได้นานขึ้น เรียก lead-time bias','ถ้าคัดกรองแล้วเจอโรคที่ดำเนินช้าบ่อยกว่า ให้คิดถึง length-time bias']
+    ],[
+      ['PubMed search','รวมคำพ้องด้วย OR แล้วค่อยเชื่อมคนละแนวคิดด้วย AND','NOT ตัดบทความที่มีคำนั้นออก แม้บทความจะตอบคำถามหลักด้วยก็ตาม'],
+      ['Full text','ถ้าเจอ citation แล้วแต่เปิดบทความไม่ได้ ให้เช็กสิทธิ์ผ่านห้องสมุดและการเข้าใช้งานนอกเครือข่าย','หา citation ไม่เจอกับไม่มีสิทธิ์อ่าน full text เป็นคนละปัญหา'],
+      ['Search errors','ถ้าค้นชื่อภาพแล้วไม่เจอ ลองหาจากชื่อวารสาร ปี เล่ม และหน้าแทน','คำที่อยู่ในรูปอย่างเดียวอาจไม่มีในข้อมูลที่ PubMed ใช้ค้น']
+    ],[
+      ['Vulnerability','ดูว่าผู้เข้าร่วมตัดสินใจได้อิสระแค่ไหน มีแรงกดดันจากคนที่มีอำนาจเหนือกว่าหรือเปล่า','การเป็นผู้ป่วยเพียงอย่างเดียวไม่ได้แปลว่าขาดความสามารถในการให้ consent'],
+      ['IRB review','แยกคำถามเรื่องระดับการพิจารณาโครงการ ออกจากคำถามว่าขอยกเว้น consent ได้หรือไม่','คำว่า retrospective ไม่ได้แปลว่าได้รับยกเว้นอัตโนมัติ'],
+      ['Research misconduct','สร้างข้อมูลที่ไม่มีจริงคือ fabrication ส่วนบิดเบือนข้อมูลที่มีคือ falsification','นำผลงานคนอื่นมาเป็นของตัวเองคือ plagiarism'],
+      ['Retraction','ถ้าโจทย์ถามว่าทำไมบทความถูกถอน ให้หาเหตุผลใน retraction notice','อย่าสรุปว่าเป็นการทุจริตทันทีที่เห็นคำว่า retracted']
+    ],[
+      ['Data types','กลุ่มที่เรียงลำดับไม่ได้เป็น nominal ถ้าเรียงได้แต่ระยะห่างไม่แน่นอนเป็น ordinal','เลขที่ใช้เป็นรหัสกลุ่มยังเป็นข้อมูลกลุ่ม'],
+      ['Surrogate outcome','ดูว่าผลที่ดีขึ้นเป็นค่าที่วัดแทน หรือเป็นสิ่งที่ผู้ป่วยรู้สึกได้จริง เช่น อาการและการใช้ชีวิต','ค่า lab ดีขึ้นอย่างเดียวยังสรุปไม่ได้ว่าลดการเสียชีวิต'],
+      ['Reliability vs validity','วัดซ้ำแล้วได้ค่าใกล้เดิมคือ reliability ส่วนวัดได้ตรงสิ่งที่ตั้งใจคือ validity','เครื่องชั่งที่หนักเกินจริงเท่ากันทุกครั้งอาจเชื่อถือได้เรื่องความสม่ำเสมอ แต่ค่าไม่ตรง'],
+      ['Inter-rater agreement','ถ้าคนสองคนจัดกลุ่มแบบ nominal ดู Cohen’s κ ถ้าเป็นค่าต่อเนื่องให้พิจารณา ICC ตามรูปแบบการวัด','Correlation สูงยังเกิดได้แม้ผู้วัดคนหนึ่งให้ค่าสูงกว่าอีกคนตลอด']
+    ],[
+      ['Allocation concealment','ก่อนรับคนเข้าวิจัย คนรับสมัครต้องเดากลุ่มถัดไปไม่ได้ เพื่อกันการเลือกคนเข้ากลุ่ม','Blinding เกิดหลังจัดกลุ่มแล้ว โจทย์ชอบสลับสองช่วงนี้'],
+      ['Intention-to-treat','วิเคราะห์ตามกลุ่มที่สุ่มตั้งแต่แรก แม้ผู้ป่วยเปลี่ยนการรักษาหรือหยุดยา','เขียนว่า ITT ก็ยังต้องดูว่าจัดการ missing outcomes อย่างไร'],
+      ['ARR · NNT','ถ้าเหตุการณ์ไม่พึงประสงค์ลดจาก 10% เหลือ 6% จะได้ ARR 0.04 ดังนั้น NNT = 1/0.04 = 25 ในช่วงเวลาที่ศึกษา','RRR คือ 40% อย่าเอา 0.40 ไปเป็นตัวหารหา NNT'],
+      ['Non-inferiority','กำหนดก่อนว่าด้านไหนแปลว่าแย่กว่า แล้วดูว่าขอบ CI ด้านนั้นยังอยู่ใน margin ที่ยอมรับได้ไหม','Superiority ที่ p > 0.05 ยังบอกไม่ได้ว่า non-inferior'],
+      ['Subgroup analysis','ถ้าถามว่าผลการรักษาต่างกันระหว่างกลุ่มย่อยไหม ให้หา interaction test','กลุ่มหนึ่ง significant อีกกลุ่มไม่ significant ยังสรุปว่าผลต่างกันไม่ได้'],
+      ['Applicability','เทียบความเสี่ยงตั้งต้นของผู้ป่วยกับในงานวิจัยก่อนใช้ผลการรักษา','แม้ RR เท่ากัน ถ้า baseline risk ต่างกัน ARR และ NNT ก็ต่างได้'],
+      ['Interim analysis','ดูว่ากำหนดเวลาวิเคราะห์และ stopping rule ไว้ล่วงหน้าหรือเปล่า','ทดสอบซ้ำโดยใช้เกณฑ์เดิมทุกครั้งเพิ่มโอกาสเจอผลบวกลวง']
+    ],[
+      ['Protocol vs reporting','PROSPERO ใช้ลงทะเบียนแผนของ systematic review ส่วน PRISMA ช่วยให้รายงานครบ','Systematic review ไม่จำเป็นต้องรวมผลเชิงตัวเลขเสมอไป'],
+      ['Risk of bias · GRADE','ประเมิน risk of bias ในงานที่นำมารวม แล้วใช้ GRADE ตัดสินความเชื่อมั่นของหลักฐานแยกตาม outcome','หลักฐานชุดเดียวกันอาจมีความเชื่อมั่นต่างกันในแต่ละ outcome'],
+      ['Forest plot','หาเส้น no effect ก่อน ถ้าเป็น ratio ดู 1 ถ้าเป็น difference ดู 0 แล้วดูว่าปลายเพชรคร่อมเส้นไหม','ถ้างานต่างกันมาก ต้องหาสาเหตุด้วย การเปลี่ยนเป็น random effects ไม่ได้ทำให้ความต่างหายไป'],
+      ['Funnel plot','รูปกรวยเบี้ยวบอกว่าผลของงานเล็กกับงานใหญ่อาจต่างกัน ให้หาสาเหตุต่อ','Publication bias เป็นเพียงหนึ่งคำอธิบาย ยิ่งงานน้อยยิ่งแปลยาก'],
+      ['Pooling outcomes','วัด outcome เดียวกันด้วยสเกลเดียวกันใช้ MD ถ้าต่างสเกลแต่สะท้อนสิ่งเดียวกันจึงพิจารณา SMD','เช็กทิศทางคะแนนให้ตรงกันก่อนรวมผล']
+    ],[
+      ['Cohort entry','หาเวลาเริ่มติดตามให้เจอ แล้วเช็กว่าตอนนั้นรู้กลุ่ม exposure ได้จริงหรือยัง','ถ้าต้องรอดไประยะหนึ่งถึงจะถูกนับว่าได้รับยา ระวัง immortal time bias'],
+      ['Incidence vs prevalence','Incidence นับรายใหม่ในกลุ่มที่ยังเสี่ยง ส่วน prevalence นับทุกคนที่มีโรค ณ ช่วงที่สนใจ','ใน case-control ทั่วไป จำนวนคนป่วยถูกกำหนดตอนเลือกตัวอย่าง จึงคำนวณ risk จากสัดส่วนนี้ตรง ๆ ไม่ได้'],
+      ['Confounding','ถ้าปัจจัยเดียวมีผลต่อทั้งการได้รับ exposure และ outcome ให้คิดถึง confounding','Propensity score ช่วยสมดุลเฉพาะข้อมูลที่วัดและใส่ในโมเดล'],
+      ['Choosing a test','ก่อนเลือกสถิติให้ดูชนิด outcome จำนวนกลุ่ม และเป็นคนเดิมวัดซ้ำหรือคนละกลุ่ม','ถ้าวัดคนเดิมก่อนและหลังแล้วจะใช้ paired t-test ให้ดูการกระจายของผลต่าง'],
+      ['Appraise a cohort','ไล่จากวิธีเลือกคนเข้า เวลาเริ่มติดตาม และวิธีวัด outcome ว่าเหมือนกันทั้งสองกลุ่มไหม','แม้ปรับตัวแปรหลายตัวก็ยังเหลือ residual confounding ได้'],
+      ['Distribution','ถ้าข้อมูลเบ้มาก ลองสรุปด้วย median และ IQR เพื่อให้ค่าปลายสุดมีอิทธิพลน้อยลง','SD บอกความกระจายของข้อมูล ส่วน SE บอกความไม่แน่นอนของค่าประมาณ']
+    ],[
+      ['Inception cohort','เริ่มติดตามคนที่อยู่ในจุดใกล้เคียงกันของโรค แล้วดูว่าใครหายไประหว่างทาง','ถ้าเลือกเฉพาะผู้รอดชีวิตมานาน อาจพลาดคนที่เกิดเหตุการณ์เร็ว'],
+      ['Kaplan–Meier','เส้นลดลงเมื่อเกิด event ส่วนคนที่ถูก censor ยังให้ข้อมูลจนถึงเวลาสุดท้ายที่ติดตามได้','Censoring ทำให้จำนวนคนที่ยังเสี่ยงหลังจากนั้นลดลง แต่ไม่ทำให้เส้นตกทันที'],
+      ['Discrimination vs calibration','จัดลำดับคนเสี่ยงสูงกับต่ำได้ดีคือ discrimination ส่วนทำนาย 20% แล้วเกิดจริงใกล้ 20% คือ calibration','AUC สูงอย่างเดียวไม่ได้แปลว่าตัวเลขความเสี่ยงตรงกับที่เกิดขึ้นจริง'],
+      ['Follow-up','ดูว่าติดตามนานพอให้เกิด outcome หรือยัง และคนที่หายไปมีความเสี่ยงต่างจากคนที่อยู่ต่อไหม','ระยะติดตามนานกับติดตามได้ครบเป็นคนละเรื่อง']
+    ],[
+      ['Perspective','ก่อนรวมต้นทุน ให้ดูก่อนว่าโจทย์ให้คิดในมุมผู้จ่าย โรงพยาบาล หรือสังคม','ค่าเดินทางเป็น direct non-medical cost แม้ไม่ได้จ่ายให้โรงพยาบาล'],
+      ['QALY','คูณเวลาที่อยู่ในแต่ละภาวะด้วย utility ของภาวะนั้น แล้วบวกทุกช่วงเข้าด้วยกัน','ถ้าโจทย์ให้ยอมแลกอายุเป็น time trade-off ถ้าให้รับความเสี่ยงเป็น standard gamble'],
+      ['ICER','เอาต้นทุนที่เพิ่มขึ้นหารด้วยผลที่เพิ่มขึ้น โดยลบในทิศเดียวกันทั้งเศษและส่วน','ICER ติดลบต้องดูทิศทางด้วย ถูกลงและดีกว่า กับแพงขึ้นและแย่กว่าให้ค่าลบได้ทั้งคู่'],
+      ['Decision tree vs Markov','ถ้าต้องจำลองการย้ายระหว่างภาวะสุขภาพซ้ำหลายรอบ ให้คิดถึง Markov','ถ้าโจทย์เปลี่ยนสมมติฐานแล้วดูว่าข้อสรุปเปลี่ยนไหม นั่นคือ sensitivity analysis'],
+      ['Budget impact','ความคุ้มค่าดูต้นทุนเพิ่มต่อผลที่ได้เพิ่ม ส่วนภาระงบประมาณต้องคำนึงถึงจำนวนคนที่จะได้ใช้ด้วย','คุ้มค่าต่อคนก็ยังเกินงบรวมได้']
+    ],[
+      ['CPG development','เช็กก่อนว่าโจทย์ให้เติมแผนภาพเก่า 7 ขั้น หรือถามขั้นตอนตามสไลด์ปัจจุบัน 6 ขั้น','ถ้าให้รูปมา ให้ยึดชื่อช่องก่อนและหลังช่องว่างในรูปนั้น'],
+      ['COR vs LOE','COR บอกว่าแนะนำให้ทำมากแค่ไหน ส่วน LOE บอกระดับหลักฐานที่รองรับ','หลักฐานดีอาจยังนำไปสู่คำแนะนำแบบมีเงื่อนไข ถ้าประโยชน์กับโทษใกล้กัน'],
+      ['Conflict of interest','แยกการเปิดเผยผลประโยชน์ทับซ้อนออกจากการจัดการสิทธิ์ออกเสียง','แค่มีรายชื่อผู้เปิดเผยผลประโยชน์ ยังไม่ได้บอกว่าคนเหล่านั้นร่วมโหวตหรือเปล่า']
+    ],[
+      ['AI · Hallucination','ถ้าโมเดลให้ชื่อบทความมา ให้ตรวจว่ามีงานนั้นจริงและเนื้อหาสนับสนุนข้อสรุปหรือไม่','คำตอบที่อ่านลื่นยังอ้างงานที่ไม่มีอยู่จริงได้'],
+      ['External validation','ดูว่าโมเดลยังทำงานได้ดีไหมเมื่อเปลี่ยนโรงพยาบาลหรือช่วงเวลาที่เก็บข้อมูล','แบ่ง test set จากแหล่งเดิมยังไม่ตอบคำถามว่าจะใช้ได้ดีที่อื่นไหม']
+    ],[
+      ['Surgical RCT','ถ้า blind ศัลยแพทย์ไม่ได้ ยังพิจารณา blind คนประเมินผลและกำหนดขั้นตอนผ่าตัดให้เหมือนกันได้','ถ้าความชำนาญต่างกัน ผลอาจสะท้อน learning curve มากกว่าตัวหัตถการ']
+    ],[
+      ['Appraisal · Clinical relevance','เมื่อโจทย์ให้ CI กับ MCID ให้ดูทั้งเส้น no effect และขนาดผลขั้นต่ำที่ผู้ป่วยจะรู้สึกได้','ผลต่างที่มีนัยสำคัญทางสถิติอาจยังเล็กเกินกว่าจะสำคัญทางคลินิก'],
+      ['Group papers · Target trial','ถ้าใช้ข้อมูลย้อนหลังจำลอง trial ให้ไล่วันที่เข้าเกณฑ์ วันที่แบ่งกลุ่ม และวันเริ่มติดตามให้ตรงกัน','จับคู่ด้วย propensity score แล้วก็ยังต้องเช็ก immortal time bias']
+    ]
+  ];
+
+
+  function adSettings(){
+    const a=adState();
+    return `<button class="ad-setting" data-ad="setup"><span><b>Adaptive study</b><small>Prioritise weak topics within your time limit</small></span><strong>${a?.on?'On':'Off'} ›</strong></button>`;
+  }
+  const adBtn=(act,label,cls='')=>`<button type="button" class="btn sm ${cls}" data-ad="${act}">${label}</button>`;
+  const adHeading=t=>`<div class="sheet-head"><h3>${t}</h3><button class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>`;
+  function adSetup(){
+    const a=adState(),on=a?.on,ending=on&&a.kind==='end';
+    const date=new Date(ending&&a.until>Date.now()?a.until:Date.now()+3600000);
+    const local=d=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    const mins=on&&!ending&&adRemaining()?Math.ceil(adRemaining()/60):60;
+    openModal(adHeading('Adaptive study')+`<div class="ad-form">
+      ${on?`<div class="ad-line"><span>Remaining · <b data-ad-time></b></span>${adBtn('off','Turn off')}</div>`:''}
+      <div class="seg"><button data-ad="active" aria-pressed="${!ending}">Study time</button><button data-ad="end" aria-pressed="${ending}">Finish by</button></div>
+      <div id="adDuration" ${ending?'hidden':''}><label>Available minutes<input id="adMin" type="number" inputmode="numeric" min="1" max="1440" value="${mins}"></label>
+        <div class="ad-presets">${[10,30,60,120,180].map(n=>adBtn('m'+n,n<60?n+'m':n/60+'h')).join('')}</div>
+        <p>Counts while a study tab is visible. Pauses on Home, in Settings and in the background. You can also pause manually.</p></div>
+      <div id="adDeadline" ${!ending?'hidden':''}><label>Finish by · device time<input type="datetime-local" id="adEnd" value="${local(date)}"></label>
+        <p>Includes breaks and time away. Choose a finish time before you need to leave.</p></div>
+      <div id="adPreview" class="ad-preview" role="status"></div>
+      <p>Based on chapter weights, past questions and your first attempts. Estimates adjust after each step. Your full course stays available.</p>
+      <p>Plan and timer stay in this browser. A new session keeps course progress.</p>
+      <div class="ad-line">${adBtn('settings','‹ Settings')}${on?adBtn('adjust','Update time','pri'):''}${adBtn('start',on?'New plan':'Start adaptive study',on?'':'pri')}</div>
+    </div>`);
+    $('modalSheet').scrollTop=0;
+    $('adMin').oninput=$('adEnd').oninput=adPreview;adPreview();adTick();
+  }
+  function adNew(){
+    const kind=$('adDuration').hidden?'end':'active';
+    const until=new Date($('adEnd').value).getTime();
+    const min=Number($('adMin').value);
+    const ms=kind==='end'?until-Date.now():min*60000;
+    if(!(ms>=10000&&ms<=86400000)||kind==='active'&&!Number.isInteger(min))return null;
+    return {on:true,kind,ms,until,id:Date.now(),all:false,paused:false,done:{},pins:{},started:{},skip:[],rrSkip:[],weak:{},history:[],picks:{},tries:{},current:'',last:null};
+  }
+  function adPreview(){
+    const a=adNew(),p=$('adPreview'),start=document.querySelector('[data-ad="start"]');
+    start.disabled=!a;
+    const adjust=document.querySelector('[data-ad=adjust]');if(adjust)adjust.disabled=!a||!!(ST.mock&&!ST.mock.done);
+    if(!a){p.textContent='Enter 1–1,440 minutes or a future time within 24 hours.';return}
+    const rows=adBuild(a,Math.floor(a.ms/1000));
+    const x=rows[0];
+    p.innerHTML=x?`<b>New plan · Ch ${x.ch} · ${esc(x.title)}</b><div>${adTabs.map(t=>rows.filter(r=>r.tab===t).length+' '+({lessons:'topics',sba:'MCQs',crq:'CRQ parts',rapid:'review blocks'})[t]).join(' · ')}</div>${adTotal(rows)<a.ms/1000-90?'<small>All available steps fit. Use the remaining time for review.</small>':''}`:'No pending steps fit. Try more time or browse the full course.';
+    if(ST.mock&&!ST.mock.done){start.disabled=true;p.textContent='Finish your current mock exam first. Its timer and answers will stay intact.'}
+  }
+  function adHome(){
+    if(!adMode()||ST.tab!=='home')return;
+    const root=$('viewRoot'),a=adState(),next=adPlan[0],n=Object.keys(a.done).length;
+    const go=root.querySelector('[data-continue]');
+    if(!go)return;
+    go.innerHTML=`<span><small>${next?(a.current?'Resume':'Up next')+' · '+adNames[next.tab]+' · Ch '+next.ch+' · '+adMinutes(next.cost):'Session summary'}</small><span class="ad-title">${next?esc(next.title):adRemaining()?'No more steps fit':'Time’s up'}</span></span><b aria-hidden="true">→</b>`;
+    go.onclick=()=>next?adGo(next):adList();
+    root.querySelectorAll('[data-go]').forEach(b=>{
+      const t=b.dataset.go,items=adPlan.filter(x=>x.tab===t);
+      const done=Object.values(a.done).filter(x=>x.tab===t).length;
+      b.querySelector('.sb-count').textContent=done+' / '+(done+items.length);
+      b.querySelector('.sb-track i').style.width=(done*100/Math.max(1,done+items.length))+'%';
+      b.querySelector('.sb-detail').textContent=items.length?adMinutes(adTotal(items))+' · '+({sba:'questions',lessons:'topics',rapid:'blocks',crq:'parts'})[t]+' left':done?'Complete':'Outside plan';
+      b.onclick=()=>adTab(t);
+    });
+    const foot=root.querySelector('.sb-foot');
+    foot.innerHTML=`<button data-ad="list">Plan · ${n} done</button><button data-ad="setup">Edit time</button><button data-ad="off">Turn off</button>`;
+    adCounts();
+  }
+  function adList(filter='all'){
+    adTick();adRefresh();
+    const a=adState(),done=Object.values(a.done);
+    const qs=Object.entries(a.picks),correct=qs.filter(([id,v])=>DATA.qbank[id-1].answer===v).length;
+    const rows=adPlan.map((x,i)=>({x,i})).filter(({x})=>filter==='all'||filter===x.tab);
+    openModal(adHeading('Study plan')+`<div class="ad-list">
+      <div class="ad-line"><b data-ad-time></b>${adBtn('setup','Edit time')}</div>
+      <p>${done.length} step${done.length===1?'':'s'} done · ${correct}/${qs.length} correct this session · ${a.skip.length} skipped</p>
+      ${qs.length?`<p>${qs.filter(([id,v])=>DATA.qbank[id-1].answer!==v).map(([id])=>adBtn('review'+id,'Review Q'+id)).join(' ')}</p>`:''}
+      <div class="ad-presets">${['all',...adTabs].map(t=>adBtn('list-'+t,(adNames[t]||'All'),filter===t?'pri':'')).join('')}</div>
+      <p>${rows.length?adMinutes(adTotal(rows.map(r=>r.x)))+' estimated · Open steps stay available even if time runs out.':'No further steps in this selection.'}</p>
+      ${rows.map(({x,i})=>`<button class="ad-item" data-ad="go${i}"><span><small>${adNames[x.tab]} · Ch ${x.ch} · ${adLabel(x)}</small><b>${esc(x.title)}</b></span><strong>${adMinutes(x.cost)}</strong></button>`).join('')}
+      ${adBtn('all','Show all content')}</div>`);
+    $('modalSheet').scrollTop=0;adTick();
+  }
+  function adToolbar(){
+    const a=adState();let bar=$('adBar');
+    if(!a?.on){bar?.remove();return}
+    if(!bar){bar=document.createElement('div');bar.id='adBar';$('bodyShell').before(bar)}
+    bar.innerHTML=`<div><button data-ad="${a.all?'back':'list'}" class="ad-link">${a.all?'Back to plan':'Adaptive ▾'}</button>
+      <button data-ad="setup" title="Edit time"><span data-ad-time></span></button>
+      ${a.kind==='active'?adBtn('pause',a.paused?'Resume':'Pause'):''}
+      ${adBtn(a.all?'off':'all',a.all?'Turn off':'Show all')}</div>`;
+    adTick();
+  }
+  function adGo(x){
+    if(!x)return;
+    const a=adState();clearTimeout(autoNextTimer);
+    if(adMode()&&adNow())bookmark();
+    if(a.pins[x.tab]?.key!==x.key&&x.cost>adRemaining()){
+      closeModal();adTab('home');toast('Time changed. Plan updated.');return;
+    }
+    a.all=false;a.pins[x.tab]=x;a.current=x.key;
+    if(x.tab==='crq')a.started[x.key]=true;
+    ST.tab=x.tab;
+    closeModal();saveState();render(false);resume();
+  }
+  function adTab(t){
+    adTick();adRefresh();
+    const x=adState().pins[t]||adPlan.find(r=>r.tab===t);
+    if(x){adGo(x);return}
+    bookmark();ST.tab=t;saveState();render(false);resume();
+  }
+  function adAdvance(action){
+    const a=adState(),x=adNow();if(!x)return;
+    adTick();
+    const miss=x.q&&a.picks[x.q]!==DATA.qbank[x.q-1].answer;
+    const skip=action==='skip'&&!(x.q&&a.picks[x.q]);
+    if(skip){
+      a.skip.push(x.key);if(x.ids)a.rrSkip.push(...x.ids);
+      a.last=null;
+    }else{
+      const bad=action==='weak'||!!miss;
+      if(x.ids)x.ids.forEach(id=>ST.rrChecked[id]=true);
+      a.done[x.key]={tab:x.tab,ch:x.ch,bad};
+      a.weak[x.ch]=(a.weak[x.ch]||0)+(bad?9:x.q?-5:-2);
+      a.last={ch:x.ch,tab:x.tab,index:x.index,q:x.q,bad};
+      a.history.push(x.ch);
+    }
+    delete a.pins[x.tab];a.current='';
+    adRefresh();
+    if(adPlan.length&&adRemaining())adGo(adPlan[0]);
+    else{ST.tab='home';saveState();render(false);adList()}
+  }
+  function adBody(){
+    const a=adState(),root=$('viewRoot'),x=adNow();
+    if(!x){
+      root.innerHTML=`<div class="ad-work"><article class="sec-card"><h2>${adNames[ST.tab]}</h2><p>No more steps here fit the plan. Your full course is still available.</p><div class="ad-line">${adBtn('all','Show all')}${adBtn(adPlan.length?'next':'list',adPlan.length?'Next step →':'Session summary','pri')}</div></article></div>`;
+      return;
+    }
+    const heading=`<div class="ad-caption"><button data-ad="list-${x.tab}">${adNames[x.tab]} · Ch ${x.ch} ▾</button><span>${adMinutes(x.cost)} · ${esc(x.why)}</span></div>`;
+    const footer=`<div class="ad-actions">${x.q&&a.picks[x.q]?'':adBtn('skip','Skip')}${!x.q?adBtn('weak','Still unsure'):''}${x.q&&!a.picks[x.q]?'':adBtn('done',x.q?'Next step →':x.ids?'Mark reviewed →':'Got it →','pri')}</div>`;
+    let html='';
+    if(x.tab==='lessons'){
+      const l=getLesson(x.ch),[title,cue,trap]=adFocus[x.ch][x.index];
+      html=`<div class="lesson-inner ad-lesson"><article class="sec-card">
+        <h1 class="ch-title">${esc(title)}</h1><div class="sec-body">${linkGloss(esc(cue))}</div>
+        <div class="ad-trap"><b>Exam trap</b>${linkGloss(esc(trap))}</div>
+        <details><summary>Read full explanation</summary>${lessonSectionHTML(l.deep_sections[x.index])}</details>
+        <button class="ad-link" data-open-drw="${x.ch}">Ch ${x.ch} · Formulas &amp; recap ↗</button>
+      </article></div>`;
+    }else if(x.tab==='crq'){
+      const c=DATA.crqs.find(c=>c.id===x.c);
+      html=crqCardHTML({...c,points_total:0,subs:c.subs.filter(s=>s.label===x.part)},true);
+    }else if(x.tab==='sba'){
+      const q=DATA.qbank[x.q-1],trying=a.tries[x.q];
+      const state={...ST,qbShowAns:false,qbRetry:!!trying||(!a.picks[x.q]&&ST.qbRetry),ans:a.picks,elim:a.tries};
+      html=questionHTML(q,0,false,false,state,a.tries,true).qCardHTML;
+    }else{
+      const items=x.ids.map(id=>RR_ALL.find(it=>it.id===id));
+      html=`<div id="rrWrap" class="${ST.rrCover?'rr-covered':''}"><div class="ad-line"><h2>${esc(x.title)}</h2>${adBtn('cover',ST.rrCover?'Uncover':'Cover answers')}</div>
+        <section class="rr-sec"><div class="rr-list">${rapidRowsHTML(items)}</div></section></div>`;
+    }
+    root.innerHTML=`<div class="ad-work">${heading}${html}${footer}</div>`;
+    // Keep the short answer on top; never remove reasoning or scoring rubrics.
+    const fold=(parent,selector,label)=>{
+      const boxes=[...parent.querySelectorAll(selector)];if(!boxes.length)return;
+      const d=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent=label;d.append(summary,...boxes);parent.append(d);
+    };
+    const exp=root.querySelector('.exp-box');
+    if(exp&&exp.querySelector('.pearl'))fold(exp,'.exp-card:not(.pearl),.ref-line','Full explanation & sources');
+    root.querySelector('[data-crq-est-cur]')?.remove();
+    const sub=root.querySelector('.sub-body');
+    if(sub?.querySelector('.sub-golden'))fold(sub,':scope > div:first-child,.sub-rubric','Full answer & rubric');
+    root.querySelectorAll('.rr-why').forEach(el=>{
+      const d=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Why?';d.append(summary,...el.childNodes);el.append(d);
+    });
+    root.querySelectorAll('table').forEach(el=>{if(!el.closest('.tbl-wrap')){const wrap=document.createElement('div');wrap.className='tbl-wrap';el.before(wrap);wrap.append(el)}});
+  }
+
+
+  function adHandle(t){
+    const act=t.closest('[data-ad]')?.dataset.ad;
+    if(act){
+      const a=adState();
+      if(act==='setup')adSetup();
+      else if(act==='settings')openSettings();
+      else if(act==='active'||act==='end'){
+        $('adDuration').hidden=act==='end';$('adDeadline').hidden=act!=='end';adPreview();
+      }else if(/^m\d+$/.test(act)){$('adMin').value=act.slice(1);adPreview()}
+      else if(act==='start'||act==='adjust'){
+        const cfg=adNew();if(!cfg||ST.mock&&!ST.mock.done){adPreview();return true}
+        bookmark();clearTimeout(autoNextTimer);
+        if(a)try{localStorage.removeItem(adClockKey())}catch{}
+        if(act==='adjust'){
+          const keep=adNow()&&adNow().cost*1000<=cfg.ms?adNow():null;
+          Object.assign(cfg,{done:a.done,skip:a.skip,rrSkip:a.rrSkip,weak:a.weak,history:a.history,picks:a.picks,tries:a.tries,started:a.started,last:a.last,pins:keep?{[keep.tab]:keep}:{},current:keep?.key||''});
+        }
+        ST.adaptive=cfg;adWasActive=false;adLastPaint=-1;
+        if(act==='start'||!cfg.current)ST.tab='home';closeModal();saveState();render(false);resume();
+      }else if(act==='off'||act==='all'){
+        bookmark();adTick();
+        if(act==='off'){try{localStorage.removeItem(adClockKey())}catch{}delete ST.adaptive;adWasActive=false}
+        else a.all=true;
+        closeModal();saveState();render(false);resume();
+      }else if(act==='pause'){adTick();a.paused=!a.paused;saveState();adToolbar()}
+      else if(act==='back'){
+        if(ST.mock&&!ST.mock.done){toast('Finish the mock exam before returning to the plan.');return true}
+        bookmark();a.all=false;adRefresh();
+        const x=adPlan.find(r=>r.key===a.current);
+        if(x)adGo(x);else adTab('home');
+      }else if(act==='list'||act.startsWith('list-'))adList(act.slice(5)||'all');
+      else if(act==='next')adGo(adPlan[0]);
+      else if(/^go\d+$/.test(act))adGo(adPlan[+act.slice(2)]);
+      else if(/^review\d+$/.test(act)){
+        const q=DATA.qbank[Number(act.slice(6))-1];
+        openModal(adHeading('Review · Q'+q.id)+`<p>${esc(q.stem)}</p><p>Your answer · ${esc(q.options[a.picks[q.id]])}</p><p><b>Correct · ${esc(q.options[q.answer])}</b></p><p>${esc(q.why_solve||q.why)}</p>${adBtn('list','‹ Plan')}`);
+        $('modalSheet').scrollTop=0;
+      }else if(act==='cover'){ST.rrCover=!ST.rrCover;rrRevealed.clear();saveState();render(false)}
+      else if(['skip','done','weak'].includes(act))adAdvance(act);
+      return true;
+    }
+    if(!adMode())return false;
+    if(t.closest('.rr-why summary')&&(!ST.rrCover||t.closest('.revealed')))return true;
+    if(t.closest('[data-cmd-ch],[data-cmd-rr],[data-cmd-q],[data-cmd-crq],[data-cmd-hl],[data-hl-jump],#drawerFullBtn')){
+      bookmark();adState().all=true;saveState();render(false);return false;
+    }
+    const x=adNow(),a=adState();
+    if(!x?.q||!t.closest('.q-card'))return false;
+    const q=DATA.qbank[x.q-1],id=q.id,k=t.closest('[data-ans]')?.dataset.ans,strike=t.closest('[data-strike]')?.dataset.strike;
+    if(strike){
+      ST.struck[id] ||= {};ST.struck[id][strike]=!ST.struck[id][strike];
+      t.closest('.orow').classList.toggle('struck',ST.struck[id][strike]);saveState();return true;
+    }
+    if(k){
+      if(a.picks[id]&&!a.tries[id]){
+        const set=openOpts[id] ||= new Set();
+        if(set.has(k))set.delete(k);else set.add(k);
+        t.closest('.orow').classList.toggle('open',set.has(k));
+        $('toggleAllOexpBtn').textContent=Object.keys(q.options).every(o=>set.has(o))?'Collapse choices':'Expand choices';
+        return true;
+      }
+      if(!a.picks[id]){
+        a.picks[id]=k;
+        if(!ST.ans[id])ST.ans[id]=k;
+        if(k!==q.answer)ST.wrongEver[id]=(ST.wrongEver[id]||0)+1;
+        delete openOpts[id];
+      }
+      if(ST.qbRetry&&k!==q.answer){a.tries[id] ||= {};a.tries[id][k]=true}
+      else delete a.tries[id];
+    }else if(t.closest('#revealExpBtn'))delete a.tries[id];
+    else if(t.closest('#toggleAllOexpBtn')){
+      const keys=Object.keys(q.options);openOpts[id]=new Set(keys.every(o=>openOpts[id]?.has(o))?[]:keys);
+    }else if(t.closest('#toggleHintBtn'))ST.hints[id]=!ST.hints[id];
+    else if(t.closest('#saveQBtn'))ST.saved[id]=!ST.saved[id];
+    else if(t.closest('#copyQBtn')){
+      navigator.clipboard?.writeText(q.stem+'\n'+Object.keys(q.options).map(o=>o+'. '+q.options[o]).join('\n')).then(()=>toast('Copied question')).catch(()=>toast('Copy failed'));return true;
+    }else return false;
+    const y=$('viewRoot').scrollTop;saveState();render(false);$('viewRoot').scrollTop=y;
+    return true;
+  }
+  function adContext(){
+    const x=adNow();if(!x)return null;
+    const scope=x.q?'Q:'+x.q:x.c?'C:'+x.c:x.ids?'RR':'L:'+x.ch;
+    const root=document.querySelector('.ad-work .q-card,.ad-work .crq-card,.ad-work #rrWrap,.ad-work .lesson-inner');
+    return root?{scope,label:adLabel(x)+' · Ch '+x.ch,root}:null;
+  }
+  document.addEventListener('visibilitychange',adTick);
+  window.addEventListener('pagehide',()=>{adTick();adWasActive=false;adPersistTime()});
+  window.addEventListener('pageshow',adTick);
+  setInterval(adTick,1000);
+  if(adState()?.on&&adState().kind==='active'){
+    const ms=stored(adClockKey());
+    if(typeof ms==='number')adState().ms=Math.min(adState().ms,ms);
+  }
+  if(ST.mock&&!ST.mock.done&&adState()?.on)adState().all=true;
+
 
   render(true);
   startCountdownLoop();
