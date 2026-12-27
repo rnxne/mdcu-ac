@@ -402,8 +402,6 @@
   function buildAiMcqPrompt(q, userChoice) {
     if (!q) return '';
     const lines = [
-      'ช่วยอธิบายข้อสอบ EBM ข้อนี้ให้เข้าใจง่ายเหมือนสอนคนไม่มีพื้นฐานเลย (ใช้ภาษาคนธรรมดา ยกตัวอย่างให้เห็นภาพ) พร้อมบอกว่าทำไมคำตอบที่ถูกถึงถูก และช้อยส์ที่เหลือผิดตรงไหน ถ้าผมเลือกผิดช่วยชี้จุดหลงทางให้ด้วยครับ',
-      '',
       `[${[ `Q${q.id}`, q.code ? `รหัส ${q.code}` : '', q.ch ? `Ch ${q.ch}` : '', q.year || '' ].filter(Boolean).join(' · ')}]`,
       `โจทย์: ${q.stem || ''}`,
       '',
@@ -437,8 +435,6 @@
     if (!cur) return '';
     const subs = subLabel ? (cur.subs || []).filter(s => s.label === subLabel) : (cur.subs || []);
     const lines = [
-      'ช่วยอธิบายข้อสอบข้อเขียน (CRQ) วิชา EBM ข้อนี้ให้เข้าใจง่ายแบบคนไม่มีพื้นฐานเลย ว่าโจทย์ถามอะไร ควรมองตรงไหน คำตอบที่ได้คะแนนต้องเขียนยังไง และถ้าผมมีร่างคำตอบช่วยตรวจและแก้ให้ตรงเกณฑ์ให้หน่อยครับ',
-      '',
       `[${[cur.id, cur.year_tag || '', cur.ch ? `Ch ${cur.ch}` : '', cur.points_total ? `${cur.points_total} pts` : ''].filter(Boolean).join(' · ')}] ${cur.title || ''}`
     ];
     if (cur.stem) lines.push('', `โจทย์หลัก: ${cur.stem}`);
@@ -2069,8 +2065,7 @@
           </div>
           <div class="q-meta-r">
             <span class="q-idx">${focus?"":(idx+1)+" / "+currentPool.length+" · "}Q${q.id}</span>
-            <button type="button" class="btn sm ghost" id="copyQBtn" title="Copy question">Copy</button>
-            ${isMockActive ? '' : `<button type="button" class="btn sm ghost" id="copyAiQBtn" title="คัดลอกโจทย์และเฉลยพร้อมคำสั่งไปถาม AI">Copy for AI</button>`}
+            <button type="button" class="btn sm ghost" id="copyQBtn" title="${isMockActive ? 'Copy question' : 'Copy question and answer'}">Copy</button>
             ${isMockActive ? '' : `<button type="button" class="btn sm${ST.saved[q.id] ? ' pri' : ''}" id="saveQBtn">${ST.saved[q.id] ? '★ Saved' : '☆ Save'}</button>`}
           </div>
         </div>
@@ -2737,7 +2732,7 @@
           <div class="sub-head">
             <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
             <div class="sub-head-acts">
-              <button type="button" class="btn sm ghost" data-copy-ai-crq="${esc(cur.id)}" data-copy-ai-sub="${esc(s.label)}" title="คัดลอกข้อย่อยนี้และเฉลยพร้อมคำสั่งไปถาม AI">Copy for AI</button>
+              <button type="button" class="btn sm ghost" data-copy-ai-crq="${esc(cur.id)}" data-copy-ai-sub="${esc(s.label)}" title="Copy sub-question and answer">Copy</button>
               ${focus ? `<button type="button" class="btn sm" data-sp="flag-guide" aria-pressed="${saved}">${saved?'★ Saved':'☆ Save guide'}</button>` : `<button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>`}
             </div>
           </div>
@@ -2777,7 +2772,7 @@
             <span ${focus?"hidden":""} class="chip" data-crq-est-cur="${esc(cur.id)}">${curEstMins > 0 ? `Est. ${fmtDur(curEstMins)} left` : 'Done'}</span>
           </div>
           <div class="q-meta-r">
-            <button type="button" class="btn sm ghost" data-copy-ai-crq="${esc(cur.id)}" title="คัดลอกโจทย์ทั้งข้อและเฉลยพร้อมคำสั่งไปถาม AI">Copy for AI</button>
+            <button type="button" class="btn sm ghost" data-copy-ai-crq="${esc(cur.id)}" title="Copy CRQ and answers">Copy</button>
             <button type="button" class="btn sm" data-open-drw="${cur.ch}">Ch ${cur.ch} recap</button>
             ${focus ? '' : `${curHasProgress ? holdBtnHTML('crq-one:' + cur.id, 'Hold · Reset ' + cur.id, { cls: 'xs', holdText: 'Resetting…', title: 'Hold to clear drafts and revealed answers for ' + cur.id }) : ''}<button type="button" class="btn sm" id="crqToggleAllBtn" data-all-open="${allOpen ? '1' : '0'}">${allOpen ? 'Hide all' : 'Show all'}</button>`}
           </div>
@@ -4818,20 +4813,17 @@
       const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
       const q = currentPool[isMock ? ST.mock.idx : ST.qbIdx];
       if (q) {
-        const txt = `Q${q.id} (${q.code || ''}): ${q.stem}\n` + OPT_KEYS.filter(k => q.options[k] !== undefined).map(k => `${k}. ${q.options[k]}`).join('\n');
-        copyText(txt, 'Copied question');
+        const txt = isMock
+          ? `Q${q.id} (${q.code || ''}): ${q.stem}\n` + OPT_KEYS.filter(k => q.options[k] !== undefined).map(k => `${k}. ${q.options[k]}`).join('\n')
+          : buildAiMcqPrompt(q, ST.ans[q.id]);
+        copyText(txt, isMock ? 'Copied question' : 'Copied');
       }
-      return;
-    }
-    if (t.closest('#copyAiQBtn')) {
-      const q = currentPool[ST.qbIdx];
-      if (q) copyText(buildAiMcqPrompt(q, ST.ans[q.id]), 'Copied for AI');
       return;
     }
     const aiCrqBtn = t.closest('[data-copy-ai-crq]');
     if (aiCrqBtn) {
       const cur = DATA.crqs.find(c => c.id === aiCrqBtn.dataset.copyAiCrq);
-      if (cur) copyText(buildAiCrqPrompt(cur, aiCrqBtn.dataset.copyAiSub || ''), 'Copied CRQ for AI');
+      if (cur) copyText(buildAiCrqPrompt(cur, aiCrqBtn.dataset.copyAiSub || ''), 'Copied');
       return;
     }
     if (t.closest('#prevQBtn') || t.closest('#ftrPrevBtn')) { moveQ(-1); return; }
@@ -6806,10 +6798,7 @@
     } else if (t.closest('#toggleHintBtn')) { spAid(); x.showHint = !x.showHint; }
     else if (t.closest('#saveQBtn')) ST.saved[id] = !ST.saved[id];
     else if (t.closest('#copyQBtn')) {
-      copyText(q.stem + '\n' + Object.keys(q.options).map(o => o + '. ' + q.options[o]).join('\n'), 'Copied question');
-      return true;
-    } else if (t.closest('#copyAiQBtn')) {
-      copyText(buildAiMcqPrompt(q, a.picks[id] || ST.ans[id]), 'Copied for AI');
+      copyText(buildAiMcqPrompt(q, a.picks[id] || ST.ans[id]), 'Copied');
       return true;
     } else return false;
     const y = $('viewRoot').scrollTop; saveState(); render(false); $('viewRoot').scrollTop = y;
