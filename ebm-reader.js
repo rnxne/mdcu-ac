@@ -6783,8 +6783,9 @@
     const x = spNow(), a = spState();
     if (!x?.q || !t.closest('.q-card')) return false;
     const q = DATA.qbank[x.q - 1], id = q.id;
-    if(!spAtTip() && t.closest('#idkBtn,#revealExpBtn,[data-strike]'))return true;
-    if(!spAtTip() && !a.done[x.key]?.pick && t.closest('[data-ans]'))return true;
+    const lockedDone = !spAtTip() && !!a.done[x.key];
+    if (lockedDone && !a.tries[id] && t.closest('#idkBtn,#revealExpBtn,[data-strike]')) return true;
+    if (lockedDone && !a.done[x.key]?.pick && !a.tries[id] && t.closest('[data-ans]')) return true;
     if (a.done[x.key]?.pick && !spAtTip() && t.closest('[data-ans]')) {
       t.closest('.orow').classList.toggle('open'); return true;
     }
