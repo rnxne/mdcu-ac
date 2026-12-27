@@ -5061,20 +5061,25 @@
     const date=new Date(ending&&a.until>Date.now()?a.until:Date.now()+3600000);
     const local=d=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
     const mins=on&&!ending&&adRemaining()?Math.ceil(adRemaining()/60):60;
-    openModal(adHeading('Adaptive study')+`<div class="ad-form">
-      ${on?`<div class="ad-line"><span>Remaining · <b data-ad-time></b></span>${adBtn('off','Turn off')}</div>`:''}
-      <div class="seg"><button data-ad="active" aria-pressed="${!ending}">Study time</button><button data-ad="end" aria-pressed="${ending}">Finish by</button></div>
-      <div id="adDuration" ${ending?'hidden':''}><label>Available minutes<input id="adMin" type="number" inputmode="numeric" min="1" max="1440" value="${mins}"></label>
-        <div class="ad-presets">${[10,30,60,120,180].map(n=>adBtn('m'+n,n<60?n+'m':n/60+'h')).join('')}</div>
-        <p>Counts while a study tab is visible. Pauses on Home, in Settings and in the background. You can also pause manually.</p></div>
-      <div id="adDeadline" ${!ending?'hidden':''}><label>Finish by · device time<input type="datetime-local" id="adEnd" value="${local(date)}"></label>
-        <p>Includes breaks and time away. Choose a finish time before you need to leave.</p></div>
+    openModal(adHeading('Adaptive study')+`<form id="adForm" class="ad-form">
+      ${on?`<div class="ad-line ad-status"><span>Remaining · <b data-ad-time></b></span>${adBtn('off','Turn off')}</div>`:''}
+      <div class="seg"><button type="button" data-ad="active" aria-pressed="${!ending}">Study time</button><button type="button" data-ad="end" aria-pressed="${ending}">Finish by</button></div>
+      <div id="adDuration" ${ending?'hidden':''}><label>Available minutes<input id="adMin" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="1440" value="${mins}"></label>
+        <div class="ad-presets">${[10,30,60,120,180].map(n=>adBtn('m'+n,n<60?n+'m':n/60+'h')).join('')}</div></div>
+      <div id="adDeadline" ${!ending?'hidden':''}><label>Finish by · device time<input type="datetime-local" id="adEnd" enterkeyhint="go" value="${local(date)}"></label></div>
       <div id="adPreview" class="ad-preview" role="status"></div>
-      <p>Based on chapter weights, past questions and your first attempts. Estimates adjust after each step. Your full course stays available.</p>
-      <p>Plan and timer stay in this browser. A new session keeps course progress.</p>
-      <div class="ad-line">${adBtn('settings','‹ Settings')}${on?adBtn('adjust','Update time','pri'):''}${adBtn('start',on?'New plan':'Start adaptive study',on?'':'pri')}</div>
-    </div>`);
+      <div class="ad-submit-bar">
+        ${on?`<button type="submit" class="btn pri ad-go-btn" data-ad-go="adjust">Update time</button><button type="button" class="btn" data-ad="start">New plan</button>`:`<button type="submit" class="btn pri ad-go-btn" data-ad-go="start">Start adaptive study →</button>`}
+      </div>
+      <p class="ad-note">Ranks weak &amp; high-yield topics across Lessons, QBank, CRQ &amp; Rapid Review. Full course stays intact when off or via Show all.</p>
+      <div class="ad-line">${adBtn('settings','‹ Settings')}</div>
+    </form>`);
     $('modalSheet').scrollTop=0;
+    $('adForm').onsubmit=e=>{
+      e.preventDefault();
+      const go=document.querySelector('#adForm [data-ad-go]');
+      if(go&&!go.disabled)adApply(go.dataset.adGo);
+    };
     $('adMin').oninput=$('adMin').onchange=$('adEnd').oninput=$('adEnd').onchange=adPreview;adPreview();adTick();
   }
   function adNew(){
@@ -5087,14 +5092,35 @@
     return {on:true,kind,ms,until,id:Date.now(),all:false,paused:false,done:{},pins:{},started:{},skip:[],rrSkip:[],weak:{},history:[],picks:{},tries:{},current:'',last:null};
   }
   function adPreview(){
-    const a=adNew(),p=$('adPreview'),start=document.querySelector('[data-ad="start"]');
-    start.disabled=!a;
-    const adjust=document.querySelector('[data-ad=adjust]');if(adjust)adjust.disabled=!a||!!(ST.mock&&!ST.mock.done);
+    const a=adNew(),p=$('adPreview'),go=document.querySelector('#adForm [data-ad-go]'),start=document.querySelector('#adForm [data-ad="start"]');
+    const curMin=Math.round(Number($('adMin')?.value));
+    document.querySelectorAll('#adForm .ad-presets button').forEach(b=>b.classList.toggle('pri',Number(b.dataset.ad.slice(1))===curMin));
+    const blocked=!!(ST.mock&&!ST.mock.done);
+    if(go)go.disabled=!a||blocked;
+    if(start)start.disabled=!a||blocked;
     if(!a){p.textContent='Enter 1–1,440 minutes or a future time within 72 hours.';return}
     const rows=adBuild(a,Math.floor(a.ms/1000));
     const x=rows[0];
-    p.innerHTML=x?`<b>New plan · Ch ${x.ch} · ${esc(x.title)}</b><div>${adTabs.map(t=>rows.filter(r=>r.tab===t).length+' '+({lessons:'topics',sba:'MCQs',crq:'CRQ parts',rapid:'review blocks'})[t]).join(' · ')}</div>${adTotal(rows)<a.ms/1000-90?'<small>All available steps fit. Use the remaining time for review.</small>':''}`:'No pending steps fit. Try more time or browse the full course.';
-    if(ST.mock&&!ST.mock.done){start.disabled=true;p.textContent='Finish your current mock exam first. Its timer and answers will stay intact.'}
+    p.innerHTML=x?`<b>First up · Ch ${x.ch} · ${esc(x.title)}</b><div>${adTabs.map(t=>rows.filter(r=>r.tab===t).length+' '+({lessons:'topics',sba:'MCQs',crq:'CRQ parts',rapid:'review blocks'})[t]).join(' · ')}</div>${adTotal(rows)<a.ms/1000-90?'<small>All available steps fit. Use the remaining time for review.</small>':''}`:'No pending steps fit. Try more time or browse the full course.';
+    if(blocked){p.textContent='Finish your current mock exam first. Its timer and answers will stay intact.'}
+  }
+  function adApply(act){
+    const a=adState(),cfg=adNew();
+    if(!cfg||ST.mock&&!ST.mock.done){adPreview();return}
+    bookmark();clearTimeout(autoNextTimer);
+    if(a)try{localStorage.removeItem(adClockKey())}catch{}
+    if(act==='adjust'){
+      const keep=adNow()&&adNow().cost*1000<=cfg.ms?adNow():null;
+      Object.assign(cfg,{done:a.done,skip:a.skip,rrSkip:a.rrSkip,weak:a.weak,history:a.history,picks:a.picks,tries:a.tries,started:a.started,last:a.last,pins:keep?{[keep.tab]:keep}:{},current:keep?.key||''});
+    }
+    ST.adaptive=cfg;adWasActive=false;adLastPaint=-1;
+    adRefresh();
+    if(act==='start'||!cfg.current){
+      if(adPlan[0]){adGo(adPlan[0]);toast(act==='adjust'?'Adaptive time updated':'Adaptive study on · Ch '+adPlan[0].ch);}
+      else{ST.tab='home';closeModal();saveState();render(false);resume();toast('No pending steps fit this time limit');}
+    }else{
+      closeModal();saveState();render(false);resume();toast('Adaptive time updated');
+    }
   }
   function adHome(){
     if(!adMode()||ST.tab!=='home')return;
@@ -5241,21 +5267,7 @@
         adPreview();
       }else if(/^m\d+$/.test(act)){$('adMin').value=act.slice(1);adPreview()}
       else if(act==='start'||act==='adjust'){
-        const cfg=adNew();if(!cfg||ST.mock&&!ST.mock.done){adPreview();return true}
-        bookmark();clearTimeout(autoNextTimer);
-        if(a)try{localStorage.removeItem(adClockKey())}catch{}
-        if(act==='adjust'){
-          const keep=adNow()&&adNow().cost*1000<=cfg.ms?adNow():null;
-          Object.assign(cfg,{done:a.done,skip:a.skip,rrSkip:a.rrSkip,weak:a.weak,history:a.history,picks:a.picks,tries:a.tries,started:a.started,last:a.last,pins:keep?{[keep.tab]:keep}:{},current:keep?.key||''});
-        }
-        ST.adaptive=cfg;adWasActive=false;adLastPaint=-1;
-        adRefresh();
-        if(act==='start'||!cfg.current){
-          if(adPlan[0]){adGo(adPlan[0]);toast(act==='adjust'?'Adaptive time updated':'Adaptive study on · Ch '+adPlan[0].ch);}
-          else{ST.tab='home';closeModal();saveState();render(false);resume();toast('No pending steps fit this time limit');}
-        }else{
-          closeModal();saveState();render(false);resume();toast('Adaptive time updated');
-        }
+        adApply(act);
       }else if(act==='off'||act==='all'){
         bookmark();adTick();
         if(act==='off'){try{localStorage.removeItem(adClockKey())}catch{}delete ST.adaptive;adWasActive=false;toast('Adaptive study off · Full course restored');}
