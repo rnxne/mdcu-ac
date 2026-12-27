@@ -717,7 +717,6 @@
           ${row('rapid','Rapid Review',rrDone,RR_ALL.length,'Keywords · '+estTxt(tt.rrRem))}
         </div>
         <footer class="sb-foot">
-          ${spHomeFootBtn()}
           <button data-mode-link="saved">Saved <b>${count('saved')}</b></button>
           <button data-mode-link="wrong">Previously missed <b>${count('wrongEver')}</b></button>
           <button data-mode-link="mock">${!m?'Mock exam':(m.done?'Last mock · ':'Resume mock · ')+mockCount+'/'+m.ids.length+(m.done?' correct':' answered')}</button>
@@ -749,8 +748,8 @@
   }
 
   function switchTab(tab) {
-    if(spMode()){spTab(tab);return}
     clearTimeout(autoNextTimer);
+    if (tab !== 'sba' && spMode()) { bookmark(); spState().all = true; }
     if (tab !== 'sba') { retrying = {}; clearTimeout(setSummaryPrintTimer); }
     if (ST.tab === tab) return;
     bookmark(); ST.tab = tab;
@@ -761,14 +760,13 @@
     updateNavUI();
     hideGloss();
     hideHlPop();
-    if(spMode())spRefresh();
-    if (ST.tab === 'home') {renderHome(animate);spHome()}
-    else if(spMode())spBody();
+    if (spMode()) spRefresh();
+    if (ST.tab === 'home') renderHome(animate);
+    else if (spMode()) spBody();
     else if (ST.tab === 'lessons') renderLessons(animate);
     else if (ST.tab === 'sba') renderSba(animate);
     else if (ST.tab === 'crq') renderCrq(animate);
     else if (ST.tab === 'rapid') renderRapid(animate);
-    spToolbar();if(spMode())spCounts();
     attachPBlur($('viewRoot'));
     syncNavIndicator();
     formatMath($('viewRoot'));
@@ -4941,9 +4939,10 @@
   }
   const spNames = { sba: 'QBank', lessons: 'Recap', crq: 'CRQ', rapid: 'Rapid Review' };
   const spTabs = Object.keys(spNames);
-  const spMode = () => !!(ST.sprint?.on && !ST.sprint.all);
+  const spMode = () => ST.tab === 'sba' && !!(ST.sprint?.on && !ST.sprint.all);
   const spState = () => ST.sprint;
-  const spNow = () => spState()?.pins?.[ST.tab];
+  const spStepTab = () => ST.sprint?.stepTab || 'sba';
+  const spNow = () => spState()?.pins?.[spStepTab()];
   const spLabel = x => x.redrill ? ('Re-drill · Q' + x.q) : x.tab === 'sba' ? ('Q' + x.q) : x.tab === 'crq' ? (x.c + ' · ' + x.part) : x.tab === 'rapid' ? (x.ids.length + ' keywords') : 'Crash Recap';
   let spPlan = [];
 
@@ -5185,14 +5184,6 @@
     if (a.current) spPlan.sort((x, y) => Number(y.key === a.current) - Number(x.key === a.current));
   }
 
-  function spCounts() {
-    const map = [['navLesCount', 'lessons'], ['navSbaCount', 'sba'], ['navCrqCount', 'crq'], ['navRapidCount', 'rapid']];
-    for (const [id, t] of map) {
-      const el = $(id);
-      if (el) el.textContent = spPlan.filter(x => x.tab === t).length;
-    }
-  }
-
   // One decision and one common distractor per source section, in source order.
   const spFocus=[
     [
@@ -5289,12 +5280,6 @@
   ];
 
 
-  function spHomeFootBtn() {
-    const a = spState();
-    const n = a?.on ? Object.keys(a.done || {}).length : 0;
-    return `<button class="sb-sprint-btn" data-sp="start">⚡ ${a?.on ? 'Resume Exam Sprint' + (n ? ' (' + n + ')' : '') : 'Exam Sprint'}</button>`;
-  }
-
   function spQbHubCard() {
     const a = spState();
     const on = !!a?.on;
@@ -5333,7 +5318,7 @@
       if (target) { spGo(target); toast('Resumed Exam Sprint · Ch ' + target.ch); return; }
     }
     ST.sprint = {
-      on: true, id: Date.now(), all: false,
+      on: true, id: Date.now(), all: false, stepTab: 'sba',
       stepCount: 0, qStep: 0, qsSinceRedrill: 3, done: {}, pins: {}, started: {}, skip: [], rrSkip: [],
       weak: {}, recapAt: {}, redrill: [], history: [], picks: {}, tries: {},
       current: '', last: null, needRecapCh: null, drillCh: null
@@ -5343,32 +5328,9 @@
       spGo(spPlan[0]);
       toast((fresh ? 'Exam Sprint restarted' : 'Exam Sprint started') + ' · Ch ' + spPlan[0].ch);
     } else {
-      ST.tab = 'home'; closeModal(); saveState(); render(false); resume();
+      ST.tab = 'sba'; ST.qbView = 'hub'; closeModal(); saveState(); render(false); resume();
       toast('All items are already complete');
     }
-  }
-
-  function spHome() {
-    if (!spMode() || ST.tab !== 'home') return;
-    const root = $('viewRoot'), a = spState(), next = spPlan[0], n = Object.keys(a.done || {}).length;
-    const rd = (a.redrill || []).length;
-    const go = root.querySelector('[data-continue]');
-    if (!go) return;
-    go.innerHTML = `<span><small>${next ? (a.current ? 'Resume Sprint' : 'Next in Sprint') + ' · ' + spNames[next.tab] + ' · Ch ' + next.ch + (rd ? ' · ' + rd + ' in re-drill' : '') : 'Sprint summary'}</small><span class="sp-title">${next ? esc(next.why || next.title) : 'All queued items done'}</span></span><b aria-hidden="true">→</b>`;
-    go.onclick = () => next ? spGo(next) : spList();
-    root.querySelectorAll('[data-go]').forEach(b => {
-      const t = b.dataset.go, items = spPlan.filter(x => x.tab === t);
-      const done = Object.values(a.done || {}).filter(x => x.tab === t).length;
-      b.querySelector('.sb-count').textContent = done + ' / ' + (done + items.length);
-      b.querySelector('.sb-track i').style.width = (done * 100 / Math.max(1, done + items.length)) + '%';
-      b.querySelector('.sb-detail').textContent = items.length
-        ? items.length + ' ' + ({ sba: 'questions', lessons: 'recaps', rapid: 'bursts', crq: 'CRQ parts' })[t] + ' queued'
-        : (done ? 'Complete' : (t === 'lessons' ? 'Auto-recaps on misses' : 'All done'));
-      b.onclick = () => spTab(t);
-    });
-    const foot = root.querySelector('.sb-foot');
-    foot.innerHTML = `<button data-sp="list">Sprint · ${n} done${rd ? ' · ' + rd + ' re-drill' : ''}</button><button data-sp="reset">Reset</button><button data-sp="off">End Sprint</button>`;
-    spCounts();
   }
 
   function spList(filter = 'all') {
@@ -5399,18 +5361,6 @@
     $('modalSheet').scrollTop = 0;
   }
 
-  function spToolbar() {
-    const a = spState(); let bar = $('spBar');
-    if (!a?.on || a.all) { bar?.remove(); return; }
-    if (!bar) { bar = document.createElement('div'); bar.id = 'spBar'; $('bodyShell').before(bar); }
-    const doneCount = Object.keys(a.done || {}).length;
-    const rdCount = (a.redrill || []).length;
-    bar.innerHTML = `<div><button data-sp="list" class="sp-link">Exam Sprint ▾</button>
-          <button data-sp="list" class="sp-stat">${doneCount} done</button>
-          ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
-          ${spBtn('all', '‹ QBank', 'sp-exit-btn')}</div>`;
-  }
-
   function spGo(x) {
     if (!x) return;
     const a = spState(); clearTimeout(autoNextTimer);
@@ -5420,9 +5370,9 @@
       delete a.tries[x.q];
       delete openOpts[x.q];
     }
-    a.all = false; a.pins[x.tab] = x; a.current = x.key;
+    a.all = false; a.stepTab = x.tab; a.pins[x.tab] = x; a.current = x.key;
     if (x.tab === 'crq') a.started[x.key] = true;
-    ST.tab = x.tab;
+    ST.tab = 'sba';
     closeModal(); saveState(); render(false); resume();
   }
 
@@ -5503,13 +5453,21 @@
     delete a.pins[x.tab]; a.current = '';
     spRefresh();
     if (spPlan.length) spGo(spPlan[0]);
-    else { ST.tab = 'home'; saveState(); render(false); spList(); }
+    else { ST.tab = 'sba'; ST.qbView = 'hub'; saveState(); render(false); spList(); }
   }
 
   function spBody() {
     const a = spState(), root = $('viewRoot'), x = spNow();
+    const doneCount = Object.keys(a.done || {}).length;
+    const rdCount = (a.redrill || []).length;
+    const headRow = `<div class="sp-head-row">
+      <button type="button" class="hub-back-btn" data-sp="all">‹ QBank</button>
+      <button type="button" class="sp-link" data-sp="list">Exam Sprint ▾</button>
+      <button type="button" class="sp-stat" data-sp="list">${doneCount} done</button>
+      ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
+    </div>`;
     if (!x) {
-      root.innerHTML = `<div class="sp-work"><article class="sec-card"><h2>${spNames[ST.tab]}</h2><p>No more items queued here. Jump to the next step in your queue or head back to QBank.</p><div class="sp-line">${spBtn('all', '‹ QBank')}${spBtn(spPlan.length ? 'next' : 'list', spPlan.length ? 'Next in Sprint →' : 'Sprint summary', 'pri')}</div></article></div>`;
+      root.innerHTML = `<div class="sp-work">${headRow}<article class="sec-card"><h2>${spNames[spStepTab()]}</h2><p>No more items queued here. Jump to the next step in your queue or head back to QBank.</p><div class="sp-line">${spBtn('all', '‹ QBank')}${spBtn(spPlan.length ? 'next' : 'list', spPlan.length ? 'Next in Sprint →' : 'Sprint summary', 'pri')}</div></article></div>`;
       return;
     }
     const rdBadge = x.redrill ? `<span class="sp-rd-tag">↺ Re-drill · Missed earlier</span>` : '';
@@ -5573,7 +5531,7 @@
         <section class="rr-sec"><div class="rr-list">${rapidRowsHTML(items)}</div></section></div>`;
     }
 
-    root.innerHTML = `<div class="sp-work">${heading}${html}${footer}</div>`;
+    root.innerHTML = `<div class="sp-work">${headRow}${heading}${html}${footer}</div>`;
     // Keep MCQ & CRQ full explanations UNFOLDED so learning from explanations takes zero extra clicks.
     // For CRQ in Sprint mode, tuck only the slow typing box into an optional toggle so fast-cramming is effortless.
     root.querySelectorAll('.crq-write').forEach(box => {
@@ -5619,7 +5577,7 @@
         if (ST.mock && !ST.mock.done) { toast('Finish the mock exam before returning to Sprint.'); return true; }
         bookmark(); a.all = false; spRefresh();
         const x = spPlan.find(r => r.key === a.current) || spPlan[0];
-        if (x) spGo(x); else spTab('home');
+        if (x) spGo(x); else { ST.tab = 'sba'; ST.qbView = 'hub'; saveState(); render(false); }
       } else if (act === 'list' || act.startsWith('list-')) spList(act.slice(5) || 'all');
       else if (act === 'next') spGo(spPlan[0]);
       else if (/^go\d+$/.test(act)) spGo(spPlan[+act.slice(2)]);
