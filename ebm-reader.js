@@ -1021,8 +1021,11 @@
         <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="lesson-inner">
           <button type="button" class="mob-toc-bar" id="mobTocBtn">
-            <span>☰ Ch ${l.id} · ${esc(l.title)}</span>
-            <span class="chip accent">${ST.fastOnly ? `HY · ${doneCnt}/${scopeLessons.length}` : `${doneCnt}/${scopeLessons.length}`}</span>
+            <span class="mob-toc-title">☰ Ch ${l.id} · ${esc(l.title)}</span>
+            <span class="mob-toc-r">
+              <span class="chip accent">${ST.fastOnly ? `HY · ${doneCnt}/${scopeLessons.length}` : `${doneCnt}/${scopeLessons.length}`}</span>
+              <span class="mob-toc-chev" aria-hidden="true">▾</span>
+            </span>
           </button>
           ${buildLessonBodyHTML(l)}
         </div>
@@ -1765,7 +1768,7 @@
     const searchBar = isMockActive ? '' : `<div class="qb-toolbar-row">
       <div class="qb-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search: NNT, E-value, 77-5..." autocomplete="off">
+        <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search: NNT, 77-5..." autocomplete="off">
         ${ST.qbSearch ? `<button type="button" class="qb-search-clr" id="qbSearchClr" aria-label="Clear search">✕</button>` : ''}
       </div>
       <button type="button" class="btn sm qb-flt-btn${ST.mobFltOpen || fltActive ? ' on' : ''}" id="mobFltBtn" aria-expanded="${!!ST.mobFltOpen}">
@@ -2721,7 +2724,7 @@
         <div class="rr-ctrl-top">
           <div class="rr-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input type="search" id="rrSearchInput" placeholder="Filter buzzwords, tests, biases, formulas, or groups (e.g., lead-time, Cox, ICER, G14)..." value="${esc(ST.rrSearch || '')}" autocomplete="off">
+            <input type="search" id="rrSearchInput" placeholder="Search keywords, biases, formulas..." value="${esc(ST.rrSearch || '')}" autocomplete="off">
             ${ST.rrSearch ? `<button type="button" class="xbtn" id="rrSearchClr" aria-label="Clear filter">✕</button>` : ''}
           </div>
           <div class="rr-toggles">
@@ -2998,13 +3001,16 @@
   function positionGlossPop(el) {
     const pop = $('glossPop');
     if (!el || !pop) return;
+    const isMob = window.innerWidth <= 860;
+    const topMin = isMob ? 58 : 12;
+    const botRes = isMob ? (document.querySelector('#quizFtr:not(.hide)') ? 124 : 72) : 12;
     const r = el.getBoundingClientRect();
     const pr = pop.getBoundingClientRect();
     let left = r.left + r.width / 2 - pr.width / 2;
     left = Math.max(12, Math.min(window.innerWidth - pr.width - 12, left));
     let top = r.top - pr.height - 8;
-    if (top < 12) top = r.bottom + 8;
-    if (top + pr.height > window.innerHeight - 12) top = Math.max(12, window.innerHeight - pr.height - 12);
+    if (top < topMin) top = r.bottom + 8;
+    if (top + pr.height > window.innerHeight - botRes) top = Math.max(topMin, window.innerHeight - pr.height - botRes);
     pop.style.left = `${left}px`;
     pop.style.top = `${top}px`;
   }
