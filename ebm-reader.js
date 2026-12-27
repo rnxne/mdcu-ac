@@ -667,10 +667,9 @@
     const lesRem = lesList.filter(l => !ST.readChs[l.id]).reduce((s, l) => s + (l.mins || 0), 0);
     const qbRem = DATA.qbank.filter(q => !ST.ans[q.id]).length * 1.5;
     const crqRem = DATA.crqs.flatMap(c => c.subs.map(s => c.id + ':' + s.label)).filter(k => !ST.crqDrafts[k]?.trim()).length * 4;
-    const rrChecked = ST.rrChecked || {};
-    const rrRem = RR_ALL.filter(x => !rrChecked[x.id]).length * (10 / 60);
+    const rrRem = RR_ALL.length * (10 / 60);
     const rrScopeList = ST.rrHyOnly ? RR_ALL.filter(x => x.hy) : RR_ALL;
-    const rrScopeRem = rrScopeList.filter(x => !rrChecked[x.id]).length * (10 / 60);
+    const rrScopeRem = rrScopeList.length * (10 / 60);
     return { lesRem, qbRem, crqRem, rrRem, rrScopeRem, totalRem: lesRem + qbRem + crqRem };
   }
 
@@ -682,7 +681,7 @@
     const parts=crqs.flatMap(c=>c.subs.map(s=>c.id+':'+s.label));
     const written=parts.filter(k=>ST.crqDrafts[k]?.trim()).length;
     const full=crqs.filter(c=>c.subs.length&&c.subs.every(s=>ST.crqDrafts[c.id+':'+s.label]?.trim())).length;
-    const rrDone=RR_ALL.filter(x=>ST.rrChecked&&ST.rrChecked[x.id]).length;
+    const fmCnt=(RR_DATA.formulas_cutoffs||[]).reduce((s,b)=>s+(b.items||[]).length,0);
     const count=f=>qbank.filter(q=>ST[f][q.id]).length;
     const tt=tabTimes();
     const estTxt=m=>m>0?fmtDur(m)+' left':'Complete';
@@ -714,7 +713,10 @@
           ${row('lessons','Lessons',read,lessons.length,'Chapters read · '+estTxt(tt.lesRem))}
           ${row('sba','QBank',answered.length,qbank.length,(answered.length?Math.round(correct/answered.length*100)+'% accuracy · '+correct+' correct':'Questions answered')+' · '+estTxt(tt.qbRem))}
           ${row('crq','CRQ',written,parts.length,'Parts · '+full+'/'+crqs.length+' sets · '+estTxt(tt.crqRem))}
-          ${row('rapid','Rapid Review',rrDone,RR_ALL.length,'Keywords · '+estTxt(tt.rrRem))}
+          <button class="sb-row" data-go="rapid">
+            <div class="sb-row-top"><span>Rapid Review</span><span class="sb-count">${RR_ALL.length}<small> terms</small></span></div>
+            <span class="sb-track"><i style="width:100%;opacity:.28"></i></span>
+            <small class="sb-detail">${fmCnt} formulas · Quick scan ${fmtDur(tt.rrRem)}</small></button>
         </div>
         <footer class="sb-foot">
           <button data-mode-link="saved">Saved <b>${count('saved')}</b></button>
@@ -2692,34 +2694,9 @@
   /* ============================================================
      TAB 4: RAPID REVIEW (High-Yield Association Sheet)
      ============================================================ */
-  function updateRapidStatsDOM() {
-    const chk = ST.rrChecked || {};
-    const scopeList = ST.rrHyOnly ? RR_ALL.filter(x => x.hy) : RR_ALL;
-    const doneCnt = scopeList.filter(x => chk[x.id]).length;
-    const remMins = scopeList.filter(x => !chk[x.id]).length * (10 / 60);
-    document.querySelectorAll('[data-rr-prog]').forEach(el => {
-      el.textContent = `${doneCnt} / ${scopeList.length} checked`;
-    });
-    document.querySelectorAll('[data-rr-est]').forEach(el => {
-      el.innerHTML = `<span class="pdot"></span>${remMins > 0 ? `Est. ${fmtDur(remMins)} left` : 'All reviewed'}`;
-    });
-    document.querySelectorAll('[data-rr-sec]').forEach(secEl => {
-      const rows = secEl.querySelectorAll('.rr-row');
-      const done = secEl.querySelectorAll('.rr-row.checked').length;
-      const cntEl = secEl.querySelector('[data-rr-sec-cnt]');
-      if (cntEl) cntEl.textContent = `${done} / ${rows.length}`;
-      const btnEl = secEl.querySelector('[data-rr-sec-chk]');
-      if (btnEl) btnEl.textContent = done === rows.length ? 'Uncheck block' : 'Check block';
-    });
-  }
-
   function rapidRowsHTML(items){return items.map(it => {
-              const isChk = !!ST.rrChecked[it.id];
               const isRev = rrRevealed.has(it.id);
-              return `<div class="rr-row${isChk ? ' checked' : ''}${isRev ? ' revealed' : ''}" id="rr_${esc(it.id)}" data-rr-row="${esc(it.id)}">
-                <div class="rr-chk-cell">
-                  <button type="button" class="rr-chk" data-rr-chk="${esc(it.id)}" aria-label="Mark association reviewed" aria-pressed="${isChk}">✓</button>
-                </div>
+              return `<div class="rr-row${isRev ? ' revealed' : ''}" id="rr_${esc(it.id)}" data-rr-row="${esc(it.id)}">
                 <div class="rr-clue-cell">
                   <div class="rr-clue">${linkGloss(it.clue || '')}</div>
                   <div class="rr-clue-meta">
@@ -2742,7 +2719,6 @@
     const activeId = activeEl ? activeEl.id : '';
     const selStart = (activeId === 'rrSearchInput' && activeEl) ? activeEl.selectionStart : null;
 
-    ST.rrChecked = ST.rrChecked || {};
     const q = (ST.rrSearch || '').trim().toLowerCase();
     const fmBlocks = RR_DATA.formulas_cutoffs || [];
     const secs = RR_DATA.sections || [];
@@ -2750,7 +2726,6 @@
 
     const matchItem = it => {
       if (ST.rrHyOnly && !it.hy) return false;
-      if (ST.rrUnchecked && ST.rrChecked[it.id]) return false;
       if (!q) return true;
       const hay = `${it.clue || ''} ${it.ans || ''} ${it.why || ''} ch${it.ch}`.toLowerCase();
       return hay.includes(q);
@@ -2762,9 +2737,7 @@
     };
 
     const scopeList = ST.rrHyOnly ? RR_ALL.filter(x => x.hy) : RR_ALL;
-    const doneCnt = scopeList.filter(x => ST.rrChecked[x.id]).length;
-    const remMins = scopeList.filter(x => !ST.rrChecked[x.id]).length * (10 / 60);
-    const anyChecked = Object.keys(ST.rrChecked).some(k => ST.rrChecked[k]);
+    const scanMins = scopeList.length * (10 / 60);
 
     const catPills = [
       { id: 'all', label: `All (${scopeList.length})` },
@@ -2816,7 +2789,6 @@
         const items = (s.items || []).filter(matchItem);
         if (!items.length) return '';
         items.forEach(it => shownIds.push(it.id));
-        const secDone = items.filter(it => ST.rrChecked[it.id]).length;
         return `<section class="rr-sec" data-rr-sec="${esc(s.id)}">
           <div class="rr-sec-hdr">
             <div>
@@ -2824,12 +2796,10 @@
               ${s.sub ? `<div class="rr-sec-sub">${esc(s.sub)}</div>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:6px">
-              <span class="chip" data-rr-sec-cnt>${secDone} / ${items.length}</span>
-              <button type="button" class="btn sm" data-rr-sec-chk="${esc(s.id)}">${secDone === items.length ? 'Uncheck block' : 'Check block'}</button>
+              <span class="chip">${items.length} terms</span>
             </div>
           </div>
           <div class="rr-col-hdr">
-            <div>✓</div>
             <div>Exam Stem Clue · Trigger Keyword</div>
             <div>Instant Answer · Differentiator &amp; Trap</div>
           </div>
@@ -2843,7 +2813,7 @@
     const emptyHTML = (!fmHTML && !secsHTML)
       ? `<div class="sec-card" style="text-align:center;padding:32px 18px;color:var(--muted)">
           <div style="font-size:15px;font-weight:650;color:var(--ink);margin-bottom:6px">No matching Rapid Review items</div>
-          <div style="font-size:13px;margin-bottom:12px">Try clearing your search or turning off the Unchecked / High-yield filter.</div>
+          <div style="font-size:13px;margin-bottom:12px">Try clearing your search or turning off the High-yield filter.</div>
           <button type="button" class="btn sm pri" id="rrClearAllFltBtn">Reset Rapid Review filters</button>
         </div>`
       : '';
@@ -2857,9 +2827,8 @@
         </div>
         <div class="rr-head-r">
           ${examCountdownPillHTML()}
-          <span class="hero-pill" data-rr-est title="Estimated rapid-scan time remaining"><span class="pdot"></span>${remMins > 0 ? `Est. ${fmtDur(remMins)} left` : 'All reviewed'}</span>
-          <span class="chip accent" data-rr-prog>${doneCnt} / ${scopeList.length} checked</span>
-          ${anyChecked ? holdBtnHTML('rapid', 'Hold · Reset checks', { cls: 'sm', holdText: 'Resetting…', title: 'Hold to clear all Rapid Review checkmarks' }) : ''}
+          <span class="hero-pill" title="Estimated quick-scan time"><span class="pdot"></span>Quick scan ${fmtDur(scanMins)}</span>
+          <span class="chip accent">${scopeList.length} terms</span>
         </div>
       </div>
 
@@ -2874,7 +2843,6 @@
             <button type="button" class="btn sm${ST.rrCover ? ' pri' : ''}" id="rrCoverBtn" aria-pressed="${!!ST.rrCover}" title="Active recall: hide answers and tap any row to reveal (Shortcut: C)">${ST.rrCover ? 'Answers covered' : 'Cover answers'}</button>
             <button type="button" class="btn sm${ST.rrCover && rrRevealed.size ? '' : ' hide'}" id="rrRecoverBtn">Re-cover (${rrRevealed.size})</button>
             <button type="button" class="btn sm${ST.rrHyOnly ? ' pri' : ''}" id="rrHyBtn" aria-pressed="${!!ST.rrHyOnly}">${ST.rrHyOnly ? 'High-yield only' : 'All yields'}</button>
-            <button type="button" class="btn sm${ST.rrUnchecked ? ' pri' : ''}" id="rrUnchkBtn" aria-pressed="${!!ST.rrUnchecked}">Unchecked only</button>
           </div>
         </div>
         <div class="rr-cats">${catPills}</div>
@@ -3146,7 +3114,7 @@
     const curTs = document.documentElement.getAttribute('data-tsize') || '1';
     const curFn = document.documentElement.getAttribute('data-font') || 'sans';
     const rs = getResetStats();
-    const resetOrder = ['lessons', 'qbank', 'sprint', 'mock', 'saved_notes', 'crq', 'rapid', 'highlights'];
+    const resetOrder = ['lessons', 'qbank', 'sprint', 'mock', 'saved_notes', 'crq', 'highlights'];
     const resetRowsHTML = resetOrder.map(k => {
       const it = rs[k];
       return `<div class="reset-row${it.has ? '' : ' empty'}">
@@ -4889,50 +4857,10 @@
       return;
     }
     if (t.closest('#rrHyBtn')) { ST.rrHyOnly = !ST.rrHyOnly; saveState(); render(false); return; }
-    if (t.closest('#rrUnchkBtn')) { ST.rrUnchecked = !ST.rrUnchecked; saveState(); render(false); return; }
     if (t.closest('#rrSearchClr')) { ST.rrSearch = ''; saveState(); render(false); return; }
     if (t.closest('#rrClearAllFltBtn')) {
-      ST.rrCat = 'all'; ST.rrSearch = ''; ST.rrHyOnly = false; ST.rrUnchecked = false;
+      ST.rrCat = 'all'; ST.rrSearch = ''; ST.rrHyOnly = false;
       saveState(); render(false);
-      return;
-    }
-    if (t.closest('#rrResetChecksBtn')) {
-      ST.rrChecked = {};
-      saveState();
-      render(false);
-      toast('Rapid Review checkmarks cleared');
-      return;
-    }
-    const rrSecChk = t.closest('[data-rr-sec-chk]');
-    if (rrSecChk) {
-      const sid = rrSecChk.dataset.rrSecChk;
-      const sec = (RR_DATA.sections || []).find(s => s.id === sid);
-      if (sec) {
-        ST.rrChecked = ST.rrChecked || {};
-        const items = (sec.items || []).filter(it => !ST.rrHyOnly || it.hy);
-        const allDone = items.every(it => ST.rrChecked[it.id]);
-        items.forEach(it => { if (allDone) delete ST.rrChecked[it.id]; else ST.rrChecked[it.id] = true; });
-        saveState();
-        render(false);
-      }
-      return;
-    }
-    const rrChk = t.closest('[data-rr-chk]');
-    if (rrChk) {
-      const id = rrChk.dataset.rrChk;
-      ST.rrChecked = ST.rrChecked || {};
-      if (ST.rrChecked[id]) delete ST.rrChecked[id];
-      else ST.rrChecked[id] = true;
-      saveState();
-      if (ST.rrUnchecked && !spMode()) {
-        render(false);
-      } else {
-        const row = rrChk.closest('.rr-row');
-        const on = !!ST.rrChecked[id];
-        if (row) row.classList.toggle('checked', on);
-        rrChk.setAttribute('aria-pressed', String(on));
-        updateRapidStatsDOM();
-      }
       return;
     }
     const rrRev = t.closest('[data-rr-reveal]');
@@ -5756,7 +5684,8 @@
       }
 
       // High-yield Rapid Review formula/keyword bursts
-      const rr = RR_ALL.filter(it => +it.ch === ch && !ST.rrChecked[it.id] && !rrUsed.has(it.id) && !(a.rrSkip || []).includes(it.id))
+      const rrSeen = a.rrSeen || {};
+      const rr = RR_ALL.filter(it => +it.ch === ch && !rrSeen[it.id] && !rrUsed.has(it.id) && !(a.rrSkip || []).includes(it.id))
         .sort((x, y) => Number(y.hy) - Number(x.hy));
       for (let i = 0; i < rr.length; i += 5) {
         const ids = rr.slice(i, i + 5).map(it => it.id);
@@ -6204,7 +6133,7 @@
         if (!x.redrill) a.qStep++;
         a.qsSinceRedrill = x.redrill ? 0 : ((a.qsSinceRedrill ?? 3) + 1);
       }
-      if (x.ids) x.ids.forEach(id => ST.rrChecked[id] = true);
+      if (x.ids) { a.rrSeen = a.rrSeen || {}; x.ids.forEach(id => a.rrSeen[id] = true); }
       a.done[x.key] = { tab: x.tab, ch: x.ch, bad, revealed, pick, q:x.q, assisted: !!x.assisted, seen: !!x.seen, redrill: !!x.redrill };
       a.weak[x.ch] = (a.weak[x.ch] || 0) + (bad ? 12 : x.q ? -4 : x.c ? 0 : -2);
       a.last = { ch: x.ch, tab: x.tab, q: x.q, c:x.c, part:x.part, bad, revealed, redrill: !!x.redrill };
@@ -6320,7 +6249,7 @@
         ? (missedOrRev ? 'Recap & Re-drill →' : 'Next ›')
         : x.tab === 'lessons'
           ? 'Continue mix ›'
-          : x.ids ? 'Mark reviewed →' : 'Next ›';
+          : 'Next ›';
     const showNextBtn = !atTip || !x.q || answeredQ;
     const footer = `<div class="sp-actions">
       <button type="button" class="btn sm" data-sp="prev"${canPrev ? '' : ' disabled'}>‹ Prev</button>
