@@ -151,6 +151,7 @@
   if (!(ST.mock && !ST.mock.done && ST.qbMode==='mock' && ST.tab==='sba')) ST.tab='home';
   let mockTick = null;
   let shuffledOrder = null;
+  let unansSession = null;
   let currentPool = [];
   let drawerChId = null;
   let openOpts = {};      // qid -> Set of manually toggled choice keys when solved
@@ -1143,7 +1144,15 @@
     if (ST.qbCh !== 'all') list = list.filter(q => q.ch === Number(ST.qbCh));
 
     // Option switches
-    if (ST.qbUnans) list = list.filter(q => !ST.ans[q.id]);
+    if (ST.qbUnans) {
+      const ukey = JSON.stringify([ST.qbCat, ST.qbMode, rawQ, ST.qbSource, yf, yt, ST.qbYield, ST.qbCh, ST.qbWrongOnly]);
+      if (!unansSession || unansSession.key !== ukey) {
+        unansSession = { key: ukey, ids: new Set(list.filter(q => !ST.ans[q.id]).map(q => q.id)) };
+      }
+      list = list.filter(q => unansSession.ids.has(q.id));
+    } else {
+      unansSession = null;
+    }
     if (ST.qbWrongOnly) list = list.filter(q => ST.wrongEver[q.id]);
 
     // Shuffle
@@ -2245,6 +2254,7 @@
     ST.qbShuffle = false;
     ST.qbIdx = 0;
     shuffledOrder = null;
+    unansSession = null;
     saveState();
     render(false);
   }
@@ -3395,7 +3405,7 @@
       if (k === 'qbRetry' && ST[k]) ST.qbShowAns = false;
       if (k === 'qbRetry' && !ST[k]) retrying = {};
       if (k === 'qbShowAns' && ST[k]) { ST.qbRetry = false; retrying = {}; }
-      if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { clearSetSummary(); ST.qbIdx = 0; shuffledOrder = null; }
+      if (k === 'qbShuffle' || k === 'qbUnans' || k === 'qbWrongOnly') { clearSetSummary(); ST.qbIdx = 0; shuffledOrder = null; unansSession = null; }
       saveState();
       render(false);
       return;
@@ -3801,6 +3811,8 @@
       hb.classList.remove('holding');
       undoBackup = JSON.parse(JSON.stringify(ST));
       ST = defaultState();
+      shuffledOrder = null;
+      unansSession = null;
       saveState();
       const box = $('resetHoldBox');
       if (box) box.classList.add('undoing');
