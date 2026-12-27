@@ -5112,9 +5112,18 @@
       return null;
     };
     if (spMode()) {
+      const k = e.key.toUpperCase();
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && k === 'F' && !document.querySelector('.lightbox.open,#cmdScrim.open')) {
+        if ($('modalScrim').classList.contains('open')) {
+          if (modalKind === 'sp-formulas') { closeModal(); e.preventDefault(); }
+        } else {
+          spFormulasModal('formulas');
+          e.preventDefault();
+        }
+        return;
+      }
       const overlayOpen = !!document.querySelector('.modal-scrim.open,.lightbox.open,#cmdScrim.open');
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !overlayOpen) {
-        const k = e.key.toUpperCase();
         const x = spNow();
         if (k === 'R' && x && x.ch != null) {
           if ($('drawerScrim').classList.contains('open')) closeDrawer();
@@ -5279,7 +5288,7 @@
     spEnsureTrail(a);
     return a.cursor >= a.trail.length - 1;
   };
-  const spLabel = x => x.redrill ? ('Re-drill · Q' + x.q) : x.tab === 'sba' ? ('Q' + x.q) : x.tab === 'crq' ? (x.c + ' · ' + x.part) : x.tab === 'rapid' ? (x.ids.length + ' keywords') : 'Crash Recap';
+  const spLabel = x => x.redrill ? (x.q ? 'Re-drill · Q' + x.q : 'Re-drill · ' + x.c + ' · ' + x.part) : x.tab === 'sba' ? ('Q' + x.q) : x.tab === 'crq' ? (x.c + ' · ' + x.part) : x.tab === 'rapid' ? (x.ids.length + ' keywords') : 'Crash Recap';
   let spPlan = [];
 
   const spQuestions = DATA.qbank.map(q => (q.stem + ' ' + (q.pearl || '') + ' ' + (q.why_basis || '')).toLowerCase());
@@ -5327,6 +5336,7 @@
     const pinned = Object.values(a.pins || {}).sort((x, y) => Number(y.key === a.current) - Number(x.key === a.current));
     const rrUsed = new Set(pinned.flatMap(x => x.ids || []));
     const pinnedQids = new Set(pinned.filter(x => x.q).map(x => x.q));
+    const pinnedCrqs = new Set(pinned.filter(x => x.tab === 'crq' && x.c && x.part).map(x => x.c + ':' + x.part));
     const picked = pinned.slice();
     const nByTab = {}, nByCh = {}, nByKind = {};
     function count(x) {
@@ -5341,7 +5351,8 @@
     const qNow = a.qStep ?? Object.keys(a.picks || {}).length;
     const recent = (a.history || []).slice(-6);
     const redrillList = a.redrill || [];
-    const redrillMap = new Map(redrillList.map(r => [r.q, r]));
+    const redrillMap = new Map(redrillList.filter(r => r.q).map(r => [r.q, r]));
+    const redrillCrqMap = new Map(redrillList.filter(r => r.crqKey).map(r => [r.crqKey, r]));
 
     // 1. Targeted Chapter Crash Recap right after a miss / reveal / shaky flag
     if (a.needRecapCh != null) {
@@ -5366,15 +5377,35 @@
       }
     }
 
-    // 2. Spaced Re-drill items (only enter active queue once spaced by ~10 new questions so recall is genuine)
+    // 2. Spaced Re-drill items (MCQs + CRQs — only enter active queue once spaced by ~10 new questions so recall is genuine)
     for (const rd of redrillList) {
+      const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
+      const due = qNow >= dueQ;
+      if (rd.crqKey) {
+        if (pinnedCrqs.has(rd.crqKey)) continue;
+        const c = DATA.crqs.find(cr => cr.id === rd.c);
+        if (!c) continue;
+        const key = 'RDC:' + rd.crqKey + 'x' + (rd.misses || 1);
+        if (used.has(key)) continue;
+        const item = {
+          tab: 'crq', key, ch: c.ch, c: c.id, part: rd.part,
+          title: c.title,
+          redrill: true,
+          dueNow: due,
+          dueQ,
+          misses: rd.misses || 1,
+          why: due ? ('Re-drill CRQ · Marked shaky earlier (test recall)') : ('Re-drill CRQ in ' + Math.max(1, dueQ - qNow) + ' Qs'),
+          rank: 258 + Math.min(30, Math.max(0, qNow - dueQ) * 5) + (rd.misses || 1) * 8
+        };
+        if (due) rows.push(item);
+        else deferredRedrills.push(item);
+        continue;
+      }
       if (pinnedQids.has(rd.q)) continue;
       const q = DATA.qbank[rd.q - 1];
       if (!q) continue;
       const key = 'RD' + rd.q + 'x' + (rd.misses || 1);
       if (used.has(key)) continue;
-      const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
-      const due = qNow >= dueQ;
       const l = getLesson(q.ch);
       const item = {
         tab: 'sba', key, ch: q.ch, q: q.id,
@@ -5437,6 +5468,7 @@
         const isPredC = c.source_type === 'extra_pred';
         c.subs.forEach((s, i) => {
           const k = c.id + ':' + s.label;
+          if (pinnedCrqs.has(k) || redrillCrqMap.has(k)) return;
           if (!a.started?.[k] && ST.crqDrafts[k]?.trim()) return;
           const extra = (isPredC ? 36 : isPastC ? 34 : 18) - i * 2 + (a.started?.[k] ? 10 : 0);
           add('crq', k, extra, {
@@ -5696,6 +5728,10 @@
           const l = getLesson(rd.ch);
           const dueQ = rd.dueQ ?? ((rd.dueAt || 0) + 7);
           const wait = Math.max(0, dueQ - qNow);
+          if (rd.crqKey) {
+            const c = DATA.crqs.find(cr => cr.id === rd.c);
+            return { x: { tab: 'crq', key: 'RDC:' + rd.crqKey + 'x' + (rd.misses || 1), ch: rd.ch, c: rd.c, part: rd.part, title: c?.title || l.title, redrill: true, wait, misses: rd.misses || 1, why: 'Re-drill CRQ · Shaky ' + (rd.misses || 1) + '×' }, rdCrq: rd.crqKey };
+          }
           return { x: { tab: 'sba', key: 'RD' + rd.q + 'x' + (rd.misses || 1), ch: rd.ch, q: rd.q, title: l.title, redrill: true, wait, misses: rd.misses || 1, why: 'Re-drill · Missed ' + (rd.misses || 1) + '×' }, rdQ: rd.q };
         })
       : spPlan.map((x, i) => ({ x, i })).filter(({ x }) => filter === 'all' || filter === x.tab);
@@ -5707,9 +5743,43 @@
       <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${spBtn('shuffle', '↻ Shuffle mix')}${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
       <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : filter === 'lessons' ? 'Crash Recaps trigger automatically right after a missed or revealed question (or pick any chapter from the sidebar).' : 'No further steps in this filter.')}</p>
-      ${shown.map(({ x, i, rdQ }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
+      ${shown.map(({ x, i, rdQ, rdCrq }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : rdCrq ? 'rdc:' + esc(rdCrq) : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
       <div class="sp-line" style="margin-top:14px">${spBtn('all', '‹ QBank')}${spBtn('close', 'Keep drilling', 'pri')}</div>
     </div>`);
+    $('modalSheet').scrollTop = 0;
+  }
+
+  function spFormulasModal(mode = 'formulas') {
+    const curCh = spNow()?.ch ?? spState()?.last?.ch ?? null;
+    const groups = (RR_DATA.formulas_cutoffs || []).slice();
+    const isMatch = g => curCh != null && (Number(g.ch) === Number(curCh) || (Number(g.ch) === 7 && Number(curCh) === 9) || (Number(g.ch) === 4 && [1, 3, 4, 11].includes(Number(curCh))));
+    groups.sort((u, v) => Number(isMatch(v)) - Number(isMatch(u)));
+    const fws = DATA.frameworks || [];
+    const body = mode === 'crq'
+      ? fws.map(fw => `<div class="sp-fm-grp"><div class="sp-fm-gh"><b>${esc(fw.title)}</b><span class="chip">${esc(fw.when_use || '')}</span></div>
+          <ol class="sp-fm-ol">${(fw.steps || []).map(st => `<li>${linkGloss(esc(st))}</li>`).join('')}</ol>
+          ${fw.golden_template ? `<div class="sp-fm-tpl"><b>Golden template:</b> ${linkGloss(esc(fw.golden_template))}</div>` : ''}
+        </div>`).join('')
+      : groups.map(g => {
+          const cur = isMatch(g);
+          return `<div class="sp-fm-grp${cur ? ' cur' : ''}">
+            <div class="sp-fm-gh"><b>${esc(g.group)}</b>${cur ? '<span class="chip accent">Current chapter</span>' : `<span class="chip">Ch ${g.ch}</span>`}</div>
+            <div class="sp-fm-list">${(g.items || []).map(it => `<div class="sp-fm-row">
+              <div class="sp-fm-top"><strong>${esc(it.name)}</strong><code>${esc(it.eq)}</code></div>
+              <div class="sp-fm-cue">${linkGloss(esc(it.cue || ''))}</div>
+            </div>`).join('')}</div>
+          </div>`;
+        }).join('');
+    modalKind = 'sp-formulas';
+    openModal(spHeading('Quick Formulas & CRQ Templates (Key: F)') + `<div class="sp-list sp-fm-modal">
+      <div class="sp-presets" style="margin:0 0 12px">
+        ${spBtn('fm:formulas', '36 Formulas & Cutoffs', mode === 'formulas' ? 'pri' : '')}
+        ${spBtn('fm:crq', '6 CRQ Answer Templates', mode === 'crq' ? 'pri' : '')}
+      </div>
+      ${body}
+      <div class="sp-line" style="margin-top:14px"><span class="sp-why">Press F or Esc to close back to your question</span>${spBtn('close', 'Back to question', 'pri')}</div>
+    </div>`);
+    formatMath($('modalSheet'));
     $('modalSheet').scrollTop = 0;
   }
 
@@ -5722,6 +5792,9 @@
       delete a.picks[x.q];
       delete a.tries[x.q];
       delete openOpts[x.q];
+    }
+    if (x.redrill && x.tab === 'crq' && x.c && x.part && !opts.reviewing) {
+      ST.crqOpen[x.c + ':' + x.part] = false;
     }
     a.all = false; a.stepTab = x.tab; a.pins = { [x.tab]: x }; a.current = x.key;
     if (x.tab === 'crq') a.started[x.key] = true;
@@ -5789,6 +5862,19 @@
     }
   }
 
+  function spQueueRedrillCrq(a, cId, part, ch) {
+    a.redrill = a.redrill || [];
+    const crqKey = cId + ':' + part;
+    const qNow = a.qStep ?? Object.keys(a.picks || {}).length;
+    const cur = a.redrill.find(r => r.crqKey === crqKey);
+    if (cur) {
+      cur.misses = (cur.misses || 1) + 1;
+      cur.dueQ = qNow + 8;
+    } else {
+      a.redrill.push({ crqKey, c: cId, part, ch, dueQ: qNow + 10, misses: 1 });
+    }
+  }
+
   function spAdvance(action) {
     const a = spState(), x = spNow(); if (!x) return;
     a.stepCount = (a.stepCount || 0) + 1;
@@ -5833,9 +5919,17 @@
         if (typeof x.focusIdx === 'number') a.recapFocus[x.ch] = x.focusIdx;
         if (a.needRecapCh === x.ch) a.needRecapCh = null;
         a.drillCh = x.ch; // Follow recap immediately with a drill question from this chapter!
-      } else if (x.tab === 'crq' && bad) {
-        a.needRecapCh = x.ch;
-        a.drillCh = x.ch;
+      } else if (x.tab === 'crq') {
+        const ck = x.c + ':' + x.part;
+        if (bad) {
+          spQueueRedrillCrq(a, x.c, x.part, x.ch);
+          a.needRecapCh = x.ch;
+          a.drillCh = x.ch;
+        } else {
+          const before = (a.redrill || []).length;
+          a.redrill = (a.redrill || []).filter(r => r.crqKey !== ck);
+          if (a.redrill.length < before) toast('Locked in! Cleared CRQ from re-drill');
+        }
       }
     }
 
@@ -5888,7 +5982,8 @@
       <div class="sp-type-pills" role="navigation" aria-label="Sprint mix">
         ${[['sba', 'MCQ'], ['lessons', 'Recap'], ['crq', 'CRQ'], ['rapid', 'Rapid']].map(([tb, lb]) => `<button type="button" class="sp-tpill${x?.tab === tb ? ' on' : ''}" data-sp="jump-tab:${tb}" title="Switch to next ${lb} in Sprint">${lb}</button>`).join('')}
       </div>
-      <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress & re-drill queue)">↻ Mix</button>
+      <button type="button" class="sp-shuf-btn" data-sp="fm:formulas" title="Open 36 Formulas &amp; 6 CRQ Templates (Key: F)">ƒ Formulas</button>
+      <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress &amp; re-drill queue)">↻ Mix</button>
       <button type="button" class="sp-stat" data-sp="list">${cursor + 1}/${Math.max(totalSteps, 1)}${pctNum !== null ? ' · ' + pctNum + '%' : ''}</button>
       ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
     </div>`;
@@ -5927,7 +6022,7 @@
       ${atTip && x.q && !answeredQ ? spBtn('skip', 'Skip') : ''}
       ${atTip && x.q && answeredQ && !missedOrRev ? spBtn('weak', 'Shaky · Recap') : ''}
       ${atTip && !x.q ? spBtn('weak', 'Still shaky') : ''}
-      <span class="sp-keys-hint">${x.q ? 'Keys: 1–5 / A–E · 0 reveal · R recap · ←/→ nav' : 'Keys: ←/→ nav · 0 reveal · R recap'}</span>
+      <span class="sp-keys-hint">${x.q ? 'Keys: 1–5 / A–E · 0 reveal · F formulas · R recap · ←/→ nav' : 'Keys: ←/→ nav · 0 reveal · F formulas · R recap'}</span>
       ${showNextBtn ? spBtn(nextAct, nextLabel, 'pri') : ''}
     </div>`;
 
@@ -6045,6 +6140,34 @@
       return `<button type="button" class="agbtn${cls}" data-sp="${act}" title="Step ${n + 1} · ${spNames[it.tab]} · Ch ${it.ch} · ${spLabel(it)}">${badge}</button>`;
     }).join('');
 
+    // Pass Radar: 6 Core High-Yield Chapters (~70% of EBM exam: Ch 2, 6, 7, 8, 9, 14) + survival milestones
+    const coreChs = [2, 6, 7, 8, 9, 14];
+    let coreTouched = 0;
+    const coreChipsHTML = coreChs.map(ch => {
+      const qs = DATA.qbank.filter(q => q.ch === ch);
+      let tot = 0, ok = 0;
+      for (const q of qs) {
+        const v = a.picks?.[q.id] || ST.ans[q.id];
+        if (v) { tot++; if (v !== '?' && v === q.answer) ok++; }
+      }
+      const hasDoneOther = Object.values(a.done || {}).some(d => d.ch === ch);
+      const touched = tot > 0 || hasDoneOther;
+      if (touched) coreTouched++;
+      const acc = tot ? Math.round((ok / tot) * 100) : null;
+      const cls = !touched ? '' : (acc !== null && acc < 60) ? ' low' : ((tot >= 2 && acc >= 60) || (tot >= 1 && ok >= 1 && hasDoneOther)) ? ' ok' : ' seen';
+      const l = getLesson(ch);
+      return `<button type="button" class="sp-core-chip${cls}" data-sp="recap-ch:${ch}" title="Ch ${ch} · ${esc(l.title)}${tot ? ` (${ok}/${tot} correct)` : ' (not started)'} — click for Crash Recap">Ch ${ch}</button>`;
+    }).join('');
+    const allMcqDone = new Set([...Object.keys(a.picks || {}), ...Object.keys(ST.ans || {}).filter(k => ST.ans[k])]).size;
+    const allCrqDone = Math.max(crqDone, Object.keys(ST.crqOpen || {}).filter(k => ST.crqOpen[k]).length);
+    const passPct = Math.min(100, Math.round((coreTouched / coreChs.length) * 40 + (Math.min(allMcqDone, 60) / 60) * 35 + (Math.min(allCrqDone, 12) / 12) * 25));
+    const passRadarHTML = `<div class="sp-radar">
+      <div class="sp-radar-top"><span>Pass readiness</span><b class="${passPct >= 80 ? 'ok' : ''}">${passPct >= 80 ? 'Pass zone ✓' : passPct + '%'}</b></div>
+      <div class="sp-radar-bar"><i style="width:${passPct}%" class="${passPct >= 80 ? 'ok' : ''}"></i></div>
+      <div class="sp-core-row" aria-label="6 core exam chapters">${coreChipsHTML}</div>
+      <div class="sp-radar-sub">Core Chs ${coreTouched}/6 · MCQs ${Math.min(allMcqDone, 60)}/60 · CRQs ${Math.min(allCrqDone, 12)}/12</div>
+    </div>`;
+
     const sideColHTML = `<aside class="qb-side-col" aria-label="Exam Sprint score and sheet">
       <div class="side-card">
         <div class="sbs-top">
@@ -6062,6 +6185,7 @@
           <div class="sbs-row"><span>Done</span><b>${doneCount} · ${crqDone} CRQ · ${recapDone} Recap · ${rapidDone} Rapid</b></div>
           <div class="sbs-row"><span>Re-drill queue</span><b style="color:${rdCount ? 'var(--warn)' : 'var(--muted)'}">${rdCount}</b></div>
         </div>
+        ${passRadarHTML}
         ${recHTML || guideHTML}
       </div>
 
@@ -6161,6 +6285,8 @@
             why: 'Priority Crash Recap · Ch ' + ch
           });
         }
+      } else if (act.startsWith('fm:')) {
+        spFormulasModal(act.slice(3) || 'formulas');
       } else if (act.startsWith('full-ch:')) {
         const ch = Number(act.slice(8));
         bookmark();
@@ -6197,6 +6323,13 @@
           const l = getLesson(q.ch);
           const rd = (a.redrill || []).find(r => r.q === qid);
           spGo({ tab: 'sba', key: 'RD' + qid + 'x' + (rd?.misses || 1), ch: q.ch, q: qid, title: l.title, redrill: true, misses: rd?.misses || 1, why: 'Re-drill · Missed earlier' });
+        }
+      } else if (act.startsWith('rdc:')) {
+        const ck = act.slice(4);
+        const rd = (a.redrill || []).find(r => r.crqKey === ck);
+        const c = rd && DATA.crqs.find(cr => cr.id === rd.c);
+        if (rd && c) {
+          spGo({ tab: 'crq', key: 'RDC:' + ck + 'x' + (rd.misses || 1), ch: c.ch, c: c.id, part: rd.part, title: c.title, redrill: true, misses: rd.misses || 1, why: 'Re-drill CRQ · Marked shaky earlier' });
         }
       } else if (act === 'cover') { ST.rrCover = !ST.rrCover; rrRevealed.clear(); saveState(); render(false); }
       else if (['skip', 'done', 'weak'].includes(act)) spAdvance(act);
