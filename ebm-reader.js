@@ -5237,12 +5237,12 @@
         clearTimeout(autoNextTimer);
         if(spMode()){
           const item=spNow();
-          if(item?.q && spAtTip() && spState().tries[item.q] && spState().picks[item.q]){
+          if(!spState().peek && item?.q && spAtTip() && spState().tries[item.q] && spState().picks[item.q]){
             delete spState().tries[item.q];
             spAdvance('done');
             return;
           }
-          document.querySelector('.sp-actions [data-sp="next-step"],.sp-actions [data-sp="done"]')?.click();
+          document.querySelector('.sp-actions [data-sp="next-step"],.sp-actions [data-sp="done"],.sp-actions [data-sp="peek-next"]')?.click();
         }else if(ST.qbView==='active' && !setSummaryOpen){
           const mock=ST.qbMode==='mock';
           const q=currentPool[mock?ST.mock?.idx:ST.qbIdx];
@@ -5306,12 +5306,12 @@
             : k === '0' ? ($('idkBtn') || $('revealExpBtn'))
             : k === 'H' ? $('toggleHintBtn')
             : k === 'S' ? $('saveQBtn')
-            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"]')
+            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"], .sp-actions [data-sp="peek-next"]')
             : null;
           if (b) { e.preventDefault(); b.click(); }
         } else if (x) {
           const b = k === '0' ? document.querySelector('.sp-work .guide-full>summary')
-            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"]')
+            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"], .sp-actions [data-sp="peek-next"]')
             : null;
           if (b) {
             e.preventDefault(); b.click();
@@ -5450,7 +5450,7 @@
     if(clockItem || !document.querySelector('.qb-locked'))return;
     if(spMode()){
       const x=spNow();
-      if(!x || !spAtTip() || ST.sprint.done[x.key])return;
+      if(!x || !spAtTip() || ST.sprint.done[x.key] || ST.sprint.peek)return;
       clockItem={owner:ST,mode:'sprint',key:x.key,session:ST.sprint.id,ms:0};
     }else{
       const q=currentPool[ST.qbIdx];
@@ -6228,7 +6228,7 @@
         toast('Re-drill is still waiting. Continue the mix.'); return;
       }
     }
-    if (x.redrill && x.q && !opts.reviewing && a.current !== x.key) {
+    if (x.redrill && x.q && !opts.reviewing && !a.peek && a.current !== x.key) {
       x.showHint=false; x.crossed={};
       delete a.picks[x.q];
       delete a.tries[x.q];
@@ -6390,9 +6390,11 @@
     // Preview what comes right after current step
     const nextPlanned = !atTip
       ? trail[cursor + 1]
-      : (x?.q && a.picks[x.q] && !a.tries[x.q] && (a.picks[x.q] === '?' || a.picks[x.q] !== DATA.qbank[x.q - 1].answer))
-        ? { tab: 'lessons', ch: x.ch, key: 'PREVIEW-RC', title: 'Crash Recap · Ch ' + x.ch }
-        : spPlan.find(it=>it.key!==x?.key && !a.done[it.key]) || null;
+      : a.peek
+        ? (upcoming[0] || null)
+        : (x?.q && a.picks[x.q] && !a.tries[x.q] && (a.picks[x.q] === '?' || a.picks[x.q] !== DATA.qbank[x.q - 1].answer))
+          ? { tab: 'lessons', ch: x.ch, key: 'PREVIEW-RC', title: 'Crash Recap · Ch ' + x.ch }
+          : spPlan.find(it=>it.key!==x?.key && !a.done[it.key]) || null;
     const nextPreviewTxt = nextPlanned
       ? (nextPlanned.tab === 'lessons' ? ('Crash Recap · Ch ' + nextPlanned.ch) : nextPlanned.tab === 'crq' ? ('CRQ ' + nextPlanned.part) : nextPlanned.tab === 'rapid' ? ('Rapid Review · Ch ' + nextPlanned.ch) : (nextPlanned.redrill ? ('Re-drill Q' + nextPlanned.q) : ('Q' + nextPlanned.q + ' · Ch ' + nextPlanned.ch)))
       : '';
@@ -6402,6 +6404,7 @@
       <button type="button" class="hub-back-btn" data-sp="all">‹ QBank</button>
       <button type="button" class="sp-link" data-sp="list">Exam Sprint ▾</button>
       <span class="sp-auto"><b>Auto mix</b> MCQ · CRQ · Rapid <span>+ Recap on misses</span></span>
+      <button type="button" class="sp-shuf-btn${a.peek ? ' on' : ''}" data-sp="peek" aria-pressed="${!!a.peek}" title="View answers quickly without affecting stats, history, or re-drill">Show answers</button>
       <button type="button" class="sp-shuf-btn" data-sp="fm:formulas" title="Open 36 Formulas &amp; 6 CRQ Templates (Key: F)">ƒ Formulas</button>
       <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress &amp; re-drill queue)">↻ Shuffle</button>
       <button type="button" class="sp-stat" data-sp="list" title="${forecast.rate}"><span class="queue-eta">${forecast.label}</span> · ${cursor + 1}/${Math.max(totalSteps, 1)}${pctNum !== null ? ' · ' + pctNum + '%' : ''}</button>
@@ -6422,7 +6425,8 @@
         <span class="sp-kind-tag ${tabBadgeCls}">${spNames[x.tab]}</span>
         <button type="button" data-sp="list-${x.tab}">Ch ${x.ch} · ${spLabel(x)} ▾</button>
         ${rdBadge}
-        <span class="sp-why">${x.c?'Guided answer · Read once':x.redrill?'Recall before checking':esc(x.why || x.title)}</span>
+        ${a.peek ? '<span class="sp-peek-tag">Preview · No stats</span>' : ''}
+        <span class="sp-why">${a.peek && x.q ? 'Answers visible · Not recorded' : x.c ? 'Guided answer · Read once' : x.redrill ? 'Recall before checking' : esc(x.why || x.title)}</span>
       </div>
       ${nextPreviewTxt ? `<span class="sp-upnext">Up next: <b>${esc(nextPreviewTxt)}</b></span>` : ''}
     </div>`;
@@ -6431,21 +6435,21 @@
     const shownPick = oldPick || a.picks[x.q];
     const answeredQ = !!(x.q && shownPick && (oldPick || !a.tries[x.q]));
     const missedOrRev = answeredQ && (shownPick === '?' || shownPick !== DATA.qbank[x.q - 1].answer);
-    const nextAct = !atTip ? 'next-step' : 'done';
-    const nextLabel = !atTip
+    const nextAct = !atTip ? 'next-step' : (a.peek ? 'peek-next' : 'done');
+    const nextLabel = !atTip || a.peek
       ? 'Next ›'
       : x.q
         ? (missedOrRev ? 'Recap & Re-drill →' : 'Next ›')
         : x.tab === 'lessons'
           ? 'Continue mix ›'
           : 'Next ›';
-    const showNextBtn = !atTip || !x.q || answeredQ;
+    const showNextBtn = !atTip || a.peek || !x.q || answeredQ;
     const footer = `<div class="sp-actions">
       <button type="button" class="btn sm" data-sp="prev"${canPrev ? '' : ' disabled'}>‹ Prev</button>
-      ${atTip && x.q && !answeredQ ? spBtn('skip', 'Skip') : ''}
-      ${atTip && x.q && answeredQ && !missedOrRev ? spBtn('weak', 'Shaky · Recap') : ''}
+      ${!a.peek && atTip && x.q && !answeredQ ? spBtn('skip', 'Skip') : ''}
+      ${!a.peek && atTip && x.q && answeredQ && !missedOrRev ? spBtn('weak', 'Shaky · Recap') : ''}
 
-      <span class="sp-keys-hint">${x.q ? '1–5 answer · Shift + 1–5 strike · 0 reveal · Space next · ← prev' : x.c ? 'Space next · ← prev · 0 details · F formulas' : 'Space continue · ← prev · F formulas · R recap'}</span>
+      <span class="sp-keys-hint">${a.peek ? 'Preview only · Space next · ← prev · F formulas' : x.q ? '1–5 answer · Shift + 1–5 strike · 0 reveal · Space next · ← prev' : x.c ? 'Space next · ← prev · 0 details · F formulas' : 'Space continue · ← prev · F formulas · R recap'}</span>
       ${showNextBtn ? spBtn(nextAct, nextLabel, 'pri') : ''}
     </div>`;
 
@@ -6490,14 +6494,14 @@
         ...ST,
         hints: { [x.q]: !!x.showHint },
         struck: { [x.q]: x.crossed || {} },
-        qbShowAns: false,
-        qbRetry: !!trying || (!shownPick && ST.qbRetry),
+        qbShowAns: !!a.peek,
+        qbRetry: a.peek ? false : (!!trying || (!shownPick && ST.qbRetry)),
         ans: { [x.q]: shownPick },
         revealed: shownPick === '?' ? { [x.q]: true } : {},
         elim: a.tries
       };
       html = questionHTML(q, cursor, false, false, state, a.tries, true).qCardHTML;
-      if (answeredQ && atTip) {
+      if (!a.peek && answeredQ && atTip) {
         if (missedOrRev) {
           html += `<div class="sp-banner"><span><b>Queued for re-drill</b> · Q${q.id} can return after 20 min and 10 new questions. Quick fix next.</span><button type="button" class="btn sm" data-open-drw="${q.ch}">Peek Ch ${q.ch} Recap</button></div>`;
         } else if (x.assisted) {
@@ -6682,6 +6686,20 @@
       }
       else if (act === 'prev') spMoveTrail(-1);
       else if (act === 'next-step') spMoveTrail(1);
+      else if (act === 'peek') {
+        a.peek = !a.peek;
+        if (a.peek) clockItem = null;
+        saveState();
+        render(false);
+        toast(a.peek ? 'Show answers ON · No stats or history affected' : 'Show answers OFF · Back to normal drill');
+      } else if (act === 'peek-next') {
+        if (!spAtTip()) { spMoveTrail(1); }
+        else {
+          const next = spPlan.find(it => !(a.trail || []).some(tr => tr.key === it.key));
+          if (next) { spGo(next); const vr = $('viewRoot'); if (vr) vr.scrollTop = 0; }
+          else toast('No more items in this queue');
+        }
+      }
       else if (act === 'hint') {
         const curX = spNow();
         if (curX?.q) { spAid(); curX.showHint = !curX.showHint; saveState(); render(false); }
@@ -6783,6 +6801,29 @@
     const x = spNow(), a = spState();
     if (!x?.q || !t.closest('.q-card')) return false;
     const q = DATA.qbank[x.q - 1], id = q.id;
+    if (a.peek) {
+      const pk = t.closest('[data-ans]')?.dataset.ans;
+      if (pk) {
+        const set = openOpts[id] ||= new Set();
+        if (set.has(pk)) set.delete(pk); else set.add(pk);
+        t.closest('.orow').classList.toggle('open', set.has(pk));
+        const btn = $('toggleAllOexpBtn');
+        if (btn) btn.textContent = Object.keys(q.options).every(o => set.has(o)) ? 'Collapse choices' : 'Expand choices';
+        return true;
+      }
+      if (t.closest('#toggleAllOexpBtn')) {
+        const keys = Object.keys(q.options);
+        openOpts[id] = new Set(keys.every(o => openOpts[id]?.has(o)) ? [] : keys);
+      } else if (t.closest('#saveQBtn')) ST.saved[id] = !ST.saved[id];
+      else if (t.closest('#copyQBtn')) {
+        copyText(buildAiMcqPrompt(q, a.picks[id] || ST.ans[id]), 'Copied');
+        return true;
+      } else if (t.closest('#idkBtn,#revealExpBtn,[data-strike],#toggleHintBtn')) {
+        return true;
+      } else return false;
+      const y = $('viewRoot').scrollTop; saveState(); render(false); $('viewRoot').scrollTop = y;
+      return true;
+    }
     const lockedDone = !spAtTip() && !!a.done[x.key];
     if (lockedDone && !a.tries[id] && t.closest('#idkBtn,#revealExpBtn,[data-strike]')) return true;
     if (lockedDone && !a.done[x.key]?.pick && !a.tries[id] && t.closest('[data-ans]')) return true;
