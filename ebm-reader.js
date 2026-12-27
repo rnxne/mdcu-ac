@@ -114,7 +114,12 @@
       rrUnchecked: false,
       rrSearch: '',
       rrFmClosed: false,
-      rrChecked: {}
+      rrChecked: {},
+      // Text highlights
+      highlights: {},       // scope -> [{ id, scope, label, color, text, prefix, suffix, occ, at }]
+      hlPen: false,         // quick highlighter pen (auto-highlight on desktop select)
+      hlColor: 'yellow',    // yellow | green | blue | pink
+      hlVisible: true
     };
   }
 
@@ -557,6 +562,7 @@
     const ftr = $('quizFtr');
     const showFtr = ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
     ftr.classList.toggle('hide', !showFtr);
+    document.body.classList.toggle('has-quiz-ftr', showFtr);
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
     if ($('navSbaCount')) $('navSbaCount').textContent = DATA.qbank.length;
     if ($('navCrqCount')) $('navCrqCount').textContent = DATA.crqs.length;
@@ -751,6 +757,7 @@
   function render(animate) {
     updateNavUI();
     hideGloss();
+    hideHlPop();
     if (ST.tab === 'home') renderHome(animate);
     else if (ST.tab === 'lessons') renderLessons(animate);
     else if (ST.tab === 'sba') renderSba(animate);
@@ -758,6 +765,7 @@
     else if (ST.tab === 'rapid') renderRapid(animate);
     attachPBlur($('viewRoot'));
     syncNavIndicator();
+    applyHighlights();
   }
 
   /* ============================================================
@@ -2822,7 +2830,8 @@
         <div class="row"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>Previous / next question</span></div>
         <div class="row"><span class="kk"><kbd>H</kbd> <kbd>S</kbd></span><span>Toggle hint / save question</span></div>
         <div class="row"><span class="kk"><kbd>C</kbd></span><span>Cover / reveal answers in Rapid Review</span></div>
-        <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog or image</span></div>
+        <div class="row"><span class="kk"><kbd>M</kbd></span><span>Toggle quick highlighter pen</span></div>
+        <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog, popover, or image</span></div>
       </div>
       <div class="set-sub">Reset Progress</div>
       <div class="hold-box" id="resetHoldBox">
@@ -2948,6 +2957,13 @@
         if (hay.includes(q)) {
           out.push(`<button type="button" class="cmd-row" data-cmd-rr="${esc(it.id)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(it.ans)}</div><div class="cmd-row-s">${esc(plainClue.slice(0, 82))}</div></div><span class="chip accent">Rapid</span></button>`);
           if (++rrHits >= 8) break;
+        }
+      }
+      let hlHits = 0;
+      for (const item of allHighlightsFlat()) {
+        if (`${item.text} ${item.label || ''}`.toLowerCase().includes(q)) {
+          out.push(`<button type="button" class="cmd-row" data-cmd-hl="${esc(item.id)}" data-cmd-hl-scope="${esc(item.scope)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(item.text.slice(0, 80))}</div><div class="cmd-row-s">${esc(item.label || item.scope)}</div></div><span class="chip">Highlight</span></button>`);
+          if (++hlHits >= 6) break;
         }
       }
     }
@@ -3084,6 +3100,603 @@
   }
 
   /* ============================================================
+     TEXT HIGHLIGHTER SYSTEM (Persistent across Lessons, QBank, CRQ, Rapid Review)
+     ============================================================ */
+  const HL_COLORS = [
+    { id: 'yellow', label: 'Yellow' },
+    { id: 'green',  label: 'Green' },
+    { id: 'blue',   label: 'Blue' },
+    { id: 'pink',   label: 'Pink' }
+  ];
+  const HL_SKIP_SEL = 'script,style,button,input,textarea,select,svg,kbd,.hl-skip,.ch-actions,.ch-foot-cta,.mob-toc-bar,.q-meta,.q-desk-nav,.crq-write,.rr-chk-cell,.rr-clue-meta,.rr-mask-pill,.rr-toolbar,.rr-head,.rr-sec-hdr,.rr-col-hdr,.rr-fm-hdr,.grp-filter,.exp-card-head,.sub-head .btn';
+  let hlModalScope = 'page'; // page | all
+  let hlModalColor = 'all';  // all | yellow | green | blue | pink
+  let hlClearArm = '';       // '' | 'page' | 'all'
+  let hlSavedRange = null;
+  let hlEditTarget = null;   // { scope, id, el, gid }
+  let hlSelTimer = null;
+  let hlPointerDown = false;
+  let hlPendingAuto = false;
+  let hlLastPointerType = 'mouse';
+
+  function ensureHlStore() {
+    if (!ST.highlights || typeof ST.highlights !== 'object' || Array.isArray(ST.highlights)) ST.highlights = {};
+    if (!HL_COLORS.some(c => c.id === ST.hlColor)) ST.hlColor = 'yellow';
+    if (typeof ST.hlVisible !== 'boolean') ST.hlVisible = true;
+    return ST.highlights;
+  }
+
+  function allHighlightsFlat() {
+    const store = ensureHlStore();
+    const out = [];
+    Object.keys(store).forEach(sc => {
+      const arr = store[sc];
+      if (!Array.isArray(arr)) return;
+      arr.forEach(it => { if (it && it.id && it.text) out.push(it); });
+    });
+    out.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return out;
+  }
+
+  function getHighlightContext() {
+    if (ST.tab === 'lessons') {
+      const root = document.querySelector('#lessonPane .lesson-inner');
+      if (!root) return null;
+      const l = getLesson(ST.ch);
+      return { scope: 'L:' + l.id, label: `Ch ${l.id} · ${l.title}`, root };
+    }
+    if (ST.tab === 'sba') {
+      if (ST.qbView !== 'active' || setSummaryOpen || ST.qbMode === 'progress') return null;
+      if (ST.qbMode === 'mock' && (!ST.mock || ST.mock.done)) return null;
+      const root = document.querySelector('.q-card');
+      const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
+      const q = currentPool[isMock ? ST.mock.idx : ST.qbIdx];
+      if (!root || !q) return null;
+      return { scope: 'Q:' + q.id, label: `Q${q.id}${q.code ? ' (' + q.code + ')' : ''} · Ch ${q.ch}`, root };
+    }
+    if (ST.tab === 'crq') {
+      if (ST.crqView !== 'active') return null;
+      if (ST.crqScope === 'fw') {
+        const root = document.querySelector('.crq-wrap');
+        return root ? { scope: 'C:fw', label: 'CRQ Frameworks', root } : null;
+      }
+      const root = document.querySelector('.crq-card');
+      const cur = DATA.crqs.find(c => c.id === ST.crqId);
+      return (root && cur) ? { scope: 'C:' + cur.id, label: `${cur.id} · ${cur.title}`, root } : null;
+    }
+    if (ST.tab === 'rapid') {
+      const root = $('rrWrap');
+      return root ? { scope: 'RR', label: 'Rapid Review', root } : null;
+    }
+    return null;
+  }
+
+  function updateHlHeaderUI() {
+    ensureHlStore();
+    document.body.classList.toggle('hl-hidden', ST.hlVisible === false);
+    const total = allHighlightsFlat().length;
+    const badge = $('hlBadge');
+    const dot = $('hlPenDot');
+    const btn = $('hlBtn');
+    if (badge) {
+      badge.textContent = String(total);
+      badge.classList.toggle('hide', total === 0);
+    }
+    if (dot) {
+      dot.dataset.c = ST.hlColor || 'yellow';
+      dot.classList.toggle('hide', !ST.hlPen);
+    }
+    if (btn) {
+      btn.classList.toggle('pen-on', !!ST.hlPen);
+      btn.setAttribute('aria-pressed', String(!!ST.hlPen));
+    }
+  }
+
+  function collectHighlightableNodes(root) {
+    const nodes = [];
+    const parts = [];
+    let offset = 0;
+    const isRrCovered = root.id === 'rrWrap' && root.classList.contains('rr-covered');
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        if (p.closest(HL_SKIP_SEL)) return NodeFilter.FILTER_REJECT;
+        if (isRrCovered && p.closest('.rr-row:not(.revealed) .rr-ans-cell')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let n;
+    while ((n = walker.nextNode())) {
+      const len = n.nodeValue.length;
+      if (!len) continue;
+      nodes.push({ node: n, start: offset, end: offset + len });
+      parts.push(n.nodeValue);
+      offset += len;
+    }
+    return { nodes, fullText: parts.join('') };
+  }
+
+  function unwrapHighlights(root) {
+    const marks = root.querySelectorAll('mark.hl-mk');
+    if (!marks.length) return;
+    const parents = new Set();
+    marks.forEach(mk => {
+      const p = mk.parentNode;
+      if (!p) return;
+      parents.add(p);
+      while (mk.firstChild) p.insertBefore(mk.firstChild, mk);
+      p.removeChild(mk);
+    });
+    parents.forEach(p => { try { p.normalize(); } catch (_) {} });
+  }
+
+  function locateHighlightSpan(fullText, item) {
+    const needle = item.text;
+    if (!needle) return null;
+    const hits = [];
+    let from = 0;
+    while (true) {
+      const idx = fullText.indexOf(needle, from);
+      if (idx === -1) break;
+      hits.push(idx);
+      from = idx + 1;
+    }
+    if (!hits.length) return null;
+    if (hits.length === 1) return { start: hits[0], end: hits[0] + needle.length };
+    const pre = item.prefix || '';
+    const suf = item.suffix || '';
+    let bestIdx = hits[0];
+    let bestScore = -1;
+    hits.forEach((pos, occ) => {
+      let score = 0;
+      const before = fullText.slice(Math.max(0, pos - pre.length), pos);
+      for (let i = 1; i <= Math.min(before.length, pre.length); i++) {
+        if (before[before.length - i] === pre[pre.length - i]) score += 2;
+        else break;
+      }
+      const after = fullText.slice(pos + needle.length, pos + needle.length + suf.length);
+      for (let i = 0; i < Math.min(after.length, suf.length); i++) {
+        if (after[i] === suf[i]) score += 2;
+        else break;
+      }
+      if (occ === item.occ) score += 1;
+      if (score > bestScore) { bestScore = score; bestIdx = pos; }
+    });
+    return { start: bestIdx, end: bestIdx + needle.length };
+  }
+
+  function applyHighlights() {
+    updateHlHeaderUI();
+    const ctx = getHighlightContext();
+    if (!ctx || !ctx.root) return;
+    unwrapHighlights(ctx.root);
+    const store = ensureHlStore();
+    const items = store[ctx.scope];
+    if (!Array.isArray(items) || !items.length) return;
+
+    const { nodes, fullText } = collectHighlightableNodes(ctx.root);
+    if (!nodes.length) return;
+
+    // Resolve spans, newer highlights take precedence over older overlapping segments
+    const located = [];
+    items.forEach(it => {
+      const sp = locateHighlightSpan(fullText, it);
+      if (sp && sp.end > sp.start) located.push({ start: sp.start, end: sp.end, item: it });
+    });
+    if (!located.length) return;
+    located.sort((a, b) => (a.item.at || 0) - (b.item.at || 0));
+
+    let segs = [];
+    located.forEach(cur => {
+      const next = [];
+      segs.forEach(ex => {
+        if (ex.end <= cur.start || ex.start >= cur.end) {
+          next.push(ex);
+        } else {
+          if (ex.start < cur.start) next.push({ start: ex.start, end: cur.start, item: ex.item });
+          if (ex.end > cur.end) next.push({ start: cur.end, end: ex.end, item: ex.item });
+        }
+      });
+      next.push(cur);
+      segs = next;
+    });
+    segs.sort((a, b) => a.start - b.start);
+
+    // Map segments onto individual text nodes and wrap from back to front
+    const ops = [];
+    let si = 0;
+    for (let ni = 0; ni < nodes.length && si < segs.length; ni++) {
+      const nd = nodes[ni];
+      while (si < segs.length && segs[si].end <= nd.start) si++;
+      let k = si;
+      while (k < segs.length && segs[k].start < nd.end) {
+        const s = Math.max(nd.start, segs[k].start) - nd.start;
+        const e = Math.min(nd.end, segs[k].end) - nd.start;
+        if (e > s) ops.push({ node: nd.node, start: s, end: e, item: segs[k].item });
+        if (segs[k].end <= nd.end) k++;
+        else break;
+      }
+    }
+
+    for (let i = ops.length - 1; i >= 0; i--) {
+      const op = ops[i];
+      const node = op.node;
+      if (!node.parentNode) continue;
+      const val = node.nodeValue;
+      if (op.start < 0 || op.end > val.length || op.end <= op.start) continue;
+      let target = node;
+      if (op.end < val.length) target.splitText(op.end);
+      if (op.start > 0) target = target.splitText(op.start);
+      const mk = document.createElement('mark');
+      mk.className = 'hl-mk';
+      mk.dataset.hlId = op.item.id;
+      mk.dataset.hlScope = op.item.scope;
+      mk.dataset.hlColor = op.item.color || 'yellow';
+      target.parentNode.insertBefore(mk, target);
+      mk.appendChild(target);
+    }
+  }
+
+  function getSelectionOffsetsInRoot(range, root) {
+    const { nodes, fullText } = collectHighlightableNodes(root);
+    let selStart = -1;
+    let selEnd = -1;
+    for (const item of nodes) {
+      const len = item.node.nodeValue.length;
+      if (!len) continue;
+      let s = 0, e = len;
+      if (item.node === range.startContainer) {
+        s = range.startOffset;
+      } else {
+        try { if (range.comparePoint(item.node, 0) < 0) continue; } catch (_) { continue; }
+      }
+      if (item.node === range.endContainer) {
+        e = range.endOffset;
+      } else {
+        try { if (range.comparePoint(item.node, len) > 0) continue; } catch (_) { continue; }
+      }
+      if (e <= s) continue;
+      if (selStart === -1) selStart = item.start + s;
+      selEnd = item.start + e;
+    }
+    if (selStart < 0 || selEnd <= selStart) return null;
+    // Trim leading/trailing whitespace so highlights look crisp
+    while (selStart < selEnd && /\s/.test(fullText[selStart])) selStart++;
+    while (selEnd > selStart && /\s/.test(fullText[selEnd - 1])) selEnd--;
+    if (selEnd <= selStart) return null;
+    const text = fullText.slice(selStart, selEnd);
+    const prefix = fullText.slice(Math.max(0, selStart - 36), selStart);
+    const suffix = fullText.slice(selEnd, selEnd + 36);
+    let occ = 0, pos = 0;
+    while ((pos = fullText.indexOf(text, pos)) !== -1 && pos < selStart) { occ++; pos += 1; }
+    return { start: selStart, end: selEnd, text, prefix, suffix, occ, fullText };
+  }
+
+  function addHighlightFromRange(range, color) {
+    const ctx = getHighlightContext();
+    if (!ctx || !ctx.root || !range || range.collapsed) return false;
+    const info = getSelectionOffsetsInRoot(range, ctx.root);
+    if (!info || !info.text) return false;
+
+    const store = ensureHlStore();
+    const list = Array.isArray(store[ctx.scope]) ? store[ctx.scope].slice() : [];
+    const useColor = HL_COLORS.some(c => c.id === color) ? color : (ST.hlColor || 'yellow');
+
+    // Replace existing highlights completely contained inside or identical to the new range
+    const kept = [];
+    for (const ex of list) {
+      const sp = locateHighlightSpan(info.fullText, ex);
+      if (sp && sp.start >= info.start && sp.end <= info.end) continue;
+      kept.push(ex);
+    }
+
+    const item = {
+      id: 'hl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      scope: ctx.scope,
+      label: ctx.label,
+      color: useColor,
+      text: info.text,
+      prefix: info.prefix,
+      suffix: info.suffix,
+      occ: info.occ,
+      at: Date.now()
+    };
+    kept.push(item);
+    store[ctx.scope] = kept;
+    ST.hlColor = useColor;
+    ST.hlVisible = true;
+    saveState();
+    try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+    hlSavedRange = null;
+    hideHlPop();
+    applyHighlights();
+    return true;
+  }
+
+  function recolorHighlight(scope, id, color) {
+    const store = ensureHlStore();
+    const list = store[scope];
+    if (!Array.isArray(list)) return;
+    const it = list.find(x => x.id === id);
+    if (!it) return;
+    it.color = color;
+    ST.hlColor = color;
+    saveState();
+    applyHighlights();
+    if (hlEditTarget && hlEditTarget.id === id) {
+      document.querySelectorAll('#hlPop .hl-sw').forEach(b => b.classList.toggle('on', b.dataset.hlC === color));
+    }
+  }
+
+  function removeHighlight(scope, id) {
+    const store = ensureHlStore();
+    const list = store[scope];
+    if (!Array.isArray(list)) return;
+    const next = list.filter(x => x.id !== id);
+    if (next.length) store[scope] = next;
+    else delete store[scope];
+    saveState();
+    hideHlPop();
+    applyHighlights();
+  }
+
+  function hideHlPop() {
+    const pop = $('hlPop');
+    if (pop) {
+      pop.classList.remove('show');
+      pop.setAttribute('aria-hidden', 'true');
+    }
+    if (hlEditTarget && hlEditTarget.scope && hlEditTarget.id) {
+      document.querySelectorAll(`mark.hl-mk.hl-active`).forEach(m => m.classList.remove('hl-active'));
+    }
+    hlEditTarget = null;
+  }
+
+  function positionHlPop(rect) {
+    const pop = $('hlPop');
+    if (!pop) return;
+    if (window.innerWidth <= 860) {
+      pop.style.left = '';
+      pop.style.top = '';
+      return;
+    }
+    const pr = pop.getBoundingClientRect();
+    let left = rect.left + rect.width / 2 - pr.width / 2;
+    left = Math.max(12, Math.min(window.innerWidth - pr.width - 12, left));
+    let top = rect.top - pr.height - 10;
+    if (top < 60) top = rect.bottom + 10;
+    if (top + pr.height > window.innerHeight - 14) top = Math.max(60, window.innerHeight - pr.height - 14);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  function showHlPopForSelection(range) {
+    const pop = $('hlPop');
+    if (!pop || !range || range.collapsed) return;
+    const rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) return;
+    hlEditTarget = null;
+    hlSavedRange = range.cloneRange();
+    const activeCol = ST.hlColor || 'yellow';
+    pop.innerHTML = `
+      ${HL_COLORS.map(c => `<button type="button" class="hl-sw${c.id === activeCol ? ' on' : ''}" data-hl-pick="${c.id}" data-hl-c="${c.id}" aria-label="Highlight ${c.label}" title="Highlight ${c.label}"></button>`).join('')}
+      <span class="hl-sep" aria-hidden="true"></span>
+      <button type="button" class="hl-act" data-hl-copy-sel="1" title="Copy selected text">Copy</button>
+      <button type="button" class="hl-act${ST.hlPen ? ' on' : ''}" data-hl-pen-toggle="1" title="Quick highlighter pen (auto-highlight on select)">Pen${ST.hlPen ? ' · On' : ''}</button>
+    `;
+    pop.classList.add('show');
+    pop.setAttribute('aria-hidden', 'false');
+    positionHlPop(rect);
+  }
+
+  function showHlPopForMark(mk) {
+    const pop = $('hlPop');
+    if (!pop || !mk) return;
+    const scope = mk.dataset.hlScope;
+    const id = mk.dataset.hlId;
+    const color = mk.dataset.hlColor || 'yellow';
+    const glEl = mk.closest('.gl') || mk.querySelector('.gl');
+    const gid = glEl ? glEl.dataset.gid : null;
+
+    hideHlPop();
+    hlSavedRange = null;
+    hlEditTarget = { scope, id, el: mk, gid };
+    document.querySelectorAll(`mark.hl-mk[data-hl-id="${CSS.escape(id)}"]`).forEach(m => m.classList.add('hl-active'));
+
+    pop.innerHTML = `
+      ${HL_COLORS.map(c => `<button type="button" class="hl-sw${c.id === color ? ' on' : ''}" data-hl-recolor="${c.id}" data-hl-c="${c.id}" aria-label="Change to ${c.label}" title="${c.label}"></button>`).join('')}
+      <span class="hl-sep" aria-hidden="true"></span>
+      ${gid ? `<button type="button" class="hl-act" data-hl-define="${esc(gid)}" title="Show glossary definition">Define</button>` : ''}
+      <button type="button" class="hl-act danger" data-hl-del-cur="1" title="Remove highlight">Remove</button>
+    `;
+    pop.classList.add('show');
+    pop.setAttribute('aria-hidden', 'false');
+    positionHlPop(mk.getBoundingClientRect());
+  }
+
+  function evaluateSelection(fromPointerUp) {
+    if ($('modalScrim').classList.contains('open') || $('cmdScrim').classList.contains('open')) return;
+    const ctx = getHighlightContext();
+    if (!ctx || !ctx.root) { if (!hlEditTarget) hideHlPop(); return; }
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      if (!hlEditTarget) hideHlPop();
+      return;
+    }
+    const txt = sel.toString().trim();
+    if (!txt) { if (!hlEditTarget) hideHlPop(); return; }
+    const range = sel.getRangeAt(0);
+    const anc = range.commonAncestorContainer;
+    const ancEl = anc.nodeType === 1 ? anc : anc.parentElement;
+    if (!ancEl || !ctx.root.contains(ancEl)) {
+      if (!hlEditTarget) hideHlPop();
+      return;
+    }
+    if (ancEl.closest('input,textarea,select,button,.hl-pop')) return;
+
+    const isTouch = hlLastPointerType === 'touch' || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 860);
+    if (ST.hlPen && fromPointerUp && !isTouch) {
+      if (addHighlightFromRange(range, ST.hlColor)) return;
+    }
+    showHlPopForSelection(range);
+  }
+
+  function jumpToHighlight(scope, id) {
+    closeModal();
+    closeCmd();
+    if (ST.hlVisible === false) { ST.hlVisible = true; saveState(); }
+    const flash = () => {
+      const mk = document.querySelector(`mark.hl-mk[data-hl-id="${CSS.escape(id)}"]`);
+      if (mk) {
+        mk.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.querySelectorAll(`mark.hl-mk[data-hl-id="${CSS.escape(id)}"]`).forEach(m => {
+          m.classList.remove('hl-flash');
+          void m.offsetWidth;
+          m.classList.add('hl-flash');
+        });
+        return true;
+      }
+      return false;
+    };
+
+    if (scope.startsWith('L:')) {
+      const ch = Number(scope.slice(2));
+      if (ST.tab !== 'lessons' || ST.ch !== ch) openChapter(ch);
+      setTimeout(() => {
+        if (!flash() && ch === 14 && (ST.grpFilter !== 'ALL' || ST.qaDayFilter !== 'ALL')) {
+          ST.grpFilter = 'ALL'; ST.qaDayFilter = 'ALL'; saveState(); render(false);
+          setTimeout(flash, 40);
+        }
+      }, 60);
+      return;
+    }
+    if (scope.startsWith('Q:')) {
+      const qid = Number(scope.slice(2));
+      clearSetSummary();
+      resetFiltersOnly();
+      ST.tab = 'sba';
+      ST.qbView = 'active';
+      ST.qbMode = 'study';
+      ST.qbIdx = Math.max(0, qid - 1);
+      saveState();
+      render(true);
+      setTimeout(() => {
+        const mk = document.querySelector(`mark.hl-mk[data-hl-id="${CSS.escape(id)}"]`);
+        if (mk) {
+          const orow = mk.closest('.orow');
+          if (orow && !orow.classList.contains('open')) orow.classList.add('open');
+          flash();
+        }
+      }, 60);
+      return;
+    }
+    if (scope === 'C:fw') {
+      ST.tab = 'crq'; ST.crqView = 'active'; ST.crqScope = 'fw';
+      saveState(); render(true);
+      setTimeout(flash, 60);
+      return;
+    }
+    if (scope.startsWith('C:')) {
+      const cid = scope.slice(2);
+      ST.tab = 'crq'; ST.crqView = 'active'; ST.crqScope = 'all'; ST.crqId = cid;
+      saveState(); render(true);
+      setTimeout(() => {
+        const mk = document.querySelector(`mark.hl-mk[data-hl-id="${CSS.escape(id)}"]`);
+        if (mk) {
+          const sc = mk.closest('.sub-card');
+          if (sc && !sc.classList.contains('open')) {
+            const k = sc.dataset.subCard;
+            if (k) { ST.crqOpen[k] = true; saveState(); }
+            sc.classList.add('open');
+          }
+          flash();
+        }
+      }, 60);
+      return;
+    }
+    if (scope === 'RR') {
+      ST.tab = 'rapid';
+      saveState(); render(true);
+      setTimeout(() => {
+        if (!flash()) {
+          ST.rrCat = 'all'; ST.rrSearch = ''; ST.rrHyOnly = false; ST.rrUnchecked = false; ST.rrFmClosed = false;
+          saveState(); render(false);
+          setTimeout(flash, 50);
+        }
+      }, 60);
+    }
+  }
+
+  function openHighlightsModal() {
+    ensureHlStore();
+    hideHlPop();
+    hlClearArm = '';
+    const ctx = getHighlightContext();
+    const curScope = ctx ? ctx.scope : null;
+    if (!curScope) hlModalScope = 'all';
+    const all = allHighlightsFlat();
+    const pageList = curScope ? (ST.highlights[curScope] || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0)) : [];
+    const baseList = (hlModalScope === 'page' && curScope) ? pageList : all;
+    const shown = hlModalColor === 'all' ? baseList : baseList.filter(x => (x.color || 'yellow') === hlModalColor);
+
+    const listHTML = shown.length
+      ? shown.map(it => `<div class="hl-item" data-c="${esc(it.color || 'yellow')}">
+          <div class="hl-item-txt">${esc(it.text)}</div>
+          <div class="hl-item-foot">
+            <span class="hl-item-meta"><span class="chip">${esc(it.label || it.scope)}</span></span>
+            <div class="hl-item-acts">
+              <button type="button" class="btn sm" data-hl-jump="${esc(it.id)}" data-hl-jscope="${esc(it.scope)}">Jump →</button>
+              <button type="button" class="xbtn" data-hl-rm="${esc(it.id)}" data-hl-rscope="${esc(it.scope)}" aria-label="Delete highlight" title="Delete">✕</button>
+            </div>
+          </div>
+        </div>`).join('')
+      : `<div class="hl-empty"><b>${all.length ? 'No highlights match this filter' : 'No highlights yet'}</b>${all.length ? 'Switch to All pages or clear the color filter.' : 'Select any text in Lessons, QBank, CRQ, or Rapid Review to highlight as you read.'}</div>`;
+
+    const clearScopeKey = (hlModalScope === 'page' && curScope) ? 'page' : 'all';
+    const clearCount = (clearScopeKey === 'page') ? pageList.length : all.length;
+
+    openModal(`
+      <div class="sheet-head"><h3>Highlights (${all.length})</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
+      <div class="hl-pen-box">
+        <div class="hl-pen-row">
+          <div class="hl-pen-info">
+            <b>Quick highlighter pen</b>
+            <span>Auto-highlight immediately when selecting text on desktop (Shortcut: M)</span>
+          </div>
+          <div class="hl-pen-controls">
+            <button type="button" class="btn sm${ST.hlPen ? ' pri' : ''}" id="hlModalPenBtn" aria-pressed="${!!ST.hlPen}">${ST.hlPen ? 'Pen: On' : 'Pen: Off'}</button>
+            <button type="button" class="btn sm" id="hlModalVisBtn" aria-pressed="${ST.hlVisible !== false}">${ST.hlVisible !== false ? 'Visible' : 'Hidden'}</button>
+          </div>
+        </div>
+        <div class="hl-pen-row">
+          <span style="font-size:12px;color:var(--muted);font-weight:600">Default color</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${HL_COLORS.map(c => `<button type="button" class="hl-sw${(ST.hlColor || 'yellow') === c.id ? ' on' : ''}" data-hl-def-c="${c.id}" data-hl-c="${c.id}" aria-label="${c.label}" title="${c.label}"></button>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="hl-bar">
+        <div class="hl-bar-l">
+          ${curScope ? `<button type="button" class="pill-btn${hlModalScope === 'page' ? ' on' : ''}" data-hl-mscope="page">This page (${pageList.length})</button>` : ''}
+          <button type="button" class="pill-btn${hlModalScope === 'all' ? ' on' : ''}" data-hl-mscope="all">All (${all.length})</button>
+          <div class="hl-color-flt">
+            <button type="button" class="hl-cf-btn${hlModalColor === 'all' ? ' on' : ''}" data-hl-mcol="all">All</button>
+            ${HL_COLORS.map(c => `<button type="button" class="hl-cf-btn${hlModalColor === c.id ? ' on' : ''}" data-hl-mcol="${c.id}" aria-label="${c.label}" title="${c.label}"><span class="hl-cf-dot" style="background:var(--hl-${c.id}-dot)"></span></button>`).join('')}
+          </div>
+        </div>
+        <div class="hl-bar-r">
+          ${shown.length ? `<button type="button" class="btn sm" id="hlCopyAllBtn">Copy (${shown.length})</button>` : ''}
+          ${clearCount ? `<button type="button" class="btn sm" id="hlClearBtn" data-clear-kind="${clearScopeKey}">${clearScopeKey === 'page' ? 'Clear page' : 'Clear all'}</button>` : ''}
+        </div>
+      </div>
+      <div class="hl-list">${listHTML}</div>
+    `);
+  }
+
+  /* ============================================================
      EVENT DELEGATION
      ============================================================ */
   document.addEventListener('click', e => {
@@ -3091,6 +3704,140 @@
 
     const gpClose = t.closest('#gpCloseBtn');
     if (gpClose) { hideGloss(); return; }
+
+    // Highlight popover & manager interactions
+    if (t.closest('#hlBtn')) { openHighlightsModal(); return; }
+    const hlPick = t.closest('[data-hl-pick]');
+    if (hlPick) {
+      const col = hlPick.dataset.hlPick;
+      const sel = window.getSelection();
+      const rng = (sel && !sel.isCollapsed && sel.rangeCount > 0) ? sel.getRangeAt(0) : hlSavedRange;
+      if (rng) addHighlightFromRange(rng, col);
+      return;
+    }
+    if (t.closest('[data-hl-copy-sel]')) {
+      const sel = window.getSelection();
+      const txt = (sel && !sel.isCollapsed ? sel.toString() : (hlSavedRange ? hlSavedRange.toString() : '')).trim();
+      if (txt && navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Copied text')).catch(() => toast('Copy failed'));
+      hideHlPop();
+      return;
+    }
+    if (t.closest('[data-hl-pen-toggle]')) {
+      ST.hlPen = !ST.hlPen;
+      saveState();
+      updateHlHeaderUI();
+      const btn = t.closest('[data-hl-pen-toggle]');
+      btn.classList.toggle('on', ST.hlPen);
+      btn.textContent = ST.hlPen ? 'Pen · On' : 'Pen';
+      toast(ST.hlPen ? `Highlighter pen ON (${ST.hlColor})` : 'Highlighter pen OFF');
+      return;
+    }
+    const hlRec = t.closest('[data-hl-recolor]');
+    if (hlRec && hlEditTarget) {
+      recolorHighlight(hlEditTarget.scope, hlEditTarget.id, hlRec.dataset.hlRecolor);
+      return;
+    }
+    if (t.closest('[data-hl-del-cur]') && hlEditTarget) {
+      removeHighlight(hlEditTarget.scope, hlEditTarget.id);
+      toast('Highlight removed');
+      return;
+    }
+    const hlDef = t.closest('[data-hl-define]');
+    if (hlDef && hlEditTarget) {
+      const anchor = hlEditTarget.el;
+      const gid = hlDef.dataset.hlDefine;
+      hideHlPop();
+      if (anchor) {
+        const glTarget = anchor.closest('.gl') || anchor.querySelector('.gl');
+        if (glTarget) showGloss(glTarget, true);
+        else openGlossaryModal(gid);
+      }
+      return;
+    }
+    if (t.closest('#hlModalPenBtn')) {
+      ST.hlPen = !ST.hlPen;
+      saveState();
+      updateHlHeaderUI();
+      openHighlightsModal();
+      return;
+    }
+    if (t.closest('#hlModalVisBtn')) {
+      ST.hlVisible = ST.hlVisible === false;
+      saveState();
+      updateHlHeaderUI();
+      openHighlightsModal();
+      return;
+    }
+    const hlDefC = t.closest('[data-hl-def-c]');
+    if (hlDefC) {
+      ST.hlColor = hlDefC.dataset.hlDefC;
+      saveState();
+      updateHlHeaderUI();
+      openHighlightsModal();
+      return;
+    }
+    const hlMScope = t.closest('[data-hl-mscope]');
+    if (hlMScope) { hlModalScope = hlMScope.dataset.hlMscope; openHighlightsModal(); return; }
+    const hlMCol = t.closest('[data-hl-mcol]');
+    if (hlMCol) { hlModalColor = hlMCol.dataset.hlMcol; openHighlightsModal(); return; }
+    const hlJump = t.closest('[data-hl-jump]');
+    if (hlJump) { jumpToHighlight(hlJump.dataset.hlJscope, hlJump.dataset.hlJump); return; }
+    const hlRm = t.closest('[data-hl-rm]');
+    if (hlRm) {
+      removeHighlight(hlRm.dataset.hlRscope, hlRm.dataset.hlRm);
+      openHighlightsModal();
+      return;
+    }
+    if (t.closest('#hlCopyAllBtn')) {
+      const ctx = getHighlightContext();
+      const curScope = ctx ? ctx.scope : null;
+      const all = allHighlightsFlat();
+      const pageList = curScope ? (ST.highlights[curScope] || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0)) : [];
+      const base = (hlModalScope === 'page' && curScope) ? pageList : all;
+      const shown = hlModalColor === 'all' ? base : base.filter(x => (x.color || 'yellow') === hlModalColor);
+      const out = shown.map(x => `[${x.label || x.scope}] ${x.text}`).join('\n');
+      if (out && navigator.clipboard) navigator.clipboard.writeText(out).then(() => toast(`Copied ${shown.length} highlights`)).catch(() => toast('Copy failed'));
+      else toast('Copied highlights');
+      return;
+    }
+    if (t.closest('#hlClearBtn')) {
+      const btn = t.closest('#hlClearBtn');
+      const kind = btn.dataset.clearKind;
+      if (hlClearArm !== kind) {
+        hlClearArm = kind;
+        btn.classList.add('pri');
+        btn.textContent = kind === 'page' ? 'Confirm clear page?' : 'Confirm clear all?';
+        return;
+      }
+      hlClearArm = '';
+      const store = ensureHlStore();
+      if (kind === 'page') {
+        const ctx = getHighlightContext();
+        if (ctx) delete store[ctx.scope];
+        toast('Page highlights cleared');
+      } else {
+        ST.highlights = {};
+        toast('All highlights cleared');
+      }
+      saveState();
+      applyHighlights();
+      openHighlightsModal();
+      return;
+    }
+
+    const hlMk = !document.body.classList.contains('hl-hidden') ? t.closest('mark.hl-mk') : null;
+    if (hlMk) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) {
+        hideGloss();
+        if (hlEditTarget && hlEditTarget.id === hlMk.dataset.hlId) hideHlPop();
+        else showHlPopForMark(hlMk);
+        return;
+      }
+    } else if (!t.closest('#hlPop')) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) hideHlPop();
+    }
     const gpSee = t.closest('[data-gp-see]');
     if (gpSee) {
       const pop = $('glossPop');
@@ -3706,6 +4453,8 @@
       }, 40);
       return;
     }
+    const cHl = t.closest('[data-cmd-hl]');
+    if (cHl) { jumpToHighlight(cHl.dataset.cmdHlScope, cHl.dataset.cmdHl); return; }
 
     // Rapid Review actions
     const rrCatBtn = t.closest('[data-rr-cat]');
@@ -3797,6 +4546,7 @@
         rec.textContent = `Re-cover (${rrRevealed.size})`;
         rec.classList.toggle('hide', rrRevealed.size === 0);
       }
+      applyHighlights();
       return;
     }
   });
@@ -3924,9 +4674,18 @@
       if ($('drawerScrim').classList.contains('open')) { closeDrawer(); return; }
       if ($('modalScrim').classList.contains('open')) { closeModal(); return; }
       hideGloss();
+      hideHlPop();
       return;
     }
     if (e.target.closest('input, textarea, select')) return;
+    if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
+      ST.hlPen = !ST.hlPen;
+      saveState();
+      updateHlHeaderUI();
+      toast(ST.hlPen ? `Highlighter pen ON (${ST.hlColor}) · select text to highlight` : 'Highlighter pen OFF');
+      e.preventDefault();
+      return;
+    }
     if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && ST.tab === 'rapid' && !$('cmdScrim').classList.contains('open') && !$('modalScrim').classList.contains('open')) {
       ST.rrCover = !ST.rrCover;
       rrRevealed.clear();
@@ -3972,6 +4731,45 @@
   });
 
   window.addEventListener('resize', syncNavIndicator, { passive: true });
+  // Prevent tapping/clicking highlight popover buttons from clearing active text selection on desktop & mobile
+  $('hlPop')?.addEventListener('pointerdown', e => { e.preventDefault(); });
+  document.addEventListener('pointerdown', e => {
+    hlLastPointerType = e.pointerType || 'mouse';
+    const el = e.target && e.target.closest ? e.target : null;
+    if (!el || !el.closest('#hlPop')) {
+      hlPointerDown = true;
+      hlPendingAuto = false;
+    }
+  }, { passive: true });
+  document.addEventListener('pointerup', e => {
+    hlLastPointerType = e.pointerType || 'mouse';
+    const wasDown = hlPointerDown;
+    hlPointerDown = false;
+    const el = e.target && e.target.closest ? e.target : null;
+    if (el && el.closest('#hlPop')) return;
+    if (wasDown) {
+      hlPendingAuto = true;
+      clearTimeout(hlSelTimer);
+      hlSelTimer = setTimeout(() => {
+        const auto = hlPendingAuto;
+        hlPendingAuto = false;
+        evaluateSelection(auto);
+      }, hlLastPointerType === 'touch' ? 160 : 30);
+    }
+  }, { passive: true });
+  document.addEventListener('selectionchange', () => {
+    if (hlPointerDown) return;
+    clearTimeout(hlSelTimer);
+    hlSelTimer = setTimeout(() => {
+      const auto = hlPendingAuto;
+      hlPendingAuto = false;
+      evaluateSelection(auto);
+    }, hlPendingAuto ? 30 : 150);
+  });
+  document.addEventListener('scroll', () => {
+    if ($('hlPop')?.classList.contains('show') && window.innerWidth > 860) hideHlPop();
+  }, { capture: true, passive: true });
+
   render(true);
   startCountdownLoop();
   syncNow(false);
