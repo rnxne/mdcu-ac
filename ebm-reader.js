@@ -5306,7 +5306,7 @@
       b.onclick = () => spTab(t);
     });
     const foot = root.querySelector('.sb-foot');
-    foot.innerHTML = `<button data-sp="list">Sprint · ${n} done${rd ? ' · ' + rd + ' re-drill' : ''}</button><button data-sp="reset">Reset</button><button data-sp="off">Turn off</button>`;
+    foot.innerHTML = `<button data-sp="list">Sprint · ${n} done${rd ? ' · ' + rd + ' re-drill' : ''}</button><button data-sp="reset">Reset</button><button data-sp="off">End Sprint</button>`;
     spCounts();
   }
 
@@ -5329,30 +5329,25 @@
     const tabs = [['all', 'All'], ['redrill', 'Re-drill (' + rdList.length + ')'], ...spTabs.map(t => [t, spNames[t]])];
     const tagRight = x => x.redrill ? (x.wait > 0 ? 'In ' + x.wait + ' Qs' : 'Ready') : x.tab === 'lessons' ? 'Recap' : x.tab === 'crq' ? 'CRQ' : x.tab === 'rapid' ? (x.ids.length + ' terms') : ('Ch ' + x.ch);
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
-      <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px">${spBtn('reset', 'Reset')}${spBtn('off', 'Turn off', 'sp-off-btn')}</div></div>
+      <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px">${spBtn('reset', 'Reset')}${spBtn('off', 'End Sprint', 'sp-off-btn')}</div></div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
       <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : 'No further steps in this filter.')}</p>
       ${shown.map(({ x, i, rdQ }) => `<button class="sp-item" data-sp="${rdQ ? 'rd' + rdQ : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
-      <div class="sp-line" style="margin-top:14px">${spBtn('all', 'Browse full site')}${spBtn('off', 'Turn off Sprint', 'sp-off-btn')}</div>
+      <div class="sp-line" style="margin-top:14px">${spBtn('all', '‹ QBank')}${spBtn('close', 'Keep drilling', 'pri')}</div>
     </div>`);
     $('modalSheet').scrollTop = 0;
   }
 
   function spToolbar() {
     const a = spState(); let bar = $('spBar');
-    if (!a?.on) { bar?.remove(); return; }
+    if (!a?.on || a.all) { bar?.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'spBar'; $('bodyShell').before(bar); }
     const doneCount = Object.keys(a.done || {}).length;
     const rdCount = (a.redrill || []).length;
-    bar.innerHTML = a.all
-      ? `<div><button data-sp="back" class="sp-link">← Back to Sprint</button>
-          ${doneCount ? `<button data-sp="list" class="sp-stat">${doneCount} done</button>` : ''}
-          ${spBtn('off', 'Turn off', 'sp-off-btn')}</div>`
-      : `<div><button data-sp="list" class="sp-link">Exam Sprint ▾</button>
+    bar.innerHTML = `<div><button data-sp="list" class="sp-link">Exam Sprint ▾</button>
           <button data-sp="list" class="sp-stat">${doneCount} done</button>
           ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
-          ${spBtn('all', 'Full site')}
-          ${spBtn('off', 'Off', 'sp-off-btn')}</div>`;
+          ${spBtn('all', '‹ QBank', 'sp-exit-btn')}</div>`;
   }
 
   function spGo(x) {
@@ -5453,7 +5448,7 @@
   function spBody() {
     const a = spState(), root = $('viewRoot'), x = spNow();
     if (!x) {
-      root.innerHTML = `<div class="sp-work"><article class="sec-card"><h2>${spNames[ST.tab]}</h2><p>No more items queued here. Switch back to the main sprint queue or browse the full site.</p><div class="sp-line">${spBtn('all', 'Browse full site')}${spBtn(spPlan.length ? 'next' : 'list', spPlan.length ? 'Next in Sprint →' : 'Sprint summary', 'pri')}</div></article></div>`;
+      root.innerHTML = `<div class="sp-work"><article class="sec-card"><h2>${spNames[ST.tab]}</h2><p>No more items queued here. Jump to the next step in your queue or head back to QBank.</p><div class="sp-line">${spBtn('all', '‹ QBank')}${spBtn(spPlan.length ? 'next' : 'list', spPlan.length ? 'Next in Sprint →' : 'Sprint summary', 'pri')}</div></article></div>`;
       return;
     }
     const rdBadge = x.redrill ? `<span class="sp-rd-tag">↺ Re-drill · Missed earlier</span>` : '';
@@ -5545,15 +5540,18 @@
       const a = spState();
       if (act === 'start') spStart(false);
       else if (act === 'reset') spStart(true);
+      else if (act === 'close') closeModal();
       else if (act === 'off' || act === 'all') {
         bookmark();
         if (act === 'off') {
           if (a?.id) try { localStorage.removeItem(STORE_KEY + '.sprint.' + a.id); } catch {}
           delete ST.sprint;
-          toast('Exam Sprint off · Full course restored');
+          ST.tab = 'sba'; ST.qbView = 'hub'; setSummaryOpen = false; ST.qbSummaryOpen = false;
+          toast('Exam Sprint ended · Back in QBank');
         } else {
           a.all = true;
-          toast('Browsing full site · Sprint saved in bar');
+          ST.tab = 'sba'; ST.qbView = 'hub'; setSummaryOpen = false; ST.qbSummaryOpen = false;
+          toast('Paused Sprint · Resume anytime in QBank');
         }
         closeModal(); saveState(); render(false); resume();
       } else if (act === 'back') {
