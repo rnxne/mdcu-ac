@@ -757,7 +757,38 @@
     saveState(); render(true); resume();
   }
 
+  // The rendered key belongs to the outgoing DOM, even if a click already changed ST.
+  const deskPositions = new Map();
+  const deskParts = ['.qb-tracks','.qb-chapters','.qb-chrome','.q-body','.q-main-pane','.q-exp-pane','.sp-reading','.qb-side-col > .side-card:first-child','.ans-grid'];
+  const deskScreen = matchMedia('(min-width:861px) and (min-height:540px)');
+  function rememberDesk(){
+    const desk = $('viewRoot').querySelector('[data-desk-key]');
+    if (!desk || !deskScreen.matches) return;
+    const y = deskParts.map(sel=>desk.querySelector(sel)?.scrollTop || 0);
+    const opened = [...desk.querySelectorAll('details[open]')].map(el=>el.className);
+    deskPositions.set(desk.dataset.deskKey,{y,opened});
+    if(deskPositions.size > 500) deskPositions.delete(deskPositions.keys().next().value);
+  }
+  function restoreDesk(){
+    const desk = $('viewRoot').querySelector('.qb-locked,.qb-overview');
+    if (!desk) return;
+    const id = pageKey() + (desk.querySelector('.q-idx')?.textContent || '');
+    desk.dataset.deskKey = id;
+    if(!deskScreen.matches) return;
+    const saved = deskPositions.get(id);
+    if(saved){
+      desk.querySelectorAll('details').forEach(el=>{if(saved.opened.includes(el.className)) el.open = true});
+      deskParts.forEach((sel,i)=>{const el=desk.querySelector(sel); if(el && saved.y[i]) el.scrollTop=saved.y[i]});
+    }
+    const current=desk.querySelector('.ans-grid .cur');
+    if(current && !saved){
+      const grid=current.parentElement;
+      const delta=current.getBoundingClientRect().top-grid.getBoundingClientRect().top;
+      if(delta+current.offsetHeight>grid.clientHeight) grid.scrollTop+=delta-grid.clientHeight/2;
+    }
+  }
   function render(animate) {
+    rememberDesk();
     updateNavUI();
     hideGloss();
     hideHlPop();
@@ -772,6 +803,7 @@
     syncNavIndicator();
     formatMath($('viewRoot'));
     applyHighlights();
+    restoreDesk();
   }
 
   const MATH_RE = /(vᵢ|wᵢ|ρ_c|α_adj|n_adj|C_new|C_old|E_new|E_old|Cost_new|Cost_old|Effect_new|Effect_old|QALY_new|QALY_old|e\^β₁|e\^β|H₀)/g;
@@ -1622,7 +1654,7 @@
       </button>`;
     }).join('');
 
-    root.innerHTML = `<div class="hub-wrap${animate ? ' view-enter' : ''}">
+    root.innerHTML = `<div class="hub-wrap qb-overview${animate ? ' view-enter' : ''}">
       <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="hub-head">
         <div>
@@ -1635,7 +1667,7 @@
         </div>
       </div>
 
-      <button type="button" class="hub-resume" data-qb-launch="${isMockRunning ? 'mode:mock' : 'resume'}">
+      <div class="qb-launches"><button type="button" class="hub-resume" data-qb-launch="${isMockRunning ? 'mode:mock' : 'resume'}">
         <div class="hub-resume-l">
           <span class="hub-eyebrow">${esc(resumeLbl)}</span>
           <div class="hub-resume-t">${esc(resumeTitle)}</div>
@@ -1645,7 +1677,7 @@
         <span class="hub-arrow" aria-hidden="true">→</span>
       </button>
 
-      ${spQbHubCard()}
+      ${spQbHubCard()}</div>
 
       <div class="hub-modes">
         <button type="button" class="hub-mode" data-qb-launch="mode:study"><span class="hub-mode-t">Custom study</span><span class="hub-mode-n tnum">Filters &amp; search</span></button>
@@ -1666,7 +1698,7 @@
         return pills.length ? `<div class="hub-reset-bar"><span class="hub-reset-lbl">Reset progress:</span>${pills.join('')}</div>` : '';
       })()}
 
-      <section class="hub-sec">
+      <div class="qb-catalog"><div class="qb-tracks"><section class="hub-sec">
         <div class="hub-sec-h"><h2>By Topic</h2><span>Pick a track to start immediately</span></div>
         <div class="hub-grid-4">${catCards}</div>
       </section>
@@ -1676,10 +1708,10 @@
         <div class="hub-qsets">${quickSets}</div>
       </section>
 
-      <section class="hub-sec">
+      </div><section class="hub-sec qb-chapters">
         <div class="hub-sec-h"><h2>By Chapter</h2><span>Chapters 1–14</span></div>
         <div class="hub-ch-grid">${chTiles}</div>
-      </section>
+      </section></div>
     </div>`;
     updateNavUI();
   }
@@ -5149,7 +5181,7 @@
           if (b) { e.preventDefault(); b.click(); }
         } else if (x) {
           const b = k === '0' ? document.querySelector('.sp-work [data-toggle-sub]')
-            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"]')
+            : (e.key === 'Enter' || e.key === 'ArrowRight') ? document.querySelector('.sp-actions [data-sp="next-step"], .sp-actions [data-sp="done"], .sp-actions [data-sp="check-crq"]')
             : null;
           if (b) { e.preventDefault(); b.click(); }
         }
@@ -5251,7 +5283,7 @@
     delete ST.adaptive;
     saveState();
   }
-  const spNames = { sba: 'QBank', lessons: 'Recap', crq: 'CRQ', rapid: 'Rapid Review' };
+  const spNames = { sba: 'MCQ', lessons: 'Recap', crq: 'CRQ', rapid: 'Rapid Review' };
   const spTabs = Object.keys(spNames);
   const spMode = () => ST.tab === 'sba' && !!(ST.sprint?.on && !ST.sprint.all);
   const spState = () => ST.sprint;
@@ -5693,7 +5725,7 @@
     const title = on ? 'Resume Exam Sprint' : 'Exam Sprint';
     const meta = on
       ? `${done} step${done === 1 ? '' : 's'} done${rd ? ' · ' + rd + ' queued for re-drill' : ''} · Jump straight back in`
-      : 'Top-priority Past & Predicted MCQs, fast CRQs, instant Crash Recaps & spaced re-drill on misses';
+      : 'Auto mix · MCQ, CRQ and Rapid Review. Missed or revealed answers get a recap and a later retry.';
     return `<button type="button" class="sp-hub-card" data-sp="start">
       <div class="hub-resume-l">
         <span class="hub-eyebrow">${eyebrow}</span>
@@ -5769,6 +5801,10 @@
     modalKind = 'sprint';
     openModal(spHeading('Exam Sprint Queue') + `<div class="sp-list">
       <div class="sp-line"><span><b>${done.length}</b> done · ${correct}/${qs.length} correct · ${rdList.length} re-drill</span><div style="display:flex;gap:6px;flex-wrap:wrap">${spBtn('shuffle', '↻ Shuffle mix')}${holdBtnHTML('sprint-restart', 'Hold · Restart', { cls: 'sm', holdText: 'Restarting…' })}${holdBtnHTML('sprint', 'Hold · End Sprint', { cls: 'sm', holdText: 'Ending…' })}</div></div>
+      <p>Follow the main button for the automatic mix. Missed, revealed or shaky answers trigger a recap. Jumping is optional.</p>
+      <div class="sp-type-pills" role="navigation" aria-label="Optional jump"><span>Jump to</span>
+        ${[['sba', 'MCQ'], ['lessons', 'Recap'], ['crq', 'CRQ'], ['rapid', 'Rapid']].map(([tb, lb]) => `<button type="button" class="sp-tpill${spNow()?.tab === tb ? ' on' : ''}" data-sp="jump-tab:${tb}" title="Switch to next ${lb} in Sprint">${lb}</button>`).join('')}
+      </div>
       <div class="sp-presets" style="margin:10px 0 8px">${tabs.map(([id, lb]) => spBtn('list-' + id, lb, filter === id ? 'pri' : '')).join('')}</div>
       <p>${rows.length ? rows.length + ' queued · Ranked by Past MDCU, High-Yield &amp; Predicted priority.' + (rows.length > shown.length ? ' Showing top ' + shown.length + '.' : '') : (filter === 'redrill' ? 'No questions waiting for re-drill right now.' : filter === 'lessons' ? 'Crash Recaps trigger automatically right after a missed or revealed question (or pick any chapter from the sidebar).' : 'No further steps in this filter.')}</p>
       ${shown.map(({ x, i, rdQ, rdCrq }) => `<button class="sp-item" ${x.redrill && (x.wait>0 || a.qsSinceRedrill===0) ? 'disabled' : ''} data-sp="${rdQ ? 'rd' + rdQ : rdCrq ? 'rdc:' + esc(rdCrq) : 'go' + i}"><span><small>${spNames[x.tab]} · Ch ${x.ch} · ${spLabel(x)}</small><b>${esc(x.why || x.title)}</b></span><strong>${tagRight(x)}</strong></button>`).join('')}
@@ -5934,6 +5970,8 @@
     const miss = x.q && (revealed || pick !== DATA.qbank[x.q - 1].answer);
     const skip = action === 'skip' && !(x.q && pick);
 
+    // Skips rotate formats, but never earn credit or shorten the re-drill interval.
+    if (!x.redrill && x.tab !== 'lessons') a.mixSlot = ((a.mixSlot || 0) + 1) % 7;
     if (skip) {
       if (x.redrill) {
         const rd = a.redrill.find(r=>x.q ? r.q===x.q : r.crqKey===x.c+':'+x.part);
@@ -5945,7 +5983,6 @@
       a.last = null;
     } else {
       const bad = action === 'weak' || !!miss || !!(x.q && x.assisted);
-      if (!x.redrill && x.tab !== 'lessons') a.mixSlot = ((a.mixSlot || 0) + 1) % 7;
       if (x.tab === 'sba' || x.tab === 'crq') {
         if (!x.redrill) a.qStep++;
         a.qsSinceRedrill = x.redrill ? 0 : ((a.qsSinceRedrill ?? 3) + 1);
@@ -6037,11 +6074,9 @@
     const headRow = `<div class="sp-head-row">
       <button type="button" class="hub-back-btn" data-sp="all">‹ QBank</button>
       <button type="button" class="sp-link" data-sp="list">Exam Sprint ▾</button>
-      <div class="sp-type-pills" role="navigation" aria-label="Sprint mix">
-        ${[['sba', 'MCQ'], ['lessons', 'Recap'], ['crq', 'CRQ'], ['rapid', 'Rapid']].map(([tb, lb]) => `<button type="button" class="sp-tpill${x?.tab === tb ? ' on' : ''}" data-sp="jump-tab:${tb}" title="Switch to next ${lb} in Sprint">${lb}</button>`).join('')}
-      </div>
+      <span class="sp-auto"><b>Auto mix</b> MCQ · CRQ · Rapid <span>+ Recap on misses</span></span>
       <button type="button" class="sp-shuf-btn" data-sp="fm:formulas" title="Open 36 Formulas &amp; 6 CRQ Templates (Key: F)">ƒ Formulas</button>
-      <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress &amp; re-drill queue)">↻ Mix</button>
+      <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress &amp; re-drill queue)">↻ Shuffle</button>
       <button type="button" class="sp-stat" data-sp="list">${cursor + 1}/${Math.max(totalSteps, 1)}${pctNum !== null ? ' · ' + pctNum + '%' : ''}</button>
       ${rdCount ? `<button type="button" class="btn sm sp-rd-pill" data-sp="list-redrill">Re-drill ${rdCount}</button>` : ''}
     </div>`;
@@ -6283,7 +6318,7 @@
       </div>
     </aside>`;
 
-    root.innerHTML = `<div class="qb-page sp-page"><div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div><div class="sp-work">${headRow}<div class="qb-grid"><div class="sp-main-col">${heading}${pulse}${html}${footer}</div>${sideColHTML}</div></div></div>`;
+    root.innerHTML = `<div class="qb-page qb-locked sp-page"><div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div><div class="sp-work">${headRow}<div class="qb-grid"><div class="sp-main-col">${heading}${pulse}${x.q ? html : `<div class="sp-reading" tabindex="0" role="region" aria-label="${spNames[x.tab]}">${html}</div>`}${footer}</div>${sideColHTML}</div></div></div>`;
 
     // Mobile sticky footer (same familiar layout as QBank!)
     const ftr = $('quizFtr');
@@ -6333,7 +6368,7 @@
       else if (act === 'check-crq') {
         const sub = document.querySelector('.sp-work [data-toggle-sub]');
         if (sub && !ST.crqOpen[sub.dataset.toggleSub]) sub.click();
-        document.querySelector('.sp-work .sub-card')?.scrollIntoView({block:'start'});
+        document.querySelector('.sp-work .sub-card')?.scrollIntoView({block:'start',inline:'nearest'});
       }
       else if (act === 'prev') spMoveTrail(-1);
       else if (act === 'next-step') spMoveTrail(1);
