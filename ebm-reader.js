@@ -1065,6 +1065,7 @@
         ${l.freq_chips && l.freq_chips.length ? `<div class="ch-chips">${l.freq_chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
 
+      ${l.stats_guide || ''}
       ${objBox}
       ${cs.skip_note ? `<div class="callout skip"><div class="callout-h">Low-Yield · Study Focus</div><div>${esc(cs.skip_note)}</div></div>` : ''}
       ${sections}
@@ -6655,7 +6656,14 @@
 
   if (ST.mock && !ST.mock.done && spState()?.on) spState().all = true;
 
-  render(true);
+  function openStatsGuide() {
+    if (location.hash !== '#choose-a-test') return false;
+    openChapter(8);
+    $('choose-a-test')?.scrollIntoView({ block: 'start' });
+    return true;
+  }
+  window.addEventListener('hashchange', openStatsGuide);
+  if (!openStatsGuide()) render(true);
   startCountdownLoop();
   syncNow(false);
 })();
