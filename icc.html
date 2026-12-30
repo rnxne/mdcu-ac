@@ -4030,19 +4030,7 @@ body:has(#viewRoot .recall-game) #floatCd{display:none!important}
  .rc-stage .rc-field #rcInput:placeholder-shown{font-size:24px}
  .rc-stage .rc-actions{margin-top:2px}
 }
-.rc-keyboard .rc-center{padding:4px 0}
-.rc-keyboard .rc-board{padding-bottom:4px}
-.rc-keyboard .rc-emblem{height:clamp(54px,calc(var(--rc-available) - 350px),160px);margin:0 auto 4px}
-.rc-keyboard .rc-round{margin-top:0}
-.rc-keyboard h2#rcQ{font-size:calc(var(--fs-base) + .16rem);margin-block:4px}
-.rc-keyboard .rc-field #rcInput{height:60px;font-size:min(var(--rc-fit,36px),36px)}
-.rc-keyboard .rc-actions{margin-top:0}
-.rc-keyboard #rcForm{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px}
-.rc-keyboard .rc-field{grid-column:1/-1}
-.rc-keyboard .rc-actions{grid-area:2/1;justify-content:start;gap:0}
-.rc-keyboard .rc-actions button{padding-inline:6px}
-.rc-keyboard .rc-check{min-width:0;padding-inline:14px}
-@media(max-width:350px){.rc-stage .rc-board{padding-inline:12px}.rc-keyboard .rc-check span,.rc-keyboard .rc-actions span{display:none}}
+
 
 .rc-center .rc-unit{display:inline-block;font:500 13px var(--reading);letter-spacing:normal}
 .rc-stage .rc-hud,.rc-stage .rc-pause{white-space:nowrap}
@@ -4053,17 +4041,11 @@ body:has(#viewRoot .recall-game) #floatCd{display:none!important}
  .rc-center>.rc-brow{letter-spacing:.05em}
 }
 
-/* Preserve writing space in short visual viewports, including large display settings. */
-.rc-tight .rc-emblem,.rc-tight .rc-center>.rc-brow:not(:has(.rc-unit)),.rc-tight .rc-round{display:none}
-.rc-tight .rc-center{padding:0}
-.rc-tight .rc-center>.rc-brow:has(.rc-unit){margin:0;font-size:10px;letter-spacing:.05em}
-.rc-tight .rc-center .rc-unit{font-size:11px}
-.rc-tight h2#rcQ{line-height:1.4}
-.rc-tight .rc-field #rcInput{height:45px;font-size:min(var(--rc-fit,28px),28px)}
-.rc-tight .rc-field #rcInput:placeholder-shown{font-size:19px}
-.rc-tight .rc-hud .rc-pause{min-height:34px;padding-block:4px}
-.rc-tight .rc-actions,.rc-keyboard .rc-actions{position:static}
-.rc-keyboard .rc-actions button{white-space:nowrap}
+/* Keep full stage proportions when the onscreen keyboard opens; add scroll runway only. */
+.rc-stage.rc-kb-open{height:auto;min-height:100%}
+.rc-stage.rc-kb-open .rc-board{min-height:var(--rc-full-h,100%)}
+.rc-stage.rc-kb-open::after{content:"";display:block;height:var(--rc-kb-pad,0px)}
+@media(max-width:350px){.rc-stage .rc-board{padding-inline:12px}}
 
 /* A single screen of chapter choices. Keep full titles and paginate whole rows. */
 .app-shell:has(.recall-game) .body-shell{margin-bottom:0!important}
@@ -13584,23 +13566,40 @@ function rcPlay(r){
  </form>`}
  </div></section>`;
 }
-// Shrink the illustration when the onscreen keyboard takes over the visual viewport.
+// Keep the stage at full size when the onscreen keyboard opens; add scroll room so the input and Check stay reachable.
 function rcFitStage(){
  const el=document.querySelector('.rc-stage');
  if(!el)return;
  const vv=window.visualViewport;
- const short=vv&&vv.scale===1&&vv.height<window.innerHeight-100&&!!el.querySelector('input');
- const room=short?Math.max(190,vv.height-el.parentElement.getBoundingClientRect().top):0;
- el.classList.toggle('rc-tight',!!short&&room<390*uiRatio());
- el.classList.toggle('rc-keyboard',!!short);
- if(short){
-  el.style.setProperty('--rc-available',room+'px');
-  rcTrimStage(el);
-  const submit=el.querySelector('.rc-check,.rc-next');
-  if(submit&&submit.getBoundingClientRect().bottom>vv.height)
-   el.parentElement.scrollTop+=submit.getBoundingClientRect().bottom-vv.height+6;
+ const kb=!!(vv&&vv.scale===1&&vv.height<window.innerHeight-100&&el.querySelector('input'));
+ const scroller=el.parentElement;
+ const prevPad=parseFloat(el.style.getPropertyValue('--rc-kb-pad'))||0;
+ const wasKb=el.dataset.kb==='1';
+ el.classList.toggle('rc-kb-open',kb);
+ el.style.removeProperty('--rc-available');
+ if(kb){
+  const kbPad=Math.max(0,Math.ceil(window.innerHeight-vv.height-vv.offsetTop));
+  if(!wasKb)el.style.setProperty('--rc-full-h',scroller.clientHeight+'px');
+  el.style.setProperty('--rc-kb-pad',kbPad+'px');
+  el.dataset.kb='1';
+  const submit=el.querySelector('.rc-actions')||el.querySelector('.rc-check,.rc-next');
+  const q=el.querySelector('#rcQ');
+  const safeBottom=vv.offsetTop+vv.height-12;
+  const safeTop=scroller.getBoundingClientRect().top+16;
+  if(submit&&(!wasKb||kbPad>prevPad)){
+   const delta=submit.getBoundingClientRect().bottom-safeBottom;
+   if(delta>0){
+    const maxScroll=q?Math.max(0,q.getBoundingClientRect().top-safeTop):delta;
+    scroller.scrollTop+=Math.min(delta,maxScroll);
+   }
+  }
  }
- else{el.style.removeProperty('--rc-available');rcTrimStage(el)}
+ else{
+  el.style.removeProperty('--rc-kb-pad');
+  el.style.removeProperty('--rc-full-h');
+  if(wasKb){delete el.dataset.kb;scroller.scrollTop=0}
+  rcTrimStage(el);
+ }
 }
 window.visualViewport?.addEventListener('resize',rcFitStage);
 window.addEventListener('resize',()=>{const input=$('rcInput');if(input)rcFitAnswer(input)});
