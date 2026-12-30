@@ -3723,8 +3723,18 @@ const barKey='clinical.reader.ui.navbar';
 function installBar(){
  const shell=$('app'),bar=$('readerHeader'),handle=$('barHandle');
  let timer, pinned=localStorage.getItem(barKey)==='pinned',keyboard=false;
+ function inZone(e){
+  const menu=$('subjectMenu'),t=e?.target;
+  if(t instanceof Node&&(bar.contains(t)||handle.contains(t)||(!menu.hidden&&menu.contains(t))))return true;
+  if(typeof e?.clientY==='number'){
+   const h=bar.offsetHeight||52,hb=handle.getBoundingClientRect().bottom;
+   return e.clientY>=0&&e.clientY<=Math.max(h,hb)+14;
+  }
+  return false;
+ }
+ function cancel(){clearTimeout(timer);timer=null}
  function reveal(value){
-  clearTimeout(timer);timer=null;value=pinned||value;
+  cancel();value=pinned||value;
   if(!value){$('subjectMenu').hidden=true;$('brandBtn').setAttribute('aria-expanded','false')}
   shell.classList.toggle('bar-open',value);
   bar.inert=!value;
@@ -3734,21 +3744,32 @@ function installBar(){
  }
  function apply(){shell.classList.toggle('bar-pinned',pinned);reveal(pinned)}
  apply();
- function leave(e){
-  if(e.pointerType==='mouse'&&!keyboard&&!pinned)timer=setTimeout(()=>reveal(false),240);
+ function scheduleHide(e,ms=650){
+  if(pinned||keyboard||bar.inert)return;
+  if(e&&e.pointerType&&e.pointerType!=='mouse')return;
+  if(e&&inZone(e))return;
+  if(!timer)timer=setTimeout(()=>reveal(false),ms);
  }
  handle.onpointerenter=e=>{if(e.pointerType==='mouse'){keyboard=false;reveal(true)}};
- bar.onpointerenter=()=>{clearTimeout(timer);timer=null};
- handle.onpointerleave=bar.onpointerleave=leave;
+ bar.onpointerenter=e=>{if(e.pointerType==='mouse')cancel()};
+ handle.onpointerleave=bar.onpointerleave=e=>{if(e.pointerType==='mouse')scheduleHide(e)};
  handle.onclick=e=>{
    keyboard=!e.detail;
    reveal(keyboard||bar.inert);
    if(keyboard)$('brandBtn').focus();
  };
  document.addEventListener('pointermove',e=>{
-   if(e.pointerType==='mouse'&&!keyboard&&!bar.inert&&!pinned&&!bar.contains(e.target)&&e.target!==handle&&!timer)leave(e);
-   if(e.pointerType==='mouse'&&e.clientY<9&&!pinned&&bar.inert&&!document.querySelector('.scrim.open,.modal-scrim.open'))reveal(true);
+   if(e.pointerType!=='mouse'||pinned)return;
+   if(bar.inert){
+    if(e.clientY<=12&&!document.querySelector('.scrim.open,.modal-scrim.open'))reveal(true);
+    return;
+   }
+   if(inZone(e))cancel();
+   else if(!keyboard)scheduleHide(e);
  },{passive:true});
+ document.documentElement.addEventListener('pointerleave',e=>{
+  if(e.pointerType==='mouse'&&!keyboard&&!pinned&&!bar.inert)scheduleHide(null,650);
+ });
  document.addEventListener('pointerdown',e=>{
   keyboard=false;if(!bar.contains(e.target)&&!handle.contains(e.target))reveal(false);
  },true);
@@ -3759,9 +3780,6 @@ function installBar(){
    if(e.key==='Tab'&&bar.contains(e.target))keyboard=true;
  },true);
  bar.addEventListener('focusout',e=>{if(keyboard&&e.relatedTarget&&!bar.contains(e.relatedTarget))reveal(false)});
- bar.addEventListener('click',e=>{
-  if(e.target.closest('.tnav,.hbtn,[data-course-hub],[data-track]'))reveal(false);
- });
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-bar]');if(!b)return;
   pinned=b.dataset.bar==='pinned';localStorage.setItem(barKey,b.dataset.bar);apply();
