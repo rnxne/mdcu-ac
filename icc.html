@@ -1909,7 +1909,7 @@ padding-top:8px;border-top:1px solid var(--line);
 .sb-ledger{padding:26px 28px calc(var(--mob-nav-h,58px) + 64px + env(safe-area-inset-bottom))}
 .sb-row{padding:18px 0}
 }
-@media(min-width:861px),(min-width:620px) and (max-height:520px){
+@media(min-width:0px){
 .studyBrief{justify-content:flex-end}
 .sb-hero{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto}
 .sb-scrim{
@@ -2832,11 +2832,268 @@ border:solid var(--accent);border-width:0 1.7px 1.7px 0;transform:rotate(-45deg)
 .hdr-right{gap:0}
 }
 @media(min-width:1121px) and (max-width:1350px){.hdr-right .hide-m{display:none}}
-@media(min-width:1321px) and (max-width:1410px){.brand-btn{max-width:275px;white-space:normal}}</style>
+@media(min-width:1321px) and (max-width:1410px){.brand-btn{max-width:275px;white-space:normal}}
+:root{--mob-nav-h:0px;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+#mobNav{display:none!important}
+.app-shell{position:relative;isolation:isolate}
+#readerHeader{z-index:90;height:calc(var(--hdr-h) + var(--safe-t));padding-top:var(--safe-t);flex-basis:calc(var(--hdr-h) + var(--safe-t))}
+.app-shell:not(.bar-pinned) #readerHeader{position:absolute;top:0;inset-inline:0;transform:translateY(-102%);transition:transform .2s ease,visibility .2s;visibility:hidden;box-shadow:0 4px 20px #0002}
+.app-shell.bar-open:not(.bar-pinned) #readerHeader{transform:none;visibility:visible}
+#barHandle{position:absolute;z-index:89;top:0;left:50%;width:92px;height:calc(32px + var(--safe-t));transform:translateX(-50%);border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+#barHandle:after{content:"";position:absolute;top:var(--safe-t);left:50%;transform:translateX(-50%);width:48px;height:12px;background:var(--hdr);border-radius:0 0 10px 10px;box-shadow:0 1px 4px #0002}
+#barHandle:before{content:"";position:absolute;width:24px;height:3px;background:#fffc;top:calc(4px + var(--safe-t));left:calc(50% - 12px);border-radius:3px;z-index:1}
+#barHandle:is(:hover,:focus-visible):after{width:62px}
+.bar-open #barHandle{top:calc(var(--hdr-h) + var(--safe-t));height:24px}
+.bar-open #barHandle:after{top:0}.bar-open #barHandle:before{top:4px}
+.bar-pinned #barHandle{display:none}
+.bar-settings{display:flex;width:100%}.bar-settings button{flex:1}
+.bar-hint{color:var(--muted);font-size:12px;margin:6px 0 14px}
+.app-shell:not(.bar-pinned):not(:has(.studyBrief)) .body-shell{margin-top:calc(13px + var(--safe-t))}
+.app-shell:not(.bar-pinned):has(.studyBrief) .sb-top{top:calc(18px + var(--safe-t))}
+.studyBrief .hub-shortcut{border:1px solid #fff6;border-radius:20px;padding:7px 13px;line-height:1.3;font:550 13px var(--ui-font,sans-serif);color:white;background:#10191d44;white-space:nowrap}
+.studyBrief .hub-shortcut:hover{background:#fff2}
+.folio{max-width:1240px;margin:auto;padding:clamp(18px,3vw,42px) clamp(18px,4vw,60px) calc(76px + var(--safe-b));color:var(--ink);line-height:1.48;font-size:14px}
+.folio-line,.jump-links,.course-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.folio-line:first-child{font-size:13px;color:var(--muted);margin-bottom:12px}
+.folio h1,.folio h2,.book-entry strong,.resume-book strong,.date-row strong{font-family:var(--display-font);font-weight:500;line-height:1.18;margin:0}
+.folio h1{font-size:clamp(34px,4.2vw,52px);letter-spacing:-.035em}
+.folio h2{font-size:23px}.folio small,.sub,.lib-progress{color:var(--muted)}
+.text-link,.jump-links button,.book-practice{font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;border:none;padding:6px 0;background:none}
+.text-link:hover,.jump-links button:hover,.jump-links a:hover,.book-practice:hover{text-decoration:underline}
+.to-library{margin:0 0 12px}
+.group-pick{background:var(--surface-sunk);border:1px solid var(--line);border-radius:12px;padding:3px;display:flex;gap:2px;max-width:100%}
+.group-pick button{background:none;border:none;border-radius:9px;font-size:13px;font-weight:600;color:var(--ink-2);padding:8px 14px;white-space:nowrap;cursor:pointer}
+.group-pick button[aria-pressed=true]{background:var(--hdr);color:white;box-shadow:var(--shadow-sm)}
+.group-pick button[aria-pressed=false]:hover{background:var(--surface)}
+.jump-links{justify-content:flex-start;gap:5px 18px;margin:8px 0 18px}
+.jump-links strong{margin-right:auto}
+.jump-links a{font-size:13px;font-weight:600;color:var(--accent)}
+.weeks,.course-grid,.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.weeks section{border-top:2px solid var(--ink)}
+.weeks h2{display:flex;align-items:center;justify-content:space-between;padding:13px 0}
+.weeks small,.resume-book small{font:600 11px/1.45 var(--ui-font,sans-serif);text-transform:uppercase;letter-spacing:.09em}
+.date-row{display:grid;grid-template-columns:38px 1fr;gap:8px;min-height:74px;border-top:1px solid var(--line);padding:11px 2px;font-size:13.5px;line-height:1.5}
+.date-row strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.date-row .session{display:block}.session b{font:600 11px var(--font-mono);color:var(--muted);margin-right:4px}
+.date-row[aria-current],.date-row.exam-day{background:var(--accent-soft);border-radius:8px;padding-inline:8px}
+.ethics-slot{color:var(--accent);font-weight:600}
+.course-meta{border-block:1px solid var(--line);padding:12px 0;margin:8px 0 28px;font-size:13px;color:var(--ink-2)}
+.course-meta>div{max-width:100%}
+#roster{width:118px;font-size:16px}
+#subgroup{max-width:430px;color:var(--accent);font-weight:600}
+.course-grid,.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0 30px}
+.course-grid .box{margin:0;min-width:0}
+.folio .box h2{font-size:19px;margin-bottom:10px}
+.course-grid a.btn{overflow-wrap:anywhere;display:inline-block;max-width:100%}
+.lib-track{display:flex;gap:4px;margin:16px 0 22px}
+.lib-track i{flex:1;height:4px;background:var(--line-strong);border-radius:8px}.lib-track .fill{background:var(--accent)}
+.resume-book{display:flex;width:100%;align-items:center;justify-content:space-between;gap:20px;padding:20px 25px;background:var(--hdr);border:none;color:white;border-radius:16px;text-align:left;cursor:pointer}
+.resume-book strong{display:block;font-size:clamp(20px,2.5vw,30px);margin-top:4px}
+.resume-book small{color:#fffc}
+.resume-book>span:last-child{font-size:26px;color:#ffe500}
+.resume-book:hover strong{color:#ffe500}
+.library-tools{margin-top:24px}
+#findLesson{width:245px;padding:9px 12px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:10px;font-size:14px}
+.shelf{gap:0 36px}
+.shelf-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line)}
+.book-entry{display:flex;align-items:center;gap:14px;text-align:left;padding:16px 0;background:none;border:none;flex:1;cursor:pointer;color:var(--ink)}
+.book-index{font:500 18px var(--display-font);color:var(--muted);min-width:24px}
+.finished,.book-entry:hover{color:var(--accent)}
+.book-entry strong{display:block;font-size:19px}
+.book-entry small{display:block;font-size:12px;margin-top:5px}
+.book-practice{font-size:12px;white-space:nowrap;min-height:42px}
+@media(max-width:1100px){
+ .sb-rows{gap:18px}.sb-row-top{font-size:16px;gap:4px}.sb-count{font-size:17px}
+ .sb-detail{font-size:11px}
+ .shelf{column-gap:20px}.book-entry strong{font-size:17px}
+}
+@media(max-width:955px){
+ .weeks{gap:12px}.date-row{grid-template-columns:32px 1fr;gap:5px;font-size:13px}
+ .folio{padding-inline:20px}.book-entry{gap:7px}.book-index{min-width:20px}
+ .hdr-right .hbtn{min-width:30px;padding:0 5px}
+}
+@media(max-width:860px){
+ .app-shell{--hdr-h:53px}
+ #readerHeader .top-nav{display:flex!important;gap:1px}
+ #readerHeader{padding-inline:10px;gap:6px;--hdr-h:53px}
+ .tnav{font-size:12px;padding:7px 8px;gap:4px}
+ .tnav .cnt,.tnav .hide-mid{display:none}
+ .hdr-right{gap:0}
+ .brand-mark{font-size:10px;letter-spacing:.05em}
+ .brand-btn{max-width:186px;white-space:normal}
+ .sb-ledger{padding:0 24px calc(55px + var(--safe-b));gap:0}
+ .app-shell:has(.studyBrief) #floatCd{bottom:calc(10px + var(--safe-b));top:auto;right:12px}
+ .sb-credit{bottom:calc(17px + var(--safe-b));left:20px}
+ .sb-foot{display:flex;gap:0 21px}
+ .sb-foot button{min-height:38px;font-size:12px}
+ .sb-next{padding-bottom:10px}
+ .sb-rows{gap:13px}
+ .sb-hero h1{font-size:clamp(25px,5.1vw,45px)}
+ .sb-row-top{font-size:15px}
+ .sb-count{font-size:16px}
+ .sb-scrim{background:linear-gradient(#070b0d88,#0b0e1022 25%,#0b0e1022 43%,#090d11ae 65%,#090d11ee)}
+ .sb-hero img[alt^="The Doctor"]{object-position:52% center}
+ .sb-hero img[alt^="The Death"]{object-position:54% center}
+ .ch-actions .btn,.ch-foot-cta .btn{white-space:normal;height:auto;min-height:40px}
+}
+@media(min-width:740px) and (max-width:860px){
+ .lessons-layout .ch-rail{display:flex!important;--rail-w:245px}
+ .mob-toc-bar{display:none}.rail-title{font-size:12px}
+ .sb-detail{white-space:normal}
+ .sb-row-top{font-size:14px}
+ .tnav{padding-inline:6px}
+ .tnav svg{width:13px}
+ .brand-btn{max-width:170px}
+}
+@media(max-width:739px){
+ .app-shell,#readerHeader{--hdr-h:98px}
+ #readerHeader{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:49px 44px;gap:0;padding-inline:10px}
+ #readerHeader .top-nav{grid-row:2;grid-column:1/-1;width:100%;justify-content:space-evenly}
+ .tnav{justify-content:center;flex:auto;padding:7px 3px;font-size:12px}
+ .hdr-right .hbtn{min-width:34px;min-height:40px}
+ .hdr-left{z-index:3}
+ .brand-clock{font-size:9px}
+ .weeks,.course-grid,.shelf{grid-template-columns:1fr}
+ .weeks{gap:24px}
+ .weeks h2{font-size:22px}
+ .date-row{min-height:58px;font-size:14px;padding-block:9px;grid-template-columns:44px 1fr}
+ .folio{padding:14px 16px calc(74px + var(--safe-b))}
+ .jump-links{gap:3px 14px;margin-bottom:8px}
+ .jump-links strong{width:100%}
+ .jump-links button,.jump-links a{font-size:12px}
+ .group-pick{width:100%}.group-pick button{flex:1;padding:9px 6px}
+ .resume-book{padding:16px 18px;gap:10px}
+ .resume-book small{font-size:10px}
+ .library-tools{gap:10px;margin-top:16px}
+ #findLesson{width:100%;font-size:16px}
+ .book-entry{padding-block:14px;gap:10px}
+ .book-entry strong{font-size:18px}
+ .sb-top{left:16px;right:16px;gap:7px}
+ .studyBrief .hub-shortcut{font-size:12px;padding:9px 12px}
+ .sb-ledger{padding-inline:18px}
+ .sb-next{font-size:20px}
+ .sb-next>span{min-width:0}
+ .sb-next small{white-space:normal}
+ .sb-hero h1{top:32%;font-size:clamp(22px,6.9vw,40px);left:8px;right:8px}
+ .sb-rows{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px;padding:16px 0}
+ .sb-row-top{font-size:16px}
+ .sb-foot{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;padding-top:6px}
+ .sb-foot button:nth-child(even){text-align:right}
+ .sb-credit{font-size:10px;max-width:48%;bottom:calc(13px + var(--safe-b));left:18px}
+}
+@media(max-width:475px){
+ .tnav{flex-direction:column;gap:2px;font-size:10.5px;padding:3px 2px;line-height:1.2}
+ .tnav svg{height:15px;width:15px}
+ .brand-mark{font-size:9.5px;letter-spacing:.05em}
+ .brand-btn{max-width:172px}
+ .sb-count{font-size:16px}
+ .sb-detail{white-space:normal}
+ .ch-foot-cta{flex-wrap:wrap}
+}
+@media(max-width:365px){
+ .hdr-right .hbtn{min-width:29px;padding:0 4px}
+ .brand-mark{font-size:9px;letter-spacing:0}
+ .sb-row-top{font-size:14px}.sb-count{font-size:14px}
+ .group-pick button{font-size:12px}
+ .sb-foot button{font-size:11px}
+ .jump-links{gap:2px 9px}
+}
+@media(max-height:720px) and (max-width:739px){
+ .sb-hero h1{top:26%}
+ .sb-rows{gap:8px 13px;padding:9px 0}
+ .sb-foot button{min-height:31px}.sb-next{font-size:17px}
+ .sb-ledger{padding-bottom:calc(45px + var(--safe-b))}
+ .bar-pinned .sb-hero h1{top:22%;font-size:22px}
+}
+@media(max-height:540px) and (min-width:540px){
+ .sb-hero h1{top:28%;font-size:clamp(18px,3vw,30px)}
+ .sb-rows{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:6px 0}
+ .sb-foot{display:flex;gap:0 18px;padding-top:2px}.sb-foot button{min-height:26px;font-size:11px}
+ .sb-ledger{padding:0 18px calc(8px + var(--safe-b))}
+ .sb-detail{font-size:10px;white-space:normal;margin-top:2px}.sb-row-top{font-size:13px;margin-bottom:3px}
+ .sb-count{font-size:14px}.sb-next{font-size:16px;padding-bottom:4px}
+ .sb-credit{display:none}.app-shell:has(.studyBrief) #floatCd{bottom:auto;right:14px;top:calc(62px + var(--safe-t))}
+ .sb-top{top:10px}.sb-top time{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#readerHeader{transition:none!important}}
+@media(min-width:740px){
+ .weeks{grid-template-rows:auto repeat(5,auto);row-gap:0}
+ .weeks section{grid-row:span 6;display:grid;grid-template-rows:subgrid}
+ .date-row{min-height:66px}
+}
+@media(min-width:740px) and (max-width:860px){
+ .qb-launches,.qb-catalog{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px}
+ .qb-launches{grid-template-columns:1fr 1fr}
+ .qb-overview .hub-modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ .qb-overview .hub-mode{padding:8px}
+ .qb-tracks .hub-grid-4{grid-template-columns:1fr}
+ .qb-chapters .hub-ch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:860px){
+ .app-shell:not(:has(.studyBrief)):has(#floatCd:not(.hide)) .body-shell{margin-bottom:calc(35px + var(--safe-b))}
+ .app-shell:not(:has(.studyBrief)):has(#floatCd:not(.hide)) #floatCd{bottom:calc(5px + var(--safe-b))}
+ body.has-quiz-ftr .app-shell:has(#floatCd:not(.hide)) .body-shell{margin-bottom:calc(34px + var(--quiz-ftr-h) + var(--safe-b))}
+ body.has-quiz-ftr .app-shell:has(#floatCd:not(.hide)) #floatCd{bottom:calc(5px + var(--quiz-ftr-h) + var(--safe-b))}
+ .app-shell:not(:has(.studyBrief)) .body-shell{margin-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+ #readerHeader{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .sb-top{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}
+ .sb-ledger{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+}
+@media(max-height:510px) and (min-width:530px){
+ .sb-top .clk-dl{display:none}.sb-top .clk-ds{display:inline}
+ .sb-top .sb-exam{position:static;display:inline-block;margin-left:12px}
+ .app-shell:has(.studyBrief) #floatCd{display:none}
+ .sb-hero h1{top:calc(50% - 48px);font-size:clamp(16px,3vw,23px)}
+ .sb-next small{font-size:9px}
+ .sb-next b{height:28px;width:28px}
+ .sb-next{font-size:15px}
+ .bar-pinned .sb-ledger{padding-bottom:var(--safe-b)}
+ .bar-pinned .sb-top{top:3px}
+ .bar-pinned .sb-hero h1{top:calc(50% - 48px)}
+ .sb-foot{flex-wrap:nowrap}
+ .sb-row-top,.sb-count{font-size:12px;gap:3px}
+}
+@media(max-width:365px) and (max-height:615px){
+ .bar-pinned .sb-hero h1{top:26%;font-size:19px}
+ .sb-foot button{min-height:26px}
+ .sb-rows{gap:4px 10px;padding:5px 0}
+ .sb-next{padding:0}.sb-next small{font-size:8px}
+ .sb-detail{font-size:10px}
+}
+.qb-controls-line .mode-bar-wrap{min-width:0;max-width:100%}
+@media(max-width:365px){
+ .mode-seg>button{font-size:11px;padding-inline:4px}
+ .qb-toolbar-row .qb-search input{padding-right:8px}
+}
+@media(max-width:739px) and (orientation:portrait){
+ .sb-hero img[alt^="The Doctor"]{object-position:43% center}
+ .sb-hero img[alt^="The Death"]{object-position:65% center}
+}
+@media(min-width:861px) and (max-height:540px){
+ #readerHeader{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .app-shell:not(:has(.studyBrief)) .body-shell{margin-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+ .sb-top{left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right))}
+ .sb-ledger{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+}
+@media(max-width:860px){
+ body.has-quiz-ftr .app-shell:not(:has(#floatCd:not(.hide))) .body-shell{margin-bottom:calc(var(--quiz-ftr-h) + var(--safe-b))}
+ .app-shell:has(#floatCd:not(.hide)) .section-jump{position:fixed;bottom:calc(3px + var(--safe-b));width:30px;height:30px;left:max(12px,env(safe-area-inset-left,0px))}
+ .app-shell:has(#floatCd:not(.hide)) #floatCd{right:max(10px,env(safe-area-inset-right,0px))}
+ .qb-page{padding-bottom:40px}
+ .lesson-inner{padding-bottom:58px}
+ .app-shell:has(#floatCd:not(.hide)) .qb-page.qb-locked{padding-bottom:38px}
+}
+@media(min-width:861px) and (max-height:540px){
+ .app-shell:not(:has(.studyBrief)):has(#floatCd:not(.hide)) .body-shell{margin-bottom:calc(38px + var(--safe-b))}
+ .app-shell:not(:has(.studyBrief)) #floatCd{bottom:calc(5px + var(--safe-b));right:max(10px,env(safe-area-inset-right,0px))}
+}
+@media(max-width:860px){#floatCd{transition-property:opacity,transform,background,border-color}}
+@media(hover:hover) and (pointer:fine){.app-shell:not(.bar-open) #barHandle{height:14px}}
+</style>
 </head>
 <body ontouchstart="">
 <div id="app" class="app-shell">
-  <header class="hdr" role="banner">
+  <button type="button" id="barHandle" aria-label="Show navigation" aria-controls="readerHeader" aria-expanded="false" title="Navigation"></button><header id="readerHeader" class="hdr" role="banner">
     <div class="hdr-left">
       <button type="button" class="brand-btn" id="brandBtn" aria-label="Home">
         <span class="brand-mark">INTRODUCTION TO CLINICAL CLERKSHIP</span>
@@ -3006,7 +3263,7 @@ const core=track?[1,2,3,4,6,8]:[1,2,3,4,5,7];
 const axes=track?[['Patients & rights',[1,2,3]],['Professional conduct',[4,5,8]],['Life decisions',[6,7]],['Research & equity',[9,10]]]:[['Resuscitation',[1,2,5]],['Toxicology',[3,4]],['Acute care',[6,7,8,9,12]],['Safe practice',[10,11]]];
 const TOPIC_CATS=[{id:'all',label:'All',color:'var(--accent)',chs:null},...axes.map(([label,ids],i)=>{const id=['basics','therapy','obs','econ'][i];return {id,label,chs:new Set(ids),color:'var(--cat-'+id+')'}})];
 const CORE_FAST_CHS=new Set([0,...core]), OPT_KEYS=['A','B','C','D'], MDCU_YEARS=[];
-const DATA={lessons:[{id:0,code:'00',title:'Course Hub',th:'Timetable · Assessment · Preparation · Faculty resources',stars:3,mins:3,deep_sections:[],crash_sheet:{}}],qbank:[],crqs:[],frameworks:[],glossary:[],rapid_review:{sections:[],formulas_cutoffs:[]}};
+const DATA={lessons:[],qbank:[],crqs:[],frameworks:[],glossary:[],rapid_review:{sections:[],formulas_cutoffs:[]}};
 const pairs=xs=>Object.fromEntries(xs.map((x,i)=>[OPT_KEYS[i],x]));
 const sourceLinks=xs=>xs.map(([t,url])=>'<a class="btn sm" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(t)+' ↗</a>').join(' ');
 const chapterRefs=l=>'<div class="clinical-refs">'+(l.dose?.length?'<b>Dosing references</b><div>'+sourceLinks(l.dose)+'</div>':'')+'<details><summary>References &amp; source material</summary>'+sourceLinks(l.refs)+'</details></div>';
@@ -3032,42 +3289,20 @@ for(const [i,[name,prompt,q,model,ch,urls]] of stations.entries()){
  DATA.crqs.push({id:'WS'+(i+1),title:name,stem:prompt,ch:ch+1,source_type:'new',year_tag:'Workshop',urls,subs:[{label,q,model,rubric:[],guide:{where:prompt,why:q,write:model}}]});
  DATA.frameworks.push({title:name,when_use:q,steps:[prompt],golden_template:model});
 }
-function showHub(){
-  const target=document.getElementById('courseHub');
-  if(!target)return;
-  const course=track,pref=prefs,sources=window.study.materials,e=esc;
-  const btn=(ac,t,cl)=>'<button class="btn sm '+(cl.includes('on')?'pri':'')+'" data-ac="'+ac+'">'+t+'</button>',links=sourceLinks;
-  const weekOne=[
+const weekOne=[
 ['4 Jan','08:00 ปฐมนิเทศ ห้อง 325 ตึก อปร · แพทยสภา / Transfusion / Antibiotics / Medication review / Orthopedics / Toxicology'],
 ['5 Jan','Sepsis / Palliative care / ENT / Gastroenterology / Nephrology'],['6 Jan','Endocrinology / Hematology / Hospital accreditation / Older adults / Trauma / OB-GYN / Ophthalmology'],['7 Jan','Pediatric emergencies & CPR / ECG / Professional laws / Medical records & certificates'],['8 Jan','Chest · recorded lecture 08:00–09:30 และ workshop ที่ภูมิสิริฯ 11C กลุ่ม A/B 09:30–12:00 ส่วน C/D 13:00–16:00']]
 const blocks=['ACLS 1 · ACLS 2 · Communication / Ethics · Workflow / Wellbeing · SDL / Older adults · Photo AM / Ortho · SDL · Medication / SDL',
 'Workflow / Ethics · Medication / Older adults · ACLS 1 · ACLS 2 · Communication / Wellbeing · SDL · Photo AM / Ortho · SDL',
 'SDL / Older adults · Communication / SDL · Workflow / Wellbeing · Medication / Ethics · ACLS 1 · ACLS 2 · Ortho / SDL · Photo AM / SDL',
 'Communication / Ortho · Workflow / Ethics · Medication / SDL · Wellbeing / Older adults · SDL · SDL / Photo PM · ACLS 1 · ACLS 2']
-function hub(){
- const g=pref.group||0,day=(d,t)=>'<div style="display:grid;grid-template-columns:58px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line)"><b>'+d+'</b><span>'+t+'</span></div>'
- return '<h1>Course Hub</h1><p>'+titles[course]+' · '+codes[course]+'</p><div class="group"><div class="box"><div class="label">Academic year 2569 · Confirmed timetable</div><h2>22 January 2027</h2><p>สอบ MCQ ที่โถงชั้นล่าง ตึกแพทยพัฒน์ แยกเวลาสองวิชา</p>'+titles.map((t,i)=>'<p class="'+(course===i?'flat':'sub')+'">'+times[i]+' &nbsp; '+t+'</p>').join('')+links([['Week 3 · Exam timetable',sources[course][0][1][0][1]+'#gid=1773787990']])+'</div><div class="box"><div class="label">Previous edition · Verify with faculty</div><h2>Assessment</h2>'+(course?'<p>คู่มือปี 2568 ระบุ MCQ 40 ข้อ ประเมินพฤติกรรมใน workshop และรายงาน RES discussion ชั้นปี 4 ต้องตรวจทั้ง MPL และเวลาเรียน ส่วน syllabus ปี 2567 ใช้ S/U</p><p>เตรียมอ่านทั้ง 4 เคส นำโจทย์และติดป้ายชื่อ ห้อง 208, 213, 214, 215 ตึกแพทยพัฒน์ ชั้น 2</p>':'<p>คู่มือปี 2568 ระบุ MCQ 100 ข้อใน 120 นาที ส่วน syllabus แบ่งคะแนนข้อเขียน 70 พฤติกรรม 20 และผลงาน 10 มีประเมิน ACLS ภาคปฏิบัติด้วย</p><p>คู่มือเดิมให้เข้าฝึกครบทุกฐาน ใส่กาวน์ยาวพร้อมบัตรเมื่อเรียนกลุ่มย่อย</p>')+'<small>Question counts and grading for 2569 await confirmation.</small></div></div>'+
- (course?'':'<div class="box"><h2>Before class</h2><p>4 ม.ค. ต้องเตรียม assignment ก่อนคาบ Toxicology เวลา 15:00 ชุดเก่ามี 3 เคส ฝึกวางแผนเมื่อกินพาราเซตามอลเกินขนาด ซักประวัติผู้ป่วยหมดสติ และประเมินอันตรายหลังกลืนสารไม่ทราบชนิด เช็กไฟล์ปีนี้กับคณะอีกครั้ง</p>'+links([sources[0][1][1][0],sources[0][0][1].at(-1)])+'<p style="margin-top:14px">ก่อน 6 ม.ค. ดู Thyroid Crisis ผ่าน MedUMore ก่อนเรียน Endocrinology และก่อน ACLS 1 ให้ทำ Pretest ACLS 2020 เก็บภาพผลไปแสดงเจ้าหน้าที่</p>'+links([sources[0][4][1][1]])+'</div>')+
- '<div class="box"><div class="row"><h2>January 2027</h2><div class="actions">'+'ABCD'.split('').map((t,i)=>btn('group:'+i,'Group '+t,g===i?'on small':'small')).join('')+'</div></div><p class="sub">AM / PM · Select a group to view its timetable. Confirm changes in the original sheet.</p><label>Workshop subgroup &nbsp; <input style="width:140px" type="number" min="1" max="49" placeholder="Roster no." id="roster"></label><p class="flat" id="subgroup"></p>'+
- (course?'':weekOne.map(x=>day(...x)).join(''))+blocks[g].split(' · ').map((v,i)=>course&&!v.includes('Ethics')?'':day([11,12,13,14,15,18,19,20][i]+' Jan',course?'13:00–16:00 · Clinical Ethics and Laws':v)).join('')+(course?'':day('21 Jan','Hospital workflows · Presentation & conclusion · อปร 324')+'<p class="sub">ACLS starts 08:00 · Communication starts 08:30 · Photo AM 09:30 / PM 13:30</p>')+'</div>'+
- '<div class="notice">เอกสารบางรายการต้องเปิดด้วยบัญชีนิสิต CU ตารางเรียนเป็นปี 2569 ลิงก์คู่มือและสื่อเก่ามีไว้เตรียมตัว ตรวจประกาศล่าสุดก่อนใช้ส่งงาน'+(course?' ยังไม่พบชุดวิดีโอแยกของวิชานี้ใน Flick':' ใน Flick เลือกคลิปแล้วใช้ Transcript เพื่อค้นช่วงที่สนใจ ตรวจเทียบกับเสียงจริงก่อนใช้')+'</div><div class="group">'+sources[course].map(([t,l],i)=>'<div class="box '+(!i?'wide':'')+'"><h2>'+t+'</h2>'+links(l)+'</div>').join('')+'</div>'
-}
-  target.innerHTML=hub().replace('<h1>Course Hub</h1><p>'+title+' · '+code+'</p>','');
-  target.onclick=event=>{
-   const b=event.target.closest('[data-ac]');if(!b)return;
-   const old=document.getElementById('roster').value;
-   prefs.group=Number(b.dataset.ac.split(':')[1]);localStorage.setItem(K+'prefs',JSON.stringify({...stored(K+'prefs'),group:prefs.group}));showHub();
-   const x=document.getElementById('roster');x.value=old;x.dispatchEvent(new Event('input',{bubbles:true}));
-  };
-  target.oninput=ev=>{const $=s=>document.querySelector(s); let x=ev.target;if(x.id==='roster'){let n=Number(x.value); $('#subgroup').textContent=!Number.isInteger(n)||n<1||n>49?'':(course?'Ethics · Group '+Math.ceil(n/13):'ACLS 1 · '+(n<=24?1:2)+'.'+[1,2,3,1,1,2,3,1][Math.min(7,Math.floor((n-1)/6))]+' / Chest · '+(n<=16?1:n<=33?2:3)+' / Communication & Older adults · '+Math.ceil(n/13)+' / Workflow · '+Math.ceil(n/10))} };
-}
 function installSwitcher(){
  const trigger=$('brandBtn'),menu=$('subjectMenu'),wrap=trigger.parentElement;
  document.title=title+' · '+code;
  trigger.querySelector('.brand-mark').textContent=title.toUpperCase();
  trigger.setAttribute('aria-controls',menu.id);trigger.setAttribute('aria-expanded','false');
  trigger.setAttribute('aria-label',title+' · Switch course');
- menu.innerHTML=titles.map((t,i)=>'<button type="button" data-track="'+i+'" '+(i===track?'aria-current="page"':'')+'><small>'+codes[i]+'</small>'+t+'</button>').join('')+'<button type="button" data-course-hub>Course Hub ↗</button>';
+ menu.innerHTML=titles.map((t,i)=>'<button type="button" data-track="'+i+'" '+(i===track?'aria-current="page"':'')+'><small>'+codes[i]+'</small>'+t+'</button>').join('')+'<button type="button" data-course-hub>Course Hub</button>';
  let timer;
  function open(v){clearTimeout(timer);menu.hidden=!v;trigger.setAttribute('aria-expanded',String(v))}
  wrap.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&innerWidth>860)open(true)});
@@ -3081,7 +3316,7 @@ function installSwitcher(){
  menu.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   open(false);
-  if(b.hasAttribute('data-course-hub'))return openChapter(0);
+  if(b.hasAttribute('data-course-hub')){positions.delete('course');switchTab('course');return}
   const dest=+b.dataset.track;
   if(dest===track)return switchTab('home');
   bookmark();saveState();
@@ -3089,6 +3324,157 @@ function installSwitcher(){
   history.replaceState(null,'',dest?'#ethics':'#clerkship');location.reload();
  };
  window.addEventListener('hashchange',()=>{if(['#ethics','#clerkship'].includes(location.hash)&&Number(location.hash==='#ethics')!==track)location.reload()});
+}
+function renderCourse(){
+ const all=window.study.materials,sources=all[track], links=sourceLinks,course=track;
+ const g=[0,1,2,3].includes(prefs.group)?prefs.group:0;
+ const official=sources[0][1], schedule=official[0][1], shared=all[0];
+ const sequence=blocks[g].split(' · '), dates=[11,12,13,14,15,18,19,20];
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const nextWeek=dates.map((d,i)=>[d,sequence[i]]);
+ const days=[...weekOne.map(([d,t])=>[parseInt(d),t]),...nextWeek,[21,'Hospital workflows · Presentation & conclusion · อปร 324'],[22,times[0]+' '+titles[0]+' / '+times[1]+' '+titles[1]]];
+ const caption=['Mon','Tue','Wed','Thu','Fri'];
+ function cell([d,name],i){
+   const isToday=today==='2027-01-'+String(d).padStart(2,'0');
+   let content;
+   if(d===8)content='Chest · 08:00–09:30 recorded lecture<br>Workshop · '+(g<2?'09:30–12:00':'13:00–16:00')+' · ภูมิสิริฯ 11C';
+   else if(d===22)content=titles.map((t,j)=>'<span class="session"><b>'+times[j]+'</b> '+t+'</span>').join('');
+   else if(d<=7||d===21)content=esc(name).replaceAll(' / ',' · ');
+   else content=name.split(' / ').map((x,j,a)=>'<span class="session'+(x==='Ethics'?' ethics-slot':'')+'"><b>'+(a.length===1?'Day':j?'PM':'AM')+'</b> '+(x==='Ethics'?'Clinical Ethics and Laws · 13:00–16:00':x==='Photo AM'?'Photo · 09:30':x==='Photo PM'?'Photo · 13:30':x)+'</span>').join('');
+   return '<div class="date-row'+(d===22?' exam-day':'')+'" '+(isToday?'aria-current="date"':'')+'><div><small>'+caption[i]+'</small><strong>'+String(d).padStart(2,'0')+'</strong></div><div>'+content+'</div></div>';
+ }
+ const weeks=Array.from({length:3},(_,i)=>'<section><h2>Week '+(i+1)+' <small>'+['4–8','11–15','18–22'][i]+' Jan</small></h2>'+days.slice(i*5,i*5+5).map(cell).join('')+'</section>').join('');
+ const root=$('viewRoot');
+ root.innerHTML=`<div class="course-area folio" id="courseHub">
+ <div class="folio-line"><button class="text-link" data-nav="home">‹ Home</button><span>Academic year 2569</span></div>
+ <div class="folio-line"><h1>Course Hub</h1><div class="group-pick" role="group" aria-label="Timetable group">${[...'ABCD'].map((x,i)=>'<button data-group="'+i+'" aria-pressed="'+(i===g)+'">Group '+x+'</button>').join('')}</div></div>
+ <div class="jump-links"><strong>January 2027</strong><button data-jump="prep">Preparation ↓</button><button data-jump="files">Resources ↓</button><a target="_blank" rel="noopener" href="${esc(schedule)}">Official timetable ↗</a></div>
+ <div class="weeks">${weeks}</div>
+ <div class="course-meta"><div>ACLS · 08:00 &nbsp; / &nbsp; Communication · 08:30<br>MCQ · โถงชั้นล่าง ตึกแพทยพัฒน์</div>
+ <div><label>Workshop subgroup &nbsp;<input id="roster" type="number" inputmode="numeric" min="1" max="49" placeholder="Roster no."></label><div id="subgroup" aria-live="polite"></div></div></div>
+ <div class="folio-line" id="prep"><h2>Preparation &amp; assessment</h2><button class="text-link" data-jump="courseHub">Back to top ↑</button></div>
+ <div class="course-grid"><section class="box"><h2>Before class</h2>
+ <p><b>4 Jan · 15:00</b> เตรียม assignment ก่อนเรียน Toxicology ตรวจโจทย์ปีนี้กับคณะอีกครั้ง ชุดเก่ามี 3 เคส ฝึกวางแผนเมื่อกินพาราเซตามอลเกินขนาด ซักประวัติผู้ป่วยหมดสติ และประเมินอันตรายหลังกลืนสารไม่ทราบชนิด</p>
+ ${links([shared[1][1][0],shared[0][1].at(-1)])}
+ <p><b>6 Jan</b> ดู Thyroid Crisis ผ่าน MedUMore ก่อนเรียน Endocrinology</p>
+ <p><b>${dates[sequence.indexOf('ACLS 1')]} Jan</b> ทำ Pretest ACLS 2020 ก่อน ACLS 1 แล้วเก็บภาพผลไว้แสดงเจ้าหน้าที่</p>${links([shared[4][1][1]])}
+ <p><b>${dates[sequence.findIndex(x=>x.includes('Ethics'))]} Jan</b> คู่มือเดิมให้เตรียมอ่านทั้ง 4 เคสก่อนเข้า Ethics workshop นำโจทย์และติดป้ายชื่อ</p>${links([all[1][0][1].at(-1)])}</section>
+ <section class="box"><h2>Assessment</h2><small>Previous editions · Verify with faculty for 2569</small>
+ <p><b>${titles[0]}</b><br>คู่มือปี 2568 ระบุ MCQ 100 ข้อใน 120 นาที ส่วน syllabus แบ่งคะแนนข้อเขียน 70 พฤติกรรม 20 และผลงาน 10 มีประเมิน ACLS ภาคปฏิบัติด้วย คู่มือเดิมให้เข้าฝึกครบทุกฐาน ใส่กาวน์ยาวพร้อมบัตรเมื่อเรียนกลุ่มย่อย</p>${links(shared[0][1].slice(3,5))}
+ <p><b>${titles[1]}</b><br>คู่มือปี 2568 ระบุ MCQ 40 ข้อ ประเมินพฤติกรรมใน workshop และรายงาน RES discussion ชั้นปี 4 ต้องตรวจทั้ง MPL และเวลาเรียน ส่วน syllabus ปี 2567 ใช้ S/U ห้องตามคู่มือเดิมคือ 208, 213, 214, 215 ตึกแพทยพัฒน์ ชั้น 2</p>${links(all[1][0][1].slice(3))}</section></div>
+ <div class="folio-line" id="files"><h2>Faculty resources</h2><button class="text-link" data-jump="courseHub">Back to top ↑</button></div>
+ <p class="sub">ตารางเรียนเป็นปี 2569 ตรวจประกาศล่าสุดก่อนส่งงาน เอกสารบางรายการต้องใช้บัญชีนิสิต CU ใน Flick ใช้ Transcript ค้นช่วงที่สนใจแล้วตรวจเทียบกับเสียงจริง ยังไม่พบชุดวิดีโอ Ethics แยกใน Flick</p>
+ <div class="course-grid">${all.flatMap((m,k)=>m.map(([t,l])=>'<section class="box"><small>'+titles[k]+'</small><h2>'+t+'</h2>'+links(l)+'</section>')).join('')}</div></div>`;
+ const area=$('courseHub');
+ area.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.jump){const t=$(b.dataset.jump);root.scrollTop=t===area?0:root.scrollTop+t.getBoundingClientRect().top-root.getBoundingClientRect().top-24}
+  if(b.hasAttribute('data-group')){
+   const y=root.scrollTop,no=$('roster').value;
+   prefs.group=Number(b.dataset.group);localStorage.setItem(K+'prefs',JSON.stringify({...stored(K+'prefs'),group:prefs.group}));
+   renderCourse();$('roster').value=no;$('roster').dispatchEvent(new Event('input'));root.scrollTop=y;
+   root.querySelector('[data-group][aria-pressed=true]').focus({preventScroll:true});
+  }
+ };
+ $('roster').oninput=e=>{
+  const n=Number(e.target.value), unit=Math.ceil(n/13);
+  $('subgroup').textContent=!e.target.value?'':!Number.isInteger(n)||n<1||n>49?'Enter a roster number from 1 to 49.':
+    'ACLS 1 · '+(n<=24?1:2)+'.'+[1,2,3,1,1,2,3,1][Math.min(7,Math.floor((n-1)/6))]+' / Chest · '+(n<=16?1:n<=33?2:3)+' / Communication & Older adults · '+unit+' / Workflow · '+Math.ceil(n/10)+' / Ethics · '+unit;
+ };
+}
+let lessonFilter='all',lessonQuery='';
+function nextReading(){
+ const current=getLesson(ST.ch);
+ if(!ST.readChs[current.id])return current;
+ return DATA.lessons.find(l=>l.id>current.id&&!ST.readChs[l.id])||DATA.lessons.find(l=>!ST.readChs[l.id])||current;
+}
+function renderLibrary(){
+ const list=DATA.lessons, read=list.filter(l=>ST.readChs[l.id]).length;
+ const current=list.find(l=>l.id===ST.ch), next=nextReading();
+ const remain=tabTimes().lesRem;
+ const root=$('viewRoot');
+ root.innerHTML=`<div class="folio library">
+ <div class="folio-line"><button class="text-link" data-nav="home">‹ Home</button><button class="text-link" data-nav="course">Course Hub ↗</button></div>
+ <div class="folio-line"><h1>Lessons</h1><span class="lib-progress">${read} / ${nCh} read · ${remain?fmtDur(remain)+' left':'Complete'}</span></div>
+ <div class="lib-track">${list.map(l=>'<i class="'+(ST.readChs[l.id]?'fill':'')+'"></i>').join('')}</div>
+ <button class="resume-book" data-pick-ch="${next.id}"><span><small>${read===nCh?'Review':current===next?'Continue reading':read?'Up next':'Start reading'} · Chapter ${next.id} · ~${next.mins} min</small><strong>${esc(next.title)}</strong></span><span aria-hidden="true">→</span></button>
+ <div class="folio-line library-tools"><div class="group-pick" role="group" aria-label="Filter lessons">${[['all','All'],['open','Unread'],['core','High-yield'],['notes','Notes']].map(([k,v])=>'<button data-filter-lessons="'+k+'" aria-pressed="'+(lessonFilter===k)+'">'+v+'</button>').join('')}</div>
+ <input id="findLesson" type="search" placeholder="Find a chapter…" aria-label="Find a chapter" value="${esc(lessonQuery)}"></div>
+ <div class="shelf" id="shelf"></div></div>`;
+ function refresh(){
+  let shown=0;
+  $('shelf').innerHTML=list.map(l=>{
+   const done=!!ST.readChs[l.id], note=ST.lessonNotes[l.id-1]?.trim(),high=core.includes(l.id);
+   if(lessonFilter==='open'&&done||lessonFilter==='core'&&!high||lessonFilter==='notes'&&!note)return '';
+   const text=[l.code,l.title,l.th,note,...sourceBook[l.id-1].sections.map(s=>s[0])].join(' ').toLowerCase();
+   if(!text.includes(lessonQuery.trim().toLowerCase()))return '';
+   shown++;
+   const attempted=DATA.qbank.filter(q=>q.ch===l.id&&qStudied(q)).length;
+   return `<article class="shelf-row">
+   <button class="book-entry" data-pick-ch="${l.id}"><span class="book-index ${done?'finished':''}">${done?'✓':String(l.id).padStart(2,'0')}</span><span>
+   <strong>${esc(l.title)}</strong><small>${done?'Read':positions.get('L'+l.id)?.[0]?'In progress':'Unread'} · ~${l.mins} min${high?' · High-yield':''}${note?' · Notes':''}</small></span></button>
+   <button class="book-practice" data-go-sba-ch="${l.id}" aria-label="Practice chapter ${l.id}">${attempted?attempted+'/':''}${l.tos} ↗</button></article>`;
+  }).join('');
+  if(!shown)$('shelf').innerHTML='<p>No matching chapters. <button class="text-link" data-filter-lessons="clear">Clear filters</button></p>';
+ }
+ $('findLesson').oninput=e=>{lessonQuery=e.target.value;refresh()};
+ root.querySelector('.library').onclick=e=>{
+  const target=e.target.closest('[data-filter-lessons]');if(!target)return;
+  lessonFilter=target.dataset.filterLessons;
+  if(lessonFilter==='clear'){lessonFilter='all';lessonQuery=$('findLesson').value=''}
+  root.querySelectorAll('[data-filter-lessons]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filterLessons===lessonFilter)));
+  refresh();
+ };
+ refresh();
+}
+const barKey='clinical.reader.ui.navbar';
+function installBar(){
+ const shell=$('app'),bar=$('readerHeader'),handle=$('barHandle');
+ let timer, pinned=localStorage.getItem(barKey)==='pinned',keyboard=false;
+ function reveal(value){
+  clearTimeout(timer);timer=null;value=pinned||value;
+  if(!value){$('subjectMenu').hidden=true;$('brandBtn').setAttribute('aria-expanded','false')}
+  shell.classList.toggle('bar-open',value);
+  bar.inert=!value;
+  handle.setAttribute('aria-expanded',String(value));
+  handle.setAttribute('aria-label',value?'Hide navigation':'Show navigation');
+  if(value)syncNavIndicator();
+ }
+ function apply(){shell.classList.toggle('bar-pinned',pinned);reveal(pinned)}
+ apply();
+ function leave(e){
+  if(e.pointerType==='mouse'&&!keyboard&&!pinned)timer=setTimeout(()=>reveal(false),240);
+ }
+ handle.onpointerenter=e=>{if(e.pointerType==='mouse'){keyboard=false;reveal(true)}};
+ bar.onpointerenter=()=>{clearTimeout(timer);timer=null};
+ handle.onpointerleave=bar.onpointerleave=leave;
+ handle.onclick=e=>{
+   keyboard=!e.detail;
+   reveal(keyboard||bar.inert);
+   if(keyboard)$('brandBtn').focus();
+ };
+ document.addEventListener('pointermove',e=>{
+   if(e.pointerType==='mouse'&&!keyboard&&!bar.inert&&!pinned&&!bar.contains(e.target)&&e.target!==handle&&!timer)leave(e);
+   if(e.pointerType==='mouse'&&e.clientY<9&&!pinned&&bar.inert&&!document.querySelector('.scrim.open,.modal-scrim.open'))reveal(true);
+ },{passive:true});
+ document.addEventListener('pointerdown',e=>{
+  keyboard=false;if(!bar.contains(e.target)&&!handle.contains(e.target))reveal(false);
+ },true);
+ document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!pinned&&!bar.inert&&$('subjectMenu').hidden){
+    e.preventDefault();reveal(false);handle.focus();
+   }
+   if(e.key==='Tab'&&bar.contains(e.target))keyboard=true;
+ },true);
+ bar.addEventListener('focusout',e=>{if(keyboard&&e.relatedTarget&&!bar.contains(e.relatedTarget))reveal(false)});
+ bar.addEventListener('click',e=>{
+  if(e.target.closest('.tnav,.hbtn,[data-course-hub],[data-track]'))reveal(false);
+ });
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-bar]');if(!b)return;
+  pinned=b.dataset.bar==='pinned';localStorage.setItem(barKey,b.dataset.bar);apply();
+  document.querySelectorAll('[data-bar]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+ });
 }
 
 
@@ -3811,7 +4197,7 @@ return c.year_tag;
   }
 
   function updateNavUI() {
-    document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === ST.tab));
+    document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === (ST.tab==='library'?'lessons':ST.tab)));
     const ftr = $('quizFtr');
     const showFtr = spMode() || (ST.tab === 'sba' && ST.qbView === 'active' && !setSummaryOpen && ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done)));
     ftr.classList.toggle('hide', !showFtr);
@@ -3833,7 +4219,7 @@ document.addEventListener('click',e=>{
  if(ST.reviewed[id])delete ST.reviewed[id];else ST.reviewed[id]=true;
  btn.textContent=ST.reviewed[id]?'✓ Reviewed':'Mark reviewed';saveState();
 });
-  function pageKey(){if(spMode())return 'sprint:'+spState().id+':'+(spNow()?.key||ST.tab);return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch+(ST.ch===8 && viewingStatsGuide?'-guide':''):ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
+  function pageKey(){if(["library","course"].includes(ST.tab))return ST.tab;if(spMode())return 'sprint:'+spState().id+':'+(spNow()?.key||ST.tab);return ST.tab==='home'?'home':ST.tab==='lessons'?'L'+ST.ch+(ST.ch===8 && viewingStatsGuide?'-guide':''):ST.tab==='crq'?(ST.crqView==='hub'?'Chub':'C'+ST.crqId+ST.crqScope):ST.tab==='rapid'?'RR'+ST.rrCat:(ST.qbView==='hub'&&!setSummaryOpen?'Qhub':'Q'+ST.qbMode+ST.qbIdx+ST.qbCat+(setSummaryOpen?'S':''))}
   function bookmark(){
     const el=$('lessonPane')||$('viewRoot');
     const list=document.querySelector('.rail-list');
@@ -3949,20 +4335,20 @@ if(ST.tab==='lessons')ST.positions[pageKey()]=positions.get(pageKey());
     const estTxt=m=>m>0?fmtDur(m)+' left':'Complete';
     const now=formatNowParts();
     const current=getLesson(ST.ch);
-    const next=ST.readChs[current.id]?(lessons.find(l=>l.id>current.id&&!ST.readChs[l.id])||lessons.find(l=>!ST.readChs[l.id])||current):current;
+    const next=nextReading();
     const row=(tab,title,n,total,detail)=>`<button class="sb-row" data-go="${tab}">
       <div class="sb-row-top"><span>${title}</span><span class="sb-count">${n}<small> / ${total}</small></span></div>
       <span class="sb-track"><i style="width:${total?100*n/total:0}%"></i></span>
       <small class="sb-detail">${detail}</small></button>`;
     const m=ST.mock;
     const mockCount=m?m.ids.filter(id=>m.done?m.ans[id]===qbank[id-1]?.answer:m.ans[id]).length:0;
-    const label=next!==current?'Up next':read===lessons.length?'Review':!read&&!next.id&&!positions.get('L0')?.[0]?'Start reading':'Continue reading';
+    const label=next!==current?'Up next':read===lessons.length?'Review':!read&&!ST.ch?'Start reading':'Continue reading';
     const totalLeft=tt.totalRem>0?` · ${fmtDur(tt.totalRem)} left`:' · All complete';
     $('viewRoot').innerHTML=`<section class="studyBrief${animate?' view-enter':''}">
       <div class="sb-hero">
 <img alt="${artwork.join(', ')}" src="data:image/jpeg;base64,${window.study.art[track]}">
         <div class="sb-scrim" aria-hidden="true"></div>
-        <div class="sb-top"><div class="sb-dateline"><time data-clock-long title="${now.fullTitle}">${now.longHTML}</time><button type="button" class="sb-exam" data-exam-info aria-haspopup="dialog">22 Jan · ${examTime} <span aria-hidden="true">ⓘ</span></button></div><span>MDCU &nbsp;/&nbsp; ${code}</span></div>
+        <div class="sb-top"><div class="sb-dateline"><time data-clock-long title="${now.fullTitle}">${now.longHTML}</time><button type="button" class="sb-exam" data-exam-info aria-haspopup="dialog">22 Jan · ${examTime} <span aria-hidden="true">ⓘ</span></button></div><button class="hub-shortcut" data-go="course">Course Hub ↗</button></div>
 <h1>${track?"CLINICAL ETHICS <span>AND LAWS</span>":"INTRODUCTION TO <span>CLINICAL CLERKSHIP</span>"}</h1>
 <div class="sb-credit"><i>${artwork[0]}</i> · ${artwork[1]}</div>
       </div>
@@ -3999,9 +4385,9 @@ ${row('crq','Workshops',crqs.filter((c,i)=>ST.reviewed[i]||ST.crqDrafts[c.id+':'
 
         </div>`);
       $('modalSheet').querySelector('[data-close-modal]').focus();
-$('modalSheet').querySelector('[data-open-hub]').onclick=()=>{closeModal();openChapter(0)};
+$('modalSheet').querySelector('[data-open-hub]').onclick=()=>{closeModal();switchTab('course')};
     };
-    $('viewRoot').querySelector('[data-continue]').onclick=()=>{ST.ch=next.id;switchTab('lessons')};
+    $('viewRoot').querySelector('[data-continue]').onclick=()=>{openChapter(next.id)};
     $('viewRoot').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchTab(b.dataset.go));
     $('viewRoot').querySelectorAll('[data-mode-link]').forEach(b=>b.onclick=()=>{
       const mode=b.dataset.modeLink;
@@ -4016,6 +4402,7 @@ $('modalSheet').querySelector('[data-open-hub]').onclick=()=>{closeModal();openC
   }
 
   function openChapter(id, guide = false) {
+  if(!Number(id))return switchTab('course');
     clearTimeout(autoNextTimer);
     bookmark();
     viewingStatsGuide = guide && Number(id) === 8;
@@ -4027,6 +4414,8 @@ $('modalSheet').querySelector('[data-open-hub]').onclick=()=>{closeModal();openC
   }
 
   function switchTab(tab) {
+    if(tab==='lessons') tab='library';if(tab==='course')positions.delete('course');
+    if(tab===ST.tab&&['course','library'].includes(tab)){$('viewRoot').scrollTop=0;return}
     clearTimeout(autoNextTimer);
     if (tab !== 'sba' && spMode()) bookmark();
     if (tab !== 'sba') { retrying = {}; clearTimeout(setSummaryPrintTimer); }
@@ -4081,7 +4470,7 @@ $('modalSheet').querySelector('[data-open-hub]').onclick=()=>{closeModal();openC
     else if (ST.tab === 'sba') renderSba(animate);
     else if (ST.tab === 'crq') renderCrq(animate);
     else if (ST.tab === 'rapid') renderRapid(animate);
-if($('courseHub'))showHub();
+else if(ST.tab==='course')renderCourse();else if(ST.tab==='library')renderLibrary();
     attachPBlur($('viewRoot'));
     syncNavIndicator();
     formatMath($('viewRoot'));
@@ -4360,7 +4749,7 @@ function renderCh14Extras(){return ""}
 
     return `
       ${ch0Hero}
-      <div class="ch-head">
+      <button class="text-link to-library" data-nav="lessons">‹ All lessons</button><div class="ch-head">
         <div class="ch-eyebrow">
           <span class="chip accent">${esc(codeLabel)}</span>
           <span class="chip">${starsText(l.stars)} · ${l.id === 0 ? 'Core Primer' : esc(l.tos)}</span>
@@ -4412,7 +4801,7 @@ ${l.id===0?'<div id="courseHub" class="course-area"></div>':`${chapterRefs(sourc
         <div class="rail-full" id="railFull" aria-hidden="${collapsed}">
           <div class="rail-head">
             <div class="rail-title-row">
-              <span class="rail-title">${ST.fastOnly ? 'High-yield chapters' : `Chapters (0–${nCh})`}</span>
+              <span class="rail-title">${ST.fastOnly ? 'High-yield chapters' : `Chapters (1–${nCh})`}</span>
               <div class="rail-title-actions">
                 <span class="rail-prog">${doneCnt}/${scopeLessons.length} (${pct}%)</span>
                 <button type="button" class="rail-collapse-btn" id="railCollapseBtn" title="Collapse sidebar ([)" aria-label="Collapse sidebar">
@@ -5368,7 +5757,7 @@ ${chapterRefs(sourceBook[q.ch-1])}
     const searchBar = isMockActive ? '' : `<div class="qb-toolbar-row">
       <div class="qb-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search: NNT, 77-5..." autocomplete="off">
+        <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search questions…" autocomplete="off">
         ${ST.qbSearch ? `<button type="button" class="qb-search-clr" id="qbSearchClr" aria-label="Clear search">✕</button>` : ''}
       </div>
       <button type="button" class="btn sm qb-flt-btn${ST.mobFltOpen || fltActive ? ' on' : ''}" id="mobFltBtn" aria-expanded="${!!ST.mobFltOpen}">
@@ -6464,7 +6853,10 @@ function paperLinks(id){
     modalKind = 'settings';
     openModal(`
       <div class="sheet-head"><h3>Appearance &amp; Settings</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
-      ${cloudPanel()}
+      <div class="set-sub">Top navigation</div>
+<div class="seg bar-settings" role="group" aria-label="Top navigation"><button data-bar="auto" aria-pressed="${localStorage.getItem(barKey)!=='pinned'}">Auto-hide</button><button data-bar="pinned" aria-pressed="${localStorage.getItem(barKey)==='pinned'}">Always visible</button></div>
+<p class="bar-hint">Hover at the top edge or tap the handle to show navigation.</p>
+${cloudPanel()}
       <div class="set-sub">Mode</div>
       <div class="seg" style="display:flex;width:100%">
         ${[['light','Light'],['dark','Dark'],['system','System']].map(([id, lb]) => `<button type="button" style="flex:1" aria-pressed="${curTheme === id}" data-set-theme="${id}">${lb}</button>`).join('')}
@@ -6534,7 +6926,7 @@ function paperLinks(id){
     const totalReadCnt = DATA.lessons.filter(x => ST.readChs[x.id]).length;
     modalKind = 'toc';
     openModal(`
-      <div class="sheet-head"><h3>Chapters (0–${nCh})</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
+      <div class="sheet-head"><h3>Chapters (1–${nCh})</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
       <div class="rail-sub-row" style="margin-bottom:9px"><button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="mobFastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'Showing all 15 chapters'}</button><span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span></div>
       ${totalReadCnt > 0 ? `<div class="rail-reset-row" style="margin:0 0 9px;padding:7px 0;border-top:none;border-bottom:1px solid var(--line)"><span>${totalReadCnt}/${DATA.lessons.length} chapters read</span>${holdBtnHTML('lessons', 'Hold · Reset read', { cls: 'xs', holdText: 'Resetting…' })}</div>` : ''}
       <div>${railListHTML()}</div>
@@ -7744,6 +8136,7 @@ function paperLinks(id){
       ST.qbCh = String(goSbaCh.dataset.goSbaCh);
       saveState();
       render(true);
+      $('viewRoot').scrollTop=0;
       return;
     }
     if (t.closest('[data-go-sba-past]')) {
@@ -10051,7 +10444,14 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
   }
 
   if (ST.mock && !ST.mock.done && spState()?.on) spState().all = true;
-installSwitcher(); render(true);
+installSwitcher(); installBar();
+const viewURL=new URL(location.href);
+const entry={course:'course',lessons:'library'}[viewURL.searchParams.get('view')];
+if(['course','library'].includes(entry)&&ST.tab==='home'){
+ ST.tab=entry;
+ viewURL.searchParams.delete('view');history.replaceState(null,'',viewURL.href);
+}
+render(false);
 
 
 
