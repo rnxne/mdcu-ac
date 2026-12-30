@@ -3220,6 +3220,16 @@ border:solid var(--accent);border-width:0 1.7px 1.7px 0;transform:rotate(-45deg)
 @media(forced-colors:active){.edition{border:1px solid ButtonText}.edition[aria-pressed=true]{outline:3px solid Highlight}.checkmark{forced-color-adjust:none}}
 .sync-panel .field-hint{margin:10px 0 3px;font-size:12px;font-weight:550;color:var(--ink-2)}
 @media(prefers-reduced-transparency:reduce){.appearance-head{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+/* Animated Theme Toggler (View Transitions circular reveal) */
+:root[data-theme-vt="active"]::view-transition-old(root),
+:root[data-theme-vt="active"]::view-transition-new(root){animation:none;mix-blend-mode:normal}
+:root[data-theme-vt="active"]::view-transition-group(root){animation-duration:var(--theme-vt-duration,460ms)}
+:root[data-theme-vt="active"]::view-transition-old(root){z-index:1}
+:root[data-theme-vt="active"]::view-transition-new(root){z-index:9999;clip-path:var(--theme-vt-clip-from,circle(0% at 50% 50%))}
+#quickModeBtn svg{transition:transform .28s var(--spring)}
+#quickModeBtn:active svg{transform:scale(.84) rotate(-18deg)}
+@media(hover:hover){#quickModeBtn:hover svg{transform:rotate(14deg) scale(1.06)}}
+@media(prefers-reduced-motion:reduce){#quickModeBtn svg{transition:none!important}}
 
 /* Responsive text styles. Use the device's own UI face, including its script fallback. */
 :root {
@@ -3973,7 +3983,65 @@ function selectSetting(btn,attr){
  if(attr==='data-set-pal')$('selectedName').textContent=btn.querySelector('.edition-title').textContent;
  syncNavIndicator();
 }
+function syncQuickModeIcon(){
+ const btn=$('quickModeBtn');
+ if(!btn)return;
+ const isDark=document.documentElement.getAttribute('data-mode')==='dark';
+ btn.setAttribute('aria-pressed',String(isDark));
+ btn.setAttribute('aria-label',isDark?'Switch to light mode':'Switch to dark mode');
+ btn.setAttribute('title',isDark?'Switch to Light mode':'Switch to Dark mode');
+ btn.innerHTML=modeIcon(isDark?'light':'dark');
+}
+let _themeVtBusy=false,_themeVtAnim=null;
+function runThemeTransition(originEl,applyFn,duration=460){
+ const root=document.documentElement;
+ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const vw=window.innerWidth,vh=window.innerHeight;
+ if(_themeVtBusy||root.dataset.themeVt==='active'||reduced||typeof document.startViewTransition!=='function'||vw<=0||vh<=0){
+  applyFn();
+  return;
+ }
+ let cx=vw/2,cy=vh/2;
+ if(originEl&&typeof originEl.getBoundingClientRect==='function'){
+  const r=originEl.getBoundingClientRect();
+  if(r.width>0||r.height>0){
+   cx=Math.min(vw,Math.max(0,r.left+r.width/2));
+   cy=Math.min(vh,Math.max(0,r.top+r.height/2));
+  }
+ }
+ const maxR=Math.ceil(Math.hypot(Math.max(cx,vw-cx),Math.max(cy,vh-cy)))+2;
+ const clipPath=[`circle(0px at ${cx}px ${cy}px)`,`circle(${maxR}px at ${cx}px ${cy}px)`];
+ root.dataset.themeVt='active';
+ root.style.setProperty('--theme-vt-duration',duration+'ms');
+ root.style.setProperty('--theme-vt-clip-from',clipPath[0]);
+ const cleanup=()=>{
+  _themeVtBusy=false;
+  delete root.dataset.themeVt;
+  root.style.removeProperty('--theme-vt-duration');
+  root.style.removeProperty('--theme-vt-clip-from');
+  if(_themeVtAnim){try{_themeVtAnim.cancel()}catch(_){}_themeVtAnim=null}
+ };
+ _themeVtBusy=true;
+ let vt;
+ try{
+  vt=document.startViewTransition(()=>{applyFn()});
+ }catch(_){
+  cleanup();
+  applyFn();
+  return;
+ }
+ if(vt&&vt.finished&&typeof vt.finished.finally==='function'){
+  vt.finished.finally(cleanup).catch(()=>{});
+ }else{cleanup()}
+ if(vt&&vt.ready&&typeof vt.ready.then==='function'){
+  vt.ready.then(()=>{
+   if(!_themeVtBusy)return;
+   _themeVtAnim=root.animate({clipPath},{duration,easing:'ease-in-out',fill:'forwards',pseudoElement:'::view-transition-new(root)'});
+  }).catch(()=>{});
+ }
+}
 function installAppearance(){
+ syncQuickModeIcon();
  const system=matchMedia('(prefers-color-scheme: dark)');
  system.addEventListener('change',()=>{if(localStorage.getItem('clinical.reader.ui.theme')==='system')applyTheme('system')});
  const sheet=$('modalSheet');
@@ -8041,6 +8109,7 @@ ${scaleControl()}
     const dark = (mode === 'dark') || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.setAttribute('data-mode', 'dark');
     else document.documentElement.removeAttribute('data-mode');
+    syncQuickModeIcon();
   }
 
   /* ============================================================
@@ -8850,8 +8919,9 @@ ${scaleControl()}
     if (t.closest('#cmdBtn')) { openCmd(); return; }
     if (t.closest('#cmdClose') || t === $('cmdScrim')) { closeCmd(); return; }
     if (t.closest('#quickModeBtn')) {
+      const qBtn = t.closest('#quickModeBtn');
       const isDark = document.documentElement.getAttribute('data-mode') === 'dark';
-      applyTheme(isDark ? 'light' : 'dark');
+      runThemeTransition(qBtn, () => { applyTheme(isDark ? 'light' : 'dark'); });
       toast(isDark ? 'Light mode' : 'Dark mode');
       return;
     }
@@ -8867,12 +8937,25 @@ ${scaleControl()}
 
     // Settings
     const thBtn = t.closest('[data-set-theme]');
-    if (thBtn) { applyTheme(thBtn.dataset.setTheme); selectSetting(thBtn,'data-set-theme'); return; }
+    if (thBtn) { const _nextTh = thBtn.dataset.setTheme;
+      const _wasDark = document.documentElement.getAttribute('data-mode') === 'dark';
+      const _willDark = (_nextTh === 'dark') || (_nextTh === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (_wasDark !== _willDark) {
+        runThemeTransition(thBtn, () => { applyTheme(_nextTh); selectSetting(thBtn,'data-set-theme'); });
+      } else {
+        applyTheme(_nextTh); selectSetting(thBtn,'data-set-theme');
+      } return; }
     const palBtn = t.closest('[data-set-pal]');
     if (palBtn) {
-      document.documentElement.setAttribute('data-palette', palBtn.dataset.setPal);
-      localStorage.setItem('clinical.reader.ui.palette', palBtn.dataset.setPal);
-      selectSetting(palBtn,'data-set-pal');
+      const _nextPal = palBtn.dataset.setPal;
+      const _curPal = document.documentElement.getAttribute('data-palette') || 'paper';
+      const _applyPal = () => {
+        document.documentElement.setAttribute('data-palette', _nextPal);
+        localStorage.setItem('clinical.reader.ui.palette', _nextPal);
+        selectSetting(palBtn,'data-set-pal');
+      };
+      if (_nextPal !== _curPal) runThemeTransition(palBtn, _applyPal);
+      else _applyPal();
       return;
     }
     const tsBtn = t.closest('[data-set-ts]');
