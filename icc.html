@@ -16,11 +16,11 @@
     var p=localStorage.getItem('clinical.reader.ui.palette')||'paper';
     if(allowed.indexOf(p)===-1) p='paper';
     document.documentElement.setAttribute('data-palette',p);
-    var ts=localStorage.getItem('clinical.reader.ui.tsize')||localStorage.getItem('clinical.reader.ui.tsize')||'1';
+    var ts=localStorage.getItem('clinical.reader.ui.tsize')||'1';
     if(['0','1','2','3'].indexOf(ts)===-1) ts='1';
     document.documentElement.setAttribute('data-tsize',ts);
-    var fn=localStorage.getItem('clinical.reader.ui.font')||'sans';
-    if(['sans','looped','system'].indexOf(fn)===-1) fn='sans';
+    var fn=localStorage.getItem('clinical.reader.ui.font')||'system';
+    if(['sans','looped','system'].indexOf(fn)===-1) fn='system';
     document.documentElement.setAttribute('data-font',fn);
   }catch(_){}
 })();
@@ -314,13 +314,13 @@ color-scheme: dark;
 
 
 
-:root[data-tsize="0"]{--fs-base:13.8px;--fs-stem:15.2px;--fs-opt:13.8px;--fs-exp:13.2px}
-:root[data-tsize="1"]{--fs-base:15px;--fs-stem:16.5px;--fs-opt:15px;--fs-exp:14.2px}
-:root[data-tsize="2"]{--fs-base:16.4px;--fs-stem:18px;--fs-opt:16.2px;--fs-exp:15.2px}
-:root[data-tsize="3"]{--fs-base:17.8px;--fs-stem:19.5px;--fs-opt:17.6px;--fs-exp:16.2px}
-:root[data-font="sans"]{--font-sans:"IBM Plex Sans Thai","Sukhumvit Set",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-:root[data-font="looped"]{--font-sans:"IBM Plex Sans Thai Looped","Sukhumvit Set",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-:root[data-font="system"]{--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Sukhumvit Set","Helvetica Neue",system-ui,sans-serif}
+
+
+
+
+
+
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; -webkit-text-size-adjust: 100%; }
 html:not(.in-iframe) body { height: 100dvh; }
@@ -3185,6 +3185,90 @@ border:solid var(--accent);border-width:0 1.7px 1.7px 0;transform:rotate(-45deg)
 @media(forced-colors:active){.edition{border:1px solid ButtonText}.edition[aria-pressed=true]{outline:3px solid Highlight}.checkmark{forced-color-adjust:none}}
 .sync-panel .field-hint{margin:10px 0 3px;font-size:12px;font-weight:550;color:var(--ink-2)}
 @media(prefers-reduced-transparency:reduce){.appearance-head{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Responsive text styles. Use the device's own UI face, including its script fallback. */
+:root {
+ --native:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,"Noto Sans Thai","IBM Plex Sans Thai",sans-serif;
+ --ui-font:var(--native);--font-sans:var(--native);--font-serif:var(--native);--font-mono:var(--native);
+ --reading:var(--native);--body-size:1rem;--step:0rem;
+ --fs-base:calc(var(--body-size) + var(--step));
+ --fs-stem:calc(var(--fs-base) + .0625rem);--fs-opt:var(--fs-base);
+ --fs-exp:calc(var(--fs-base) - .03125rem);--support:calc(var(--fs-base) - .0625rem);
+ font-optical-sizing:auto;
+}
+:root[data-font=sans]{--reading:"IBM Plex Sans Thai",var(--native)}
+:root[data-font=looped]{--reading:"IBM Plex Sans Thai Looped",var(--native)}
+:root[data-tsize="0"]{--step:-.09375rem}
+:root[data-tsize="2"]{--step:.125rem}
+:root[data-tsize="3"]{--step:.25rem}
+@media(max-width:1199px),(pointer:coarse){:root{--body-size:1.0625rem}}
+.studyBrief{--book:var(--native)}
+.studyBrief .sb-hero h1{font-weight:650;letter-spacing:-.036em;line-height:1.05}
+.sb-next,.sb-row-top,.sb-count{font-weight:600;letter-spacing:-.018em}
+.sb-top,.sb-credit{font-style:normal}
+.sb-count,.chip,.brand-clock,.counter,.session b,.q-idx,.rail-prog,.tnav,.book-index,.sec-num,.rr-ch-btn,.sp-head-row{font-variant-numeric:tabular-nums}
+.folio h1,.folio h2,.book-entry strong,.resume-book strong,.date-row strong,.sample-title,.hub-wrap h1,.ch-title,.rr-head h1{font-weight:680;letter-spacing:-.023em;line-height:1.2;text-wrap:balance}
+.book-entry strong,.resume-book strong,.date-row strong{font-weight:610;letter-spacing:-.014em}
+.ch-title{font-size:clamp(1.45rem,calc(var(--fs-base) + .5rem + .4vw),2.15rem);margin-bottom:.4em}
+.folio .box,.folio p{line-height:1.65}
+.folio .date-row{font-size:clamp(.875rem,var(--support),1.05rem);line-height:1.48;overflow-wrap:anywhere}
+.folio .session b{font-size:.8rem}
+.book-entry small,.bar-hint,.hub-wrap .sub,.rr-sub,.course-meta{font-size:.875rem;line-height:1.5}
+.book-entry small{font-size:var(--support)}
+:where(.lesson-inner,.sub-body,.sp-work,.q-body,.rr-wrap,.gl-item,.sheet,.drawer) :is(p,li,.T,.q-stem,.rr-ans,.rr-why,.rr-clue,.oexp,.exp-card){text-wrap:pretty;overflow-wrap:anywhere;word-break:normal}
+:is(.sample-copy,.ch-sub,.sec-body,.sec-h,.rc-box,.fm-eq,.q-stem,.opt-btn .T,.oexp,.exp-card,.hint-box,.rr-fm-eq,.rr-fm-cue,.rr-clue,.rr-ans,.rr-why,.sp-fm-top,.sp-fm-cue,.sp-fm-tpl,.sp-fm-ol,.sp-trap,.sp-crq-cue,.crq-stem,.sub-q,.sub-body,.fw-when,.fw-card ol,.fw-tpl,.gl-item-t,.gl-item-d,.gl-item-e,.book-entry small,.note-box textarea) {
+ font-family:var(--reading);letter-spacing:normal;overflow-wrap:anywhere;
+}
+.sec-h,.gl-item-t,.sub-q{font-size:calc(var(--fs-base) + .125rem);font-weight:600;line-height:1.48;text-wrap:pretty}
+.sec-num{font-size:.78rem;vertical-align:.08em}
+.sec-body,.sample-copy,.crq-stem,.sub-body,.gl-item-d,.fw-card ol,.sp-fm-ol,.fw-tpl,.sp-fm-tpl,.rr-clue,.note-box textarea,.crq-write.note-box textarea{font-size:var(--fs-base);line-height:1.68}
+.sec-body p{line-height:1.73}
+.ch-sub,.rc-box,.gl-item-e,.sub-trap,.sub-rubric,.fw-when,.hint-box,.sp-crq-cue{font-size:var(--support);line-height:1.62;color:var(--ink-2)}
+.q-stem,.qb-page.qb-locked .q-body .q-stem{font-size:var(--fs-stem);line-height:1.62;font-weight:500}
+.opt-btn .T{font-size:var(--fs-opt);line-height:1.6}
+.qb-page.qb-locked .q-body .exp-card,.qb-page.qb-locked .q-body.has-exp .exp-card,.exp-card.note,.orow .oexp{font-size:var(--fs-exp);line-height:1.66}
+.rr-fm-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));align-items:stretch}
+.rr-fm-card{min-width:0;border-color:var(--line)}
+.rr-fm-card-h,.sp-fm-gh b{font-size:clamp(.875rem,var(--support),1.125rem);font-weight:600;line-height:1.38}
+.rr-fm-card-h{padding:9px 15px}
+.rr-fm-card-h span{overflow-wrap:anywhere}
+.rr-ch-btn{font:600 .78rem/1.3 var(--native);padding:5px 9px;border-radius:20px;color:var(--accent);white-space:nowrap}
+.rr-fm-row{display:block;padding:14px 16px 16px}
+.rr-fm-eq,.sp-fm-top,.fm-eq,.rr-ans{display:block;font-size:var(--fs-base);font-weight:600;line-height:1.52;color:var(--accent);margin:0 0 .4em;text-wrap:pretty;word-break:normal}
+.rr-fm-cue,.sp-fm-cue,.rr-why{font-size:var(--support);line-height:1.62;color:var(--ink-2);text-wrap:pretty}
+.quantity{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rr-clue{line-height:1.62}
+.rr-fm-hdr h2,.rr-sec-hdr h2{font-size:1rem;letter-spacing:-.01em}
+.rr-fm-hdr,.rr-fm-hdr h2{flex-wrap:wrap}
+@media(max-width:520px){
+ .rr-fm-row{padding:12px 13px 14px}
+ .rr-fm-card-h{padding:8px 12px}
+ .sub-head{flex-wrap:wrap}.sub-q{flex-basis:100%}
+ .sub-head-acts{max-width:100%}
+}
+.font-prev-system{font-family:var(--native)}
+.appearance-head~.font-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.font-grid .font-opt{position:relative;padding:12px 4px 10px;text-align:center;align-items:center;gap:4px;border-radius:13px}
+.font-opt span{font-size:clamp(1.1rem,5.2vw,1.375rem);line-height:1.42;color:var(--ink);font-weight:500}
+.font-opt b{font:550 .8125rem/1.35 var(--native);color:var(--muted)}
+.font-opt[aria-pressed=true] :is(span,b){color:var(--accent)}
+.font-opt[aria-pressed=true]::after{content:'';position:absolute;top:7px;right:8px;height:7px;width:7px;border-radius:50%;background:var(--accent)}
+.sheet .seg.sizes button{padding-inline:3px;font-variant-numeric:tabular-nums;min-width:0}
+@media(pointer:coarse){.rr-fm-card-h button{min-height:36px}.note-box textarea{font-size:max(1rem,var(--fs-base))}}
+.hub-wrap .hub-sub,.rr-sec-sub,.folio p.sub,.hub-fw-banner span{font:400 var(--support)/1.58 var(--reading);text-wrap:pretty}
+.folio .course-grid .box p{font:400 var(--fs-base)/1.7 var(--reading);text-wrap:pretty}
+.hub-wrap .hub-ch-title{font-size:.9rem;line-height:1.4;display:block}
+.rr-sec-hdr>div,.rr-fm-card-h span{min-width:0}
+.q-stem,.qb-page.qb-locked .q-body .q-stem{font-weight:400}
+@media(max-width:365px) and (orientation:portrait){
+ .sb-credit{bottom:calc(7px + var(--safe-b));max-width:46%}
+ .sb-ledger{padding-bottom:calc(53px + var(--safe-b))}
+ .sb-row-top{font-size:13.5px;gap:3px}
+ .sb-count{font-size:13.5px}
+}
+.hl-item-txt,.drawer-body{font:400 var(--fs-base)/1.65 var(--reading);overflow-wrap:anywhere;word-break:normal}
+.cmd-row-t{font-size:.9375rem}
+.cmd-row-s{font-size:.8125rem}
 </style>
 </head>
 <body ontouchstart="">
@@ -4798,7 +4882,7 @@ function renderCh14Extras(){return ""}
         <h3 class="sec-h"><span class="sec-num">${esc(s.num || '')}</span>${esc(s.title)}</h3>
         ${s.cite ? `<span class="sec-cite">${esc(s.cite)}</span>` : ''}
       </div>
-      <div class="sec-body">${linkGloss(s.body_html || '')}</div>
+      <div class="sec-body" lang="th">${linkGloss(s.body_html || '')}</div>
       ${s.figures && s.figures.length ? renderFigs(s.figures) : ''}
       ${s.analogy ? `<div class="sec-analogy"><b>Analogy:</b> ${esc(s.analogy)}</div>` : ''}
       ${s.lecture_note ? `<div class="sec-lec"><b>Lecturer note:</b> ${linkGloss(esc(s.lecture_note))}</div>` : ''}
@@ -4878,7 +4962,7 @@ function renderCh14Extras(){return ""}
           ${l.qrange ? `<span class="chip">${esc(l.qrange)}</span>` : ''}
         </div>
         <h1 class="ch-title">${esc(l.id === 0 ? l.title : `Chapter ${l.id} · ${l.title}`)}</h1>
-        <p class="ch-sub">${esc(l.th || '')}</p>
+        <p class="ch-sub" lang="th">${esc(l.th || '')}</p>
         <div class="ch-actions">
           ${readAction}
           ${l.id > 0 && qCount ? `<button type="button" class="btn pri" data-go-sba-ch="${l.id}">Practice chapter (${qCount})</button>` : `<button type="button" class="btn pri" data-go-sba-past="1">Go to QBank</button>`}
@@ -5499,7 +5583,7 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
       <div class="hub-head">
         <div>
           <h1>Question Bank</h1>
-<p class="hub-sub">${qbank.length} practice MCQs · ${nCh} chapters</p>
+<p class="hub-sub" lang="th">${qbank.length} practice MCQs · ${nCh} chapters</p>
         </div>
         <div class="hub-head-r">
           ${examCountdownPillHTML()}
@@ -5684,7 +5768,7 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
           <div class="ohead">
             <button type="button" class="opt-btn" data-ans="${k}" ${isElim ? 'disabled' : ''}>
               <span class="L">${k}</span>
-              <span class="T">${esc(q.options[k])}</span>
+              <span class="T" lang="th">${readingText(q.options[k])}</span>
               ${rs ? `<span class="rs">${rs}</span>` : ''}
               ${isSolved && hasOw ? `<span class="chev">›</span>` : ''}
             </button>
@@ -5765,7 +5849,7 @@ ${chapterRefs(sourceBook[q.ch-1])}
         </div>
         <div class="q-body${isSolved ? ' has-exp' : ''}">
           <div class="q-main-pane">
-            <div class="q-stem">${isMockActive ? esc(q.stem) : linkGloss(esc(q.stem))}</div>
+            <div class="q-stem" lang="th">${isMockActive ? readingText(q.stem) : linkGloss(readingText(q.stem))}</div>
             ${renderFigs(q.imgs)}
             ${hintHTML}
             <div class="opts">${optsHTML}</div>
@@ -6388,7 +6472,7 @@ function paperLinks(id){
       <div class="hub-head">
         <div>
           <h1>Workshops</h1>
-<p class="hub-sub">${allCrqs.length} practice cases · ${track?"เตรียมอ่านทั้ง 4 เคสก่อน Workshop ตามคู่มือปี 2568":"อ่านเป้าหมาย ลองตอบออกเสียง แล้วเทียบกับแนวทางอภิปราย"}</p>
+<p class="hub-sub" lang="th">${allCrqs.length} practice cases · ${track?"เตรียมอ่านทั้ง 4 เคสก่อน Workshop ตามคู่มือปี 2568":"อ่านเป้าหมาย ลองตอบออกเสียง แล้วเทียบกับแนวทางอภิปราย"}</p>
         </div>
         <div class="hub-head-r">
           ${examCountdownPillHTML()}
@@ -6428,7 +6512,7 @@ function paperLinks(id){
         const saved=focus && !!spState()?.guides?.[key];
         return `<div class="sub-card${focus ? ' guided' : open ? ' open' : ''}" data-sub-card="${esc(key)}">
           <div class="sub-head">
-            <div class="sub-q"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
+            <div class="sub-q" lang="th"><span class="chip accent" style="margin-right:6px">${esc(s.label)}</span>${linkGloss(esc(s.q))}${s.pts ? ` <span class="chip">${s.pts} pts</span>` : ''}</div>
             <div class="sub-head-acts">
               <button type="button" class="btn sm ghost" data-copy-ai-crq="${esc(cur.id)}" data-copy-ai-sub="${esc(s.label)}" title="Copy sub-question and answer">Copy</button>
               ${focus ? `<button type="button" class="btn sm" data-sp="flag-guide" aria-pressed="${saved}">${saved?'★ Saved':'☆ Save guide'}</button>` : `<button type="button" class="btn sm${open ? '' : ' pri'}" data-toggle-sub="${esc(key)}">${open ? 'Hide answer' : 'Show answer'}</button>`}
@@ -6441,7 +6525,7 @@ function paperLinks(id){
               ${s.trap?`<div class="sub-trap"><b>จุดที่มักพลาด</b> ${linkGloss(esc(s.trap))}</div>`:''}
             </details>
             <details class="sp-more guide-source"><summary>โจทย์เต็ม ภาพและแหล่งอ้างอิง</summary>
-              <div>${paperLinks(cur.id)}<div class="crq-stem">${linkGloss(esc(cur.stem||''))}</div>${renderFigs(cur.imgs)}</div>
+              <div>${paperLinks(cur.id)}<div class="crq-stem" lang="th">${linkGloss(esc(cur.stem||''))}</div>${renderFigs(cur.imgs)}</div>
             </details>`:''}
           <div class="crq-write note-box">
             <label for="draft-${esc(key)}">Your answer</label>
@@ -6450,7 +6534,7 @@ function paperLinks(id){
             <button type="button" class="btn sm pri" data-check-draft>Compare answer</button>
             <div class="sub-rubric" role="status" hidden></div>
           </div>
-          ${focus ? '' : `<div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body">
+          ${focus ? '' : `<div class="sub-body-wrap"><div class="sub-body-inner"><div class="sub-body" lang="th">
             <div>${linkGloss(esc(s.model || '').replace(/\n+/g, '<br><br>'))}</div>
             ${s.golden_4line ? `<div class="sub-golden"><b>4-Line Model Answer:</b> ${linkGloss(esc(s.golden_4line))} <button type="button" class="btn sm ghost" style="margin-left:6px" data-copy="${esc(s.golden_4line)}">Copy</button></div>` : ''}
             ${s.rubric && s.rubric.length ? `<div class="sub-rubric"><b>Scoring Rubric:</b><ul>${s.rubric.map(r => `<li>${linkGloss(esc(r))}</li>`).join('')}</ul></div>` : ''}
@@ -6477,7 +6561,7 @@ function paperLinks(id){
         </div>
         <h2 style="font-family:var(--display-font);font-size:20px;margin:4px 0 8px">${esc(cur.id)} · ${esc(cur.title)}</h2>
         ${focus ? '' : `${paperLinks(cur.id)}
-        <div class="crq-stem">${linkGloss(esc(cur.stem || ''))}</div>
+        <div class="crq-stem" lang="th">${linkGloss(esc(cur.stem || ''))}</div>
         ${renderFigs(cur.imgs)}`}
         ${subsHTML}
       </article>`;
@@ -6543,7 +6627,7 @@ function paperLinks(id){
               const isRev = rrRevealed.has(it.id);
               return `<div class="rr-row${isRev ? ' revealed' : ''}" id="rr_${esc(it.id)}" data-rr-row="${esc(it.id)}">
                 <div class="rr-clue-cell">
-                  <div class="rr-clue">${linkGloss(it.clue || '')}</div>
+                  <div class="rr-clue" lang="th">${linkGloss(groupQuantities(it.clue || ''))}</div>
                   <div class="rr-clue-meta">
                     ${it.hy ? `<span class="rr-hy-tag">High-yield</span>` : ''}
                     <button type="button" class="rr-ch-btn" data-open-drw="${it.ch}" title="Open Chapter ${it.ch} Quick Recap">Ch ${it.ch}</button>
@@ -6552,13 +6636,19 @@ function paperLinks(id){
                 </div>
                 <div class="rr-ans-cell" data-rr-reveal="${esc(it.id)}">
                   <div class="rr-ans-inner">
-                    <div class="rr-ans">${linkGloss(esc(it.ans || ''))}</div>
-                    ${it.why ? `<div class="rr-why">${linkGloss(esc(it.why))}</div>` : ''}
+                    <div class="rr-ans" lang="th">${linkGloss(readingText(it.ans || ''))}</div>
+                    ${it.why ? `<div class="rr-why" lang="th">${linkGloss(readingText(it.why))}</div>` : ''}
                   </div>
                   <span class="rr-mask-pill">Tap to reveal</span>
                 </div>
               </div>`;
             }).join('')}
+  function readingText(text) {
+    return groupQuantities(esc(text));
+  }
+  function groupQuantities(html) {
+    return html.replace(/\b\d+(?:[.,]\d+)*(?:[–/-]\d+)? (?:mg|mcg|mL|mmHg|mmol|kg|นาที|ชั่วโมง|วัน|ปี)(?![A-Za-z])/gu, match=>'<span class="quantity">'+match+'</span>');
+  }
   function renderRapid(animate) {
     const root = $('viewRoot');
     const activeEl = document.activeElement;
@@ -6617,9 +6707,9 @@ function paperLinks(id){
                 <button type="button" class="rr-ch-btn" data-open-drw="${b.ch}">Ch ${b.ch}</button>
               </div>
               ${b.items.map(f => `<div class="rr-fm-row">
-                <div class="rr-fm-nm">${esc(f.name)}</div>
-                <div class="rr-fm-eq">${esc(f.eq)}</div>
-                ${f.cue ? `<div class="rr-fm-cue">${linkGloss(esc(f.cue))}</div>` : ''}
+                <div hidden aria-hidden="true">${esc(f.name)}</div>
+                <div class="rr-fm-eq" lang="th">${readingText(f.eq)}</div>
+                ${f.cue ? `<div class="rr-fm-cue" lang="th">${linkGloss(readingText(f.cue))}</div>` : ''}
               </div>`).join('')}
             </div>`).join('')}
           </div>
@@ -6639,7 +6729,7 @@ function paperLinks(id){
           <div class="rr-sec-hdr">
             <div>
               <h2><span>${esc(s.title)}</span>${s.badge ? `<span class="chip accent">${esc(s.badge)}</span>` : ''}</h2>
-              ${s.sub ? `<div class="rr-sec-sub">${esc(s.sub)}</div>` : ''}
+              ${s.sub ? `<div class="rr-sec-sub" lang="th">${esc(s.sub)}</div>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:6px">
               <span class="chip">${items.length} terms</span>
@@ -6682,7 +6772,7 @@ function paperLinks(id){
         <div class="rr-ctrl-top">
           <div class="rr-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input type="search" id="rrSearchInput" placeholder="Search cases, concepts, answers..." value="${esc(ST.rrSearch || '')}" autocomplete="off">
+            <input type="search" id="rrSearchInput" aria-label="Search cases, concepts and answers" placeholder="Search Rapid Review…" value="${esc(ST.rrSearch || '')}" autocomplete="off">
             ${ST.rrSearch ? `<button type="button" class="xbtn" id="rrSearchClr" aria-label="Clear filter">✕</button>` : ''}
           </div>
           <div class="rr-toggles">
@@ -6963,7 +7053,7 @@ function paperLinks(id){
     const curPal = document.documentElement.getAttribute('data-palette') || 'paper';
     const curTheme = localStorage.getItem('clinical.reader.ui.theme') || 'light';
     const curTs = document.documentElement.getAttribute('data-tsize') || '1';
-    const curFn = document.documentElement.getAttribute('data-font') || 'sans';
+    const curFn = document.documentElement.getAttribute('data-font') || 'system';
     const rs = getResetStats();
     const resetOrder = ['lessons', 'qbank', 'sprint', 'mock', 'saved_notes', 'crq', 'highlights'];
     const resetRowsHTML = resetOrder.map(k => {
@@ -6994,16 +7084,16 @@ function paperLinks(id){
  <div class="sample-copy" lang="th">${esc(sourceBook[0].intro)}</div>
  <button class="sample-next" type="button" data-preview-chapter>Open chapter <span aria-hidden="true">→</span></button>
 </div>
-      <div class="set-sub">Font Style (Thai + English)</div>
-      <div class="font-grid">
+      <div class="set-sub">Reading font</div>
+      <div class="font-grid" role="group" aria-label="Reading font">
         ${[
-          ['sans', 'IBM Plex Thai', 'Modern · กขค ABC'],
-          ['looped', 'IBM Plex Looped', 'Reading · กขค ABC'],
-          ['system', 'System / Sukhumvit', 'Native · กขค ABC']
-        ].map(([id, name, sub]) => `<button type="button" class="font-opt font-prev-${id}" data-set-font="${id}" aria-pressed="${curFn === id}"><b>${name}</b><span>${sub}</span></button>`).join('')}
+          ['system', 'System', 'System default'],
+          ['sans', 'Plex Sans', 'IBM Plex Sans Thai'],
+          ['looped', 'Looped', 'IBM Plex Sans Thai Looped']
+        ].map(([id, name, sub]) => `<button type="button" class="font-opt font-prev-${id}" data-set-font="${id}" aria-pressed="${curFn === id}"><span lang="th" aria-hidden="true">กข Aa</span><b title="${sub}">${name}</b></button>`).join('')}
       </div>
       <div class="set-sub">Text Size</div>
-      <div class="seg" style="display:flex;width:100%">
+      <div class="seg sizes" role="group" aria-label="Text size" style="display:flex;width:100%">
         ${['0', '1', '2', '3'].map((t, i) => `<button type="button" style="flex:1" aria-pressed="${curTs === t}" data-set-ts="${t}">${['Small', 'Default', 'Large', 'X-Large'][i]}</button>`).join('')}
       </div>
       <div class="set-sub">Top navigation</div>
@@ -7216,7 +7306,7 @@ function paperLinks(id){
         .map(se => `<button type="button" class="gp-chip" data-gl-jump="${esc(se.id)}">→ ${esc(se.title.split(' (')[0])}</button>`).join('');
       return `<div class="gl-item${glossModalFocus === e.id ? ' hl' : ''}" data-gl-card="${esc(e.id)}">
         <div class="gl-item-top"><span class="gl-item-t">${esc(e.title)}</span><span class="gp-cat">${esc(e.cat)}</span></div>
-        <div class="gl-item-d">${esc(e.def)}</div>
+        <div class="gl-item-d" lang="th">${esc(e.def)}</div>
         ${e.ex ? `<div class="gl-item-e"><b>Ex:</b> ${esc(e.ex)}</div>` : ''}
         ${seeChips ? `<div class="gp-see" style="margin-top:6px"><span class="gp-see-lbl">Related:</span>${seeChips}</div>` : ''}
       </div>`;
@@ -9890,8 +9980,8 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
           return `<div class="sp-fm-grp${cur ? ' cur' : ''}">
             <div class="sp-fm-gh"><b>${esc(g.group)}</b>${cur ? '<span class="chip accent">Current chapter</span>' : `<span class="chip">Ch ${g.ch}</span>`}</div>
             <div class="sp-fm-list">${(g.items || []).map(it => `<div class="sp-fm-row">
-              <div class="sp-fm-top"><strong>${esc(it.name)}</strong><code>${esc(it.eq)}</code></div>
-              <div class="sp-fm-cue">${linkGloss(esc(it.cue || ''))}</div>
+              <div class="sp-fm-top" lang="th">${readingText(it.eq)}</div>
+              <div class="sp-fm-cue" lang="th">${linkGloss(readingText(it.cue || ''))}</div>
             </div>`).join('')}</div>
           </div>`;
         }).join('');
@@ -10162,7 +10252,7 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
         </div>
         ${fix ? `<div class="sp-focus-box">
           <div class="sp-focus-eyebrow">Quick fix · ${srcQ ? 'Q'+srcQ.id : esc(x.triggerC+' · '+x.triggerPart)}</div>
-          <div class="sec-body">${linkGloss(esc(srcQ ? srcQ.pearl : srcC.golden_4line || srcC.model))}</div>
+          <div class="sec-body" lang="th">${linkGloss(esc(srcQ ? srcQ.pearl : srcC.golden_4line || srcC.model))}</div>
           ${srcC?.rubric?.length ? `<div class="sp-trap"><b>Scoring points</b><ul>${srcC.rubric.map(t=>`<li>${linkGloss(esc(t))}</li>`).join('')}</ul></div>` : ''}
           ${(srcQ?.why_trap || srcC?.trap) ? `<div class="sp-trap"><b>Key point</b>${linkGloss(esc(srcQ?.why_trap || srcC?.trap))}</div>` : ''}
           <div class="sp-recall">ก่อนกดไปต่อ ลองไม่มองเฉลยแล้วตอบให้ได้ว่า ${srcQ ? 'โจทย์ให้เบาะแสอะไร แล้วทำไมถึงเลือกข้อนี้' : 'ถ้าเขียนใหม่ ต้องใส่ประเด็นไหนถึงได้คะแนน'}</div>
@@ -10170,7 +10260,7 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
         ${!fix && focusItem ? `<div class="sp-focus-box">
           <div class="sp-focus-eyebrow">${x.triggerQ ? 'Targeted fix for Q' + x.triggerQ : 'Core takeaway'}</div>
           <h2>${esc(focusItem[0])}</h2>
-          <div class="sec-body">${linkGloss(esc(focusItem[1]))}</div>
+          <div class="sec-body" lang="th">${linkGloss(esc(focusItem[1]))}</div>
           <div class="sp-trap"><b>Key point</b>${linkGloss(esc(focusItem[2]))}</div>
         </div>` : ''}
         ${(cs.formulas || []).length ? `<div class="formula-grid" style="margin-bottom:14px">${cs.formulas.map(f => `<div class="fm-card"><div class="fm-name">${esc(f.name)}</div><div class="fm-eq">${esc(f.eq || f.expr || '')}</div></div>`).join('')}</div>` : ''}
@@ -10580,8 +10670,8 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
   if (ST.mock && !ST.mock.done && spState()?.on) spState().all = true;
 installSwitcher(); installBar();
 const viewURL=new URL(location.href);
-const entry={settings:'settings',course:'course',lessons:'library'}[viewURL.searchParams.get('view')];
-if(['settings','course','library'].includes(entry)&&ST.tab==='home'){
+const entry={rapid:'rapid',settings:'settings',course:'course',lessons:'library'}[viewURL.searchParams.get('view')];
+if(['rapid','settings','course','library'].includes(entry)&&ST.tab==='home'){
  if(entry!=='settings')ST.tab=entry;
  viewURL.searchParams.delete('view');history.replaceState(null,'',viewURL.href);
 }
