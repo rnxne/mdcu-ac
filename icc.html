@@ -3501,6 +3501,171 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
   .qb-setup-bar-acts .btn.pri{flex:1 1 auto;justify-content:center}
   .hub-yr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Editorial micro-interactions & Magic UI / Uiverse polish (all 6 palettes, Light & Dark) */
+
+/* 1. Reading Scroll Progress Bar */
+#readProgBar{
+  position:fixed;top:0;left:0;right:0;height:2.5px;z-index:88;
+  pointer-events:none;opacity:0;transition:opacity .22s ease;
+  background:transparent;overflow:hidden;
+}
+.app-shell.bar-pinned #readProgBar{top:calc(var(--hdr-h) + var(--safe-t))}
+.app-shell.bar-open:not(.bar-pinned) #readProgBar{opacity:0!important}
+#readProgBar.active{opacity:1}
+#readProgBar i{
+  display:block;width:100%;height:100%;
+  transform-origin:0 50%;transform:scaleX(var(--rp,0));
+  background:linear-gradient(90deg,var(--accent),var(--trim));
+  will-change:transform;transition:transform .08s linear;
+}
+
+/* 2. Progressive Blur (bottom fade for TOC rail & Settings/Glossary modal) */
+.pblur-bot{
+  position:sticky;bottom:0;left:0;right:0;height:28px;margin-top:-28px;
+  pointer-events:none;z-index:5;opacity:0;transition:opacity .22s ease;
+  background:linear-gradient(to top,var(--surface) 0%,color-mix(in srgb,var(--surface) 78%,transparent) 48%,transparent 100%);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  -webkit-mask-image:linear-gradient(to top,#000 35%,transparent);
+  mask-image:linear-gradient(to top,#000 35%,transparent);
+}
+.pblur-bot.on{opacity:1}
+.sheet:has(.appearance-head) .pblur-bot{
+  margin-inline:calc(-1 * var(--side));
+  bottom:calc(-1 * (24px + var(--safe-b)));
+}
+
+/* 3. Subtle Paper Grain (Folio / Paper light mode only, never over Home hero art) */
+:root:not([data-mode="dark"])[data-palette="paper"] .body-shell:not(:has(.studyBrief))::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  opacity:.028;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:180px 180px;
+}
+
+/* 4. Clinical Pearl Highlighter Sweep */
+.hl-sweep{
+  background-image:linear-gradient(104deg,transparent 0%,color-mix(in srgb,var(--trim) 28%,transparent) 3%,color-mix(in srgb,var(--trim) 21%,transparent) 97%,transparent 100%);
+  background-repeat:no-repeat;background-position:0 90%;background-size:0% 42%;
+  border-radius:3px;padding:0 2px;margin:0 -2px;
+  box-decoration-break:clone;-webkit-box-decoration-break:clone;
+  transition:background-size .68s cubic-bezier(.22,1,.36,1);
+}
+.hl-sweep.hl-seen{background-size:100% 42%}
+:root[data-mode="dark"] .hl-sweep{
+  background-image:linear-gradient(104deg,transparent 0%,color-mix(in srgb,var(--trim) 32%,transparent) 3%,color-mix(in srgb,var(--trim) 24%,transparent) 97%,transparent 100%);
+}
+
+/* 5. Animated Circular Progress Ring + Number Ticker Card */
+.score-ring-card{
+  display:flex;align-items:center;gap:20px;
+  max-width:460px;width:100%;margin:0 auto 18px;padding:18px 20px;
+  border-radius:18px;background:var(--surface);border:1px solid var(--line);
+  box-shadow:var(--shadow-sm);
+}
+.sr-gauge{position:relative;width:104px;height:104px;flex:0 0 104px;display:grid;place-items:center}
+.sr-gauge svg{width:104px;height:104px;display:block;overflow:visible}
+.sr-track{fill:none;stroke:var(--line);stroke-width:7.5}
+.sr-arc{
+  fill:none;stroke:var(--sr-col,var(--accent));stroke-width:7.5;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:52px 52px;
+  transition:stroke-dashoffset .92s cubic-bezier(.22,1,.36,1);
+}
+.sr-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.sr-pct{font:650 24px/1.05 var(--display-font);color:var(--ink);letter-spacing:-.03em}
+.sr-sub{font:600 10px/1.2 var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:3px}
+.sr-body{flex:1;min-width:0}
+.sr-title{font:650 15px/1.3 var(--display-font);color:var(--ink);margin:0 0 2px}
+.sr-meta{font-size:12.2px;color:var(--muted);margin:0 0 11px;line-height:1.4}
+.sr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sr-stat{
+  padding:7px 8px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2);
+  display:flex;flex-direction:column;gap:1px;
+}
+.sr-stat b{font:650 16px/1.15 var(--font-mono);color:var(--ink)}
+.sr-stat.ok b{color:var(--ok)}
+.sr-stat.no b{color:var(--no)}
+.sr-stat span{font-size:10.5px;color:var(--muted);font-weight:550}
+@media(max-width:480px){
+  .score-ring-card{padding:14px 14px;gap:14px}
+  .sr-gauge,.sr-gauge svg{width:88px;height:88px;flex-basis:88px}
+  .sr-pct{font-size:20px}
+  .sr-stats{gap:6px}
+  .sr-stat{padding:6px 6px}
+  .sr-stat b{font-size:14.5px}
+}
+
+/* 6. Uiverse-style Morphing Copy Button */
+.copy-morph{position:relative;gap:5px;transition:color .18s ease,border-color .18s ease,background-color .18s ease}
+.copy-morph .cp-ico{position:relative;display:inline-grid;place-items:center;width:13px;height:13px;flex:0 0 13px}
+.copy-morph .cp-ico svg{position:absolute;inset:0;width:13px;height:13px;transition:transform .24s var(--spring),opacity .18s ease}
+.copy-morph .cp-ic-ok{opacity:0;transform:scale(.5) rotate(-14deg)}
+.copy-morph .cp-ic-ok path{stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .28s cubic-bezier(.22,1,.36,1) .04s}
+.copy-morph.is-copied{color:var(--ok)!important;border-color:var(--ok-line)!important;background:var(--ok-bg)!important}
+.copy-morph.is-copied .cp-ic-copy{opacity:0;transform:scale(.5) rotate(12deg)}
+.copy-morph.is-copied .cp-ic-ok{opacity:1;transform:scale(1) rotate(0)}
+.copy-morph.is-copied .cp-ic-ok path{stroke-dashoffset:0}
+
+/* 7. Tactile Ripple & Interactive Hover */
+.ui-ripple-host{position:relative;overflow:hidden}
+.ui-ripple{
+  position:absolute;border-radius:50%;pointer-events:none;z-index:3;
+  background:currentColor;opacity:.16;transform:scale(0);
+  animation:uiRipple .48s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes uiRipple{to{transform:scale(1);opacity:0}}
+.resume-book>span:last-child,.sample-next span,.hub-arrow{transition:transform .22s var(--spring)}
+@media(hover:hover){
+  .resume-book:hover>span:last-child,.sample-next:hover span{transform:translateX(3px)}
+}
+
+/* 8. Magic Card Cursor Spotlight (desktop fine pointer only) */
+@media(hover:hover) and (pointer:fine){
+  .hub-card,.hub-yr,.hub-ch,.hub-mode,.hub-qset,.qb-setup-card,.crq-card,.course-area .box,.hc,.edition{
+    position:relative;overflow:hidden;
+  }
+  .hub-card::after,.hub-yr::after,.hub-ch::after,.hub-mode::after,.hub-qset::after,.qb-setup-card::after,.crq-card::after,.course-area .box::after,.hc::after,.edition::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+    opacity:0;transition:opacity .26s ease;
+    background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 8.5%,transparent),transparent 72%);
+  }
+  :root[data-mode="dark"] :is(.hub-card,.hub-yr,.hub-ch,.hub-mode,.hub-qset,.qb-setup-card,.crq-card,.course-area .box,.hc,.edition)::after{
+    background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 14%,transparent),transparent 72%);
+  }
+  :is(.hub-card,.hub-yr,.hub-ch,.hub-mode,.hub-qset,.qb-setup-card,.crq-card,.course-area .box,.hc,.edition):hover::after{
+    opacity:1;
+  }
+}
+
+/* 9. Blur Fade View & Explanation Entrances */
+@keyframes viewIn{
+  from{opacity:0;transform:translateY(7px);filter:blur(4px)}
+  to{opacity:1;transform:none;filter:blur(0)}
+}
+.view-enter{animation:viewIn .28s cubic-bezier(.22,1,.36,1) backwards}
+@keyframes expBlurIn{
+  from{opacity:0;transform:translateY(6px);filter:blur(3.5px)}
+  to{opacity:1;transform:none;filter:blur(0)}
+}
+.q-exp-pane .exp-box{animation:expBlurIn .26s cubic-bezier(.22,1,.36,1) backwards}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode){animation:expBlurIn .3s cubic-bezier(.22,1,.36,1) backwards}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode):nth-child(2){animation-delay:24ms}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode):nth-child(3){animation-delay:48ms}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode):nth-child(4){animation-delay:72ms}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode):nth-child(5){animation-delay:96ms}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode):nth-child(6){animation-delay:120ms}
+.view-enter :is(.hub-yr,.hub-card,.hub-mode):nth-child(n+7){animation-delay:144ms}
+
+/* Accessibility: Reduced Motion & Reduced Transparency */
+@media(prefers-reduced-motion:reduce){
+  #readProgBar i,.sr-arc,.hl-sweep,.copy-morph .cp-ico svg,.copy-morph .cp-ic-ok path,.resume-book>span:last-child,.sample-next span{transition:none!important}
+  .hl-sweep{background-size:100% 42%!important}
+  .view-enter,.q-exp-pane .exp-box,.view-enter :is(.hub-yr,.hub-card,.hub-mode),.ui-ripple{animation:none!important}
+  .ui-ripple{display:none!important}
+}
+@media(prefers-reduced-transparency:reduce){
+  .pblur-bot{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 </style>
 </head>
 <body ontouchstart="">
@@ -3564,6 +3729,7 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
       </button>
     </div>
   </header>
+  <div id="readProgBar" aria-hidden="true"><i></i></div>
 
   <main class="body-shell" id="bodyShell">
     <div id="viewRoot" class="main-view"></div>
@@ -4040,6 +4206,258 @@ function runThemeTransition(originEl,applyFn,duration=460){
   }).catch(()=>{});
  }
 }
+/* Editorial micro-interactions & Magic UI / Uiverse polish runtime */
+const _uiReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function renderScoreRingHTML(opts) {
+  const pct = Math.max(0, Math.min(100, Number(opts.pct) || 0));
+  const ok = Number(opts.ok) || 0;
+  const bad = Number(opts.bad) || 0;
+  const ansN = Number(opts.answered) || 0;
+  const total = Number(opts.total) || 0;
+  const r = 44, circ = +(2 * Math.PI * r).toFixed(2);
+  const col = !ansN ? 'var(--muted)' : (pct >= 70 ? 'var(--ok)' : (pct >= 50 ? 'var(--warn)' : 'var(--no)'));
+  const targetOffset = +(circ * (1 - pct / 100)).toFixed(2);
+  const heading = !ansN ? 'No answers yet' : (pct >= 80 ? 'Strong mastery' : (pct >= 65 ? 'Solid progress' : 'Needs targeted review'));
+  return `<div class="score-ring-card" style="--sr-col:${col}">
+    <div class="sr-gauge" role="img" aria-label="Score ${pct}% (${ok} of ${ansN || total} correct)">
+      <svg viewBox="0 0 104 104" aria-hidden="true">
+        <circle class="sr-track" cx="52" cy="52" r="${r}"/>
+        <circle class="sr-arc" cx="52" cy="52" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-ring-to="${targetOffset}"/>
+      </svg>
+      <div class="sr-center">
+        <span class="sr-pct tnum" data-ticker-to="${pct}" data-ticker-suffix="%">${ansN ? '0%' : '—'}</span>
+        <span class="sr-sub">Accuracy</span>
+      </div>
+    </div>
+    <div class="sr-body">
+      <div class="sr-title">${esc(opts.title || heading)}</div>
+      <p class="sr-meta">${esc(opts.subtitle || `${ansN} of ${total} questions answered`)}</p>
+      <div class="sr-stats">
+        <div class="sr-stat ok"><b class="tnum" data-ticker-to="${ok}">0</b><span>Correct</span></div>
+        <div class="sr-stat no"><b class="tnum" data-ticker-to="${bad}">0</b><span>Wrong</span></div>
+        <div class="sr-stat"><b class="tnum" data-ticker-to="${ansN}" data-ticker-suffix="/${total}">0/${total}</b><span>Studied</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function runTickers(root) {
+  if (!root) return;
+  const reduced = _uiReducedMotion();
+  root.querySelectorAll('.sr-arc[data-ring-to]').forEach(arc => {
+    if (arc.dataset.ringDone) return;
+    arc.dataset.ringDone = '1';
+    const to = arc.dataset.ringTo;
+    if (reduced) { arc.style.strokeDashoffset = to; return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { arc.style.strokeDashoffset = to; }));
+  });
+  root.querySelectorAll('[data-ticker-to]').forEach(el => {
+    if (el.dataset.tickerDone) return;
+    el.dataset.tickerDone = '1';
+    if (el.textContent.trim() === '—') return;
+    const to = Number(el.dataset.tickerTo) || 0;
+    const suffix = el.dataset.tickerSuffix || '';
+    if (reduced || to <= 0) { el.textContent = to + suffix; return; }
+    const dur = Math.min(780, Math.max(380, 320 + to * 4.5));
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(to * eased) + suffix;
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = to + suffix;
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+let _rpScrollEl = null, _rpHandler = null;
+function syncReadProgress() {
+  const bar = $('readProgBar');
+  if (!bar) return;
+  if (_rpScrollEl && _rpHandler) {
+    _rpScrollEl.removeEventListener('scroll', _rpHandler);
+    _rpScrollEl = null;
+    _rpHandler = null;
+  }
+  if (ST.tab !== 'lessons') {
+    bar.classList.remove('active');
+    bar.style.setProperty('--rp', '0');
+    return;
+  }
+  const pickScrollEl = () => {
+    const pane = $('lessonPane');
+    const vr = $('viewRoot');
+    if (pane && pane.scrollHeight > pane.clientHeight + 24) return pane;
+    if (vr && vr.scrollHeight > vr.clientHeight + 24) return vr;
+    return pane || vr;
+  };
+  const el = pickScrollEl();
+  if (!el) { bar.classList.remove('active'); return; }
+  const update = () => {
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 24) {
+      bar.classList.remove('active');
+      bar.style.setProperty('--rp', '0');
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, el.scrollTop / max));
+    bar.style.setProperty('--rp', ratio.toFixed(4));
+    bar.classList.toggle('active', ratio > 0.004 || el.scrollTop > 6);
+  };
+  _rpScrollEl = el;
+  _rpHandler = update;
+  el.addEventListener('scroll', update, { passive: true });
+  requestAnimationFrame(update);
+}
+
+function bindBottomBlur(el) {
+  if (!el) return;
+  let blur = el.querySelector(':scope > .pblur-bot');
+  if (!blur) {
+    blur = document.createElement('div');
+    blur.className = 'pblur-bot';
+    blur.setAttribute('aria-hidden', 'true');
+    el.appendChild(blur);
+  }
+  const update = () => {
+    const hasMore = (el.scrollHeight - el.clientHeight - el.scrollTop) > 10;
+    blur.classList.toggle('on', hasMore);
+  };
+  if (!el.dataset.pblurBotBound) {
+    el.dataset.pblurBotBound = '1';
+    el.addEventListener('scroll', update, { passive: true });
+  }
+  requestAnimationFrame(update);
+}
+
+let _hlObs = null;
+function bindHighlighter(root) {
+  if (!root) return;
+  const targets = [];
+  root.querySelectorAll('.sec-body .hy-box').forEach(box => {
+    const lead = box.querySelector('b, strong');
+    if (lead && lead.textContent.trim().length <= 120) targets.push(lead);
+  });
+  root.querySelectorAll('.rc-box.trap li').forEach(li => {
+    const lead = li.querySelector('b, strong');
+    if (lead && lead.textContent.trim().length <= 90) targets.push(lead);
+  });
+  root.querySelectorAll('.exp-card.pearl .elbl').forEach(el => targets.push(el));
+  if (!targets.length) return;
+  const reduced = _uiReducedMotion();
+  if (_hlObs) { _hlObs.disconnect(); _hlObs = null; }
+  if (reduced || typeof IntersectionObserver !== 'function') {
+    targets.forEach(el => el.classList.add('hl-sweep', 'hl-seen'));
+    return;
+  }
+  _hlObs = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('hl-seen');
+        _hlObs && _hlObs.unobserve(entry.target);
+      }
+    });
+  }, { root: null, threshold: 0.05 });
+  targets.forEach(el => {
+    el.classList.add('hl-sweep');
+    _hlObs.observe(el);
+  });
+}
+
+const _COPY_ICO_HTML = '<span class="cp-ico" aria-hidden="true">'
+  + '<svg class="cp-ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+  + '<svg class="cp-ic-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'
+  + '</span>';
+
+function enhanceCopyButtons(root) {
+  if (!root) return;
+  root.querySelectorAll('#copyQBtn, [data-copy], [data-copy-ai-crq], [data-rr-copy]').forEach(btn => {
+    if (btn.dataset.copyMorph) return;
+    btn.dataset.copyMorph = '1';
+    btn.classList.add('copy-morph');
+    const lbl = btn.textContent.trim() || 'Copy';
+    btn.dataset.copyOrigLabel = lbl;
+    btn.innerHTML = _COPY_ICO_HTML + '<span class="cp-lbl">' + esc(lbl) + '</span>';
+  });
+}
+
+function triggerCopyMorph(btn) {
+  if (!btn || !btn.classList.contains('copy-morph')) return;
+  clearTimeout(btn._cpTimer);
+  btn.classList.add('is-copied');
+  const lbl = btn.querySelector('.cp-lbl');
+  if (lbl) lbl.textContent = 'Copied';
+  btn._cpTimer = setTimeout(() => {
+    btn.classList.remove('is-copied');
+    if (lbl) lbl.textContent = btn.dataset.copyOrigLabel || 'Copy';
+  }, 1600);
+}
+
+function polishAfterRender() {
+  const vr = $('viewRoot');
+  syncReadProgress();
+  bindBottomBlur(document.querySelector('.rail-list'));
+  bindHighlighter(vr);
+  enhanceCopyButtons(vr);
+  runTickers(vr);
+}
+
+function installPolishInteractions() {
+  // Copy button morph feedback (capture phase so it fires for every copy handler)
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('#copyQBtn, [data-copy], [data-copy-ai-crq], [data-rr-copy]');
+    if (btn) triggerCopyMorph(btn);
+  }, true);
+
+  // Magic Card cursor spotlight (desktop fine pointer only, rAF-throttled)
+  const fineHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)');
+  const cardSel = '.hub-card, .hub-yr, .hub-ch, .hub-mode, .hub-qset, .qb-setup-card, .crq-card, .course-area .box, .hc, .edition';
+  let spotRaf = 0, lastEv = null;
+  document.addEventListener('pointermove', e => {
+    if (!fineHover || !fineHover.matches || e.pointerType !== 'mouse') return;
+    lastEv = e;
+    if (spotRaf) return;
+    spotRaf = requestAnimationFrame(() => {
+      spotRaf = 0;
+      const ev = lastEv;
+      if (!ev || !(ev.target instanceof Element)) return;
+      const card = ev.target.closest(cardSel);
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (ev.clientX - r.left).toFixed(1) + 'px');
+      card.style.setProperty('--my', (ev.clientY - r.top).toFixed(1) + 'px');
+    });
+  }, { passive: true });
+
+  // Tactile ripple on primary CTAs & QBank option buttons
+  const rippleSel = '.btn.pri, .resume-book, .qb-setup-start, .sample-next, .opt-btn';
+  document.addEventListener('pointerdown', e => {
+    if (_uiReducedMotion() || e.button > 0) return;
+    if (!(e.target instanceof Element)) return;
+    const host = e.target.closest(rippleSel);
+    if (!host || host.disabled) return;
+    host.classList.add('ui-ripple-host');
+    const r = host.getBoundingClientRect();
+    const size = Math.max(r.width, r.height) * 1.9;
+    const rip = document.createElement('span');
+    rip.className = 'ui-ripple';
+    rip.style.width = rip.style.height = size + 'px';
+    rip.style.left = (e.clientX - r.left - size / 2) + 'px';
+    rip.style.top = (e.clientY - r.top - size / 2) + 'px';
+    host.appendChild(rip);
+    const kill = () => rip.remove();
+    rip.addEventListener('animationend', kill, { once: true });
+    setTimeout(kill, 560);
+  }, { passive: true });
+
+  // Re-sync scroll progress on resize
+  window.addEventListener('resize', () => {
+    if (ST.tab === 'lessons') syncReadProgress();
+  }, { passive: true });
+}
+
 function installAppearance(){
  syncQuickModeIcon();
  const system=matchMedia('(prefers-color-scheme: dark)');
@@ -5200,6 +5618,7 @@ else if(ST.tab==='course')renderCourse();else if(ST.tab==='library')renderLibrar
     applyHighlights();
     restoreDesk();
     paceAfter();
+    polishAfterRender();
   }
 
   const MATH_RE = /(vᵢ|wᵢ|ρ_c|α_adj|n_adj|C_new|C_old|E_new|E_old|Cost_new|Cost_old|Effect_new|Effect_old|QALY_new|QALY_old|e\^β₁|e\^β|H₀)/g;
@@ -5784,32 +6203,53 @@ picked.splice(target);
   }
 
   function fireConfetti() {
+    if (_uiReducedMotion()) return;
     const cv = $('confetti');
     if (!cv) return;
     const ctx = cv.getContext('2d');
-    const W = cv.width = window.innerWidth;
-    const H = cv.height = window.innerHeight;
-    const cols = ['#0071e3', '#1d8a4e', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'];
-    const parts = Array.from({ length: 70 }, () => ({
-      x: W * 0.5 + (Math.random() - 0.5) * 200,
-      y: H * 0.35,
-      vx: (Math.random() - 0.5) * 9,
-      vy: -6 - Math.random() * 8,
-      sz: 5 + Math.random() * 5,
-      c: cols[Math.floor(Math.random() * cols.length)],
-      r: Math.random() * Math.PI,
-      vr: (Math.random() - 0.5) * 0.25
-    }));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cs = getComputedStyle(document.documentElement);
+    const cols = [
+      cs.getPropertyValue('--accent').trim() || '#1b365d',
+      cs.getPropertyValue('--trim').trim() || '#b89358',
+      cs.getPropertyValue('--ok').trim() || '#31653c',
+      cs.getPropertyValue('--cover').trim() || '#ffe2a4',
+      cs.getPropertyValue('--info').trim() || '#145a79'
+    ];
+    const parts = Array.from({ length: 64 }, () => {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.45;
+      const spd = 5.5 + Math.random() * 8.5;
+      return {
+        x: W * 0.5 + (Math.random() - 0.5) * Math.min(260, W * 0.45),
+        y: H * 0.34,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        w: 5 + Math.random() * 5,
+        h: 3.5 + Math.random() * 3.5,
+        c: cols[Math.floor(Math.random() * cols.length)],
+        r: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.22
+      };
+    });
     let frame = 0;
+    const maxFrames = 115;
     const step = () => {
       ctx.clearRect(0, 0, W, H);
+      const alpha = frame > 75 ? Math.max(0, 1 - (frame - 75) / 40) : 1;
+      ctx.globalAlpha = alpha;
       parts.forEach(p => {
-        p.vy += 0.25; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        p.vx *= 0.99; p.vy = p.vy * 0.992 + 0.22;
+        p.x += p.vx; p.y += p.vy; p.r += p.vr;
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
-        ctx.fillStyle = p.c; ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.65);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       });
-      if (++frame < 110) requestAnimationFrame(step);
+      ctx.globalAlpha = 1;
+      if (++frame < maxFrames) requestAnimationFrame(step);
       else ctx.clearRect(0, 0, W, H);
     };
     requestAnimationFrame(step);
@@ -5879,6 +6319,7 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
         return `<tr><td>Ch ${ch} · ${esc(l.title)}</td><td class="tnum">${byCh[ch].c} / ${byCh[ch].t}</td><td class="tnum" style="font-weight:700;color:${cp >= 70 ? 'var(--ok)' : (cp < 50 ? 'var(--no)' : 'var(--ink)')}">${cp}%</td></tr>`;
       }).join('');
       return `<div class="mock-setup view-enter" style="max-width:740px">
+        ${renderScoreRingHTML({ pct, ok: correct, bad: Math.max(0, answered - correct), answered, total: ids.length, title: modeName, subtitle: `${correct} of ${ids.length} correct · ${answered} answered` })}
         <div class="rc">
           <div class="printer">
             <div class="pr-top"><span class="pr-ic">✓</span><span>Score Receipt Printed</span></div>
@@ -6378,7 +6819,7 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
         const ic = $('setPrIc'), st = $('setPrSt');
         if (ic) ic.textContent = '✓';
         if (st) st.textContent = 'Session complete';
-        if (perfect || (ansN >= 5 && pct >= 85)) fireConfetti();
+        if (perfect || (ansN >= 3 && pct >= 80)) fireConfetti();
       }, 1750);
     }
     const row = (k, v) => `<div class="rr"><span>${esc(k)}</span><i></i><b>${esc(v)}</b></div>`;
@@ -6395,6 +6836,7 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
       </div>`;
     }).join('');
     return `<div class="set-sum-wrap view-enter">
+      ${renderScoreRingHTML({ pct, ok, bad, answered: ansN, total: pool.length, subtitle: currentSetTitle() })}
       <div class="rc rc-set">
         <div class="printer${fresh ? ' printing' : ''}">
           <div class="pr-top"><span class="pr-ic" id="setPrIc">${fresh ? '<i class="spin"></i>' : '✓'}</span><span id="setPrSt">${fresh ? 'Printing your summary…' : 'Session complete'}</span></div>
@@ -7517,6 +7959,8 @@ function paperLinks(id){
      ============================================================ */
   function openModal(html) {
     $('modalSheet').innerHTML = html;
+    bindBottomBlur($('modalSheet'));
+    enhanceCopyButtons($('modalSheet'));
     const isAppearance=!!$('modalSheet').querySelector('.appearance-head');
     $('app').inert=isAppearance;
     if(isAppearance)$('modalScrim').setAttribute('aria-label','Settings');
@@ -11507,7 +11951,7 @@ if(['rapid','settings','course','library'].includes(entry)&&ST.tab==='home'){
 render(false);
 if(openTab)resume();
 if(entry==='settings'&&ST.tab==='home')openSettings();
-installAppearance();installScale();
+installAppearance();installScale();installPolishInteractions();polishAfterRender();
 
 
 
