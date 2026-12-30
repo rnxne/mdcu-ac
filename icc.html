@@ -3520,20 +3520,22 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
   will-change:transform;transition:transform .08s linear;
 }
 
-/* 2. Progressive Blur (bottom fade for TOC rail & Settings/Glossary modal) */
+/* 2. Progressive Blur (smooth multi-layer bottom fade for TOC rail & Settings/Glossary modal) */
 .pblur-bot{
-  position:sticky;bottom:0;left:0;right:0;height:28px;margin-top:-28px;
-  pointer-events:none;z-index:5;opacity:0;transition:opacity .22s ease;
-  background:linear-gradient(to top,var(--surface) 0%,color-mix(in srgb,var(--surface) 78%,transparent) 48%,transparent 100%);
-  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
-  -webkit-mask-image:linear-gradient(to top,#000 35%,transparent);
-  mask-image:linear-gradient(to top,#000 35%,transparent);
+  position:sticky;bottom:0;left:0;right:0;height:40px;margin-top:-40px;
+  pointer-events:none;z-index:5;opacity:0;transition:opacity .18s ease;
+  background:linear-gradient(to top,var(--surface) 0%,color-mix(in srgb,var(--surface) 78%,transparent) 42%,transparent 100%);
 }
-.pblur-bot.on{opacity:1}
+.pblur-bot i{position:absolute;inset:0;pointer-events:none}
+.pblur-bot i:nth-child(1){-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(to top,#000 35%,transparent);mask-image:linear-gradient(to top,#000 35%,transparent)}
+.pblur-bot i:nth-child(2){-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);-webkit-mask-image:linear-gradient(to top,#000 12%,transparent 68%);mask-image:linear-gradient(to top,#000 12%,transparent 68%)}
+.pblur-bot i:nth-child(3){-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);-webkit-mask-image:linear-gradient(to top,#000,transparent 38%);mask-image:linear-gradient(to top,#000,transparent 38%)}
 .sheet:has(.appearance-head) .pblur-bot{
   margin-inline:calc(-1 * var(--side));
   bottom:calc(-1 * (24px + var(--safe-b)));
+  border-radius:0 0 24px 24px;
 }
+.rail-list>.pblur-bot{margin-inline:-8px;bottom:-26px}
 
 /* 3. Subtle Paper Grain (Folio / Paper light mode only, never over Home hero art) */
 :root:not([data-mode="dark"])[data-palette="paper"] .body-shell:not(:has(.studyBrief))::before{
@@ -3664,7 +3666,7 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
   .ui-ripple{display:none!important}
 }
 @media(prefers-reduced-transparency:reduce){
-  .pblur-bot{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .pblur-bot,.pblur-bot i{-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 </style>
 </head>
@@ -4319,11 +4321,14 @@ function bindBottomBlur(el) {
     blur = document.createElement('div');
     blur.className = 'pblur-bot';
     blur.setAttribute('aria-hidden', 'true');
+    blur.innerHTML = '<i></i><i></i><i></i>';
     el.appendChild(blur);
   }
   const update = () => {
-    const hasMore = (el.scrollHeight - el.clientHeight - el.scrollTop) > 10;
-    blur.classList.toggle('on', hasMore);
+    const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+    const alpha = Math.max(0, Math.min(1, (remaining - 28) / 56));
+    blur.style.opacity = alpha.toFixed(3);
+    blur.classList.toggle('on', alpha > 0.05);
   };
   if (!el.dataset.pblurBotBound) {
     el.dataset.pblurBotBound = '1';
