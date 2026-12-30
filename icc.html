@@ -3566,6 +3566,16 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
  #viewRoot .tbl-wrap :is(th,td){padding:8px 9px}
 }
 
+/* Keep glossary dots tied to the baseline, including wrapped terms. */
+.gl{
+ border-bottom:0;
+ text-decoration:underline dotted var(--accent);
+ text-decoration-thickness:1px;
+ text-underline-position:auto;
+ text-underline-offset:.18em;
+ text-decoration-skip-ink:auto;
+}
+
 /* QBank Custom Study Setup, Year Picker & Hub By-Year Grid */
 .hub-yr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
 .hub-yr{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:13px;border:1px solid var(--line);background:var(--surface);text-align:left;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
@@ -3939,6 +3949,120 @@ body:has(#viewRoot .recall-game) #floatCd{display:none!important}
 .rc-line summary > span{min-width:0}
 @media(max-width:720px){.rc-heading:first-of-type{gap:4px}}
 @media(max-width:375px){.rc-heading:first-of-type>span{font-size:9px}.rc-heading:first-of-type{justify-content:flex-start}.rc-heading:first-of-type>h1{font-size:19px}}
+
+/* Active round only. Preserve the constellation cover and completed rounds. */
+.recall-game.rc-stage{
+ --rc-brass:#87602b;
+ --rc-edge:clamp(20px,3vw,52px);
+ width:100%;height:var(--rc-available,100%);max-width:none;padding:0;
+ background:radial-gradient(ellipse at 50% 36%,color-mix(in srgb,var(--surface) 86%,transparent),transparent 68%)
+}
+:root[data-mode=dark] .rc-stage{--rc-brass:#ecc580}
+.rc-stage .rc-board{display:flex;flex-direction:column;min-height:100%;padding:16px var(--rc-edge) calc(76px + var(--safe-b));border:none;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.rc-hud,.rc-hud>div,.rc-round{display:flex;align-items:center;gap:18px}
+.rc-hud{justify-content:space-between;font-size:14px;font-weight:550}
+.rc-hud .rc-pause{border-radius:99px;background:var(--surface);min-height:42px;padding:8px 17px}
+.rc-pause span{font-size:12px;margin-right:6px;font-weight:bold}
+.rc-hud .rc-score{font-size:15px;color:var(--rc-brass)}
+.rc-score span,.rc-mode,.rc-round{color:var(--muted);font-weight:500}
+.rc-score span{margin-left:12px;font-size:14px}
+.rc-score b,.rc-round b{color:var(--ink);font-weight:620;margin-left:4px}
+.rc-stage .rc-round{position:absolute;bottom:calc(26px + var(--safe-b));right:var(--rc-edge);flex-direction:column-reverse;align-items:end;gap:8px;font-size:13px}
+.rc-stage .rc-meter{width:122px;margin:0;gap:5px}
+.rc-stage .rc-meter i{height:5px;background:var(--line-strong)}
+.rc-stage .rc-meter .now{flex:1.6;background:var(--rc-brass)}
+.rc-stage .rc-meter .hit,.rc-stage .rc-meter .retry{background:var(--accent)}
+.rc-stage .rc-meter :is(.shown,.miss,.hint){background:#cf9b53}
+.rc-center{width:min(100%,850px);margin:auto;text-align:center;min-width:0;padding-block:12px}
+.rc-emblem{width:100%;height:clamp(130px,34dvh,390px);color:var(--rc-brass);display:block;margin:0 auto clamp(12px,3dvh,34px)}
+.rc-center>.rc-brow{color:var(--muted);letter-spacing:.15em;text-transform:none;font-variant-caps:all-small-caps;font-size:15px}
+.rc-stage h2#rcQ{font-size:clamp(1.25rem,calc(var(--fs-base) + .86vw),2rem);line-height:1.48;text-wrap:balance;min-height:0;margin:9px auto 14px;max-width:31em}
+.rc-stage .rc-field,.rc-stage .rc-field:focus-within{background:none;border:none;box-shadow:none;padding:0;border-radius:0}
+.rc-stage .rc-field #rcInput{
+ font:600 min(var(--rc-fit,60px),clamp(42px,7.6vw,10dvh))/1.4 var(--reading);
+ text-align:center;letter-spacing:-.025em;padding:0 6px;height:clamp(86px,15dvh,160px);border-radius:0;
+ color:var(--rc-brass);caret-color:var(--rc-brass);appearance:none;-webkit-appearance:none
+}
+.rc-stage .rc-field #rcInput:placeholder-shown{font-size:clamp(22px,3.3vw,5.6dvh)}
+.rc-stage #rcInput::placeholder{color:color-mix(in srgb,var(--rc-brass) 75%,var(--muted));font-weight:400;opacity:.82}
+.rc-stage .rc-check,.rc-stage .rc-next{border-radius:100px;padding-inline:25px;min-height:44px;width:auto;min-width:130px}
+.rc-check span{opacity:.82;margin-left:8px;font-size:16px}
+.rc-stage .rc-actions{position:absolute;left:var(--rc-edge);bottom:calc(22px + var(--safe-b));justify-content:start;gap:20px}
+.rc-stage .rc-actions button{min-height:44px;color:var(--ink-2);padding:6px 8px}
+.rc-actions button span{display:inline-block;padding:1px 6px;border-radius:5px;background:var(--line);margin-right:4px}
+.rc-stage .rc-reviewed .rc-emblem{height:clamp(90px,20dvh,220px);margin-bottom:12px}
+.rc-stage .rc-result{padding:6px 0;background:none}
+.rc-stage .rc-result strong{display:block;font-size:clamp(24px,4.3vw,58px);color:var(--rc-brass);text-wrap:balance;line-height:1.35;margin-block:7px}
+.rc-stage .rc-answers{margin:4px 0}
+.rc-stage .rc-source,.rc-stage .rc-trace{justify-content:center;max-width:600px;margin:8px auto}
+.rc-stage .rc-trace{max-width:346px;gap:4px;flex-wrap:wrap}
+.rc-stage .rc-trace input{text-align:center}
+.rc-stage .rc-trace span:empty{display:none}
+.rc-stage .rc-help{max-width:610px;margin:auto}
+.rc-stage .rc-help p{text-align:left}
+.app-shell:has(.rc-stage) .body-shell{margin-bottom:0!important}
+@media(max-width:860px){
+ .rc-stage .rc-board{padding:4px 18px calc(14px + var(--safe-b))}
+ .app-shell:not(.bar-pinned) .rc-stage .rc-hud{padding-right:76px}
+ .rc-hud,.rc-hud>div{font-size:12px;gap:8px}
+ .rc-hud .rc-pause{min-height:40px;padding:6px 12px}
+ .rc-hud .rc-score,.rc-hud .rc-score span{font-size:12px}
+ .rc-hud .rc-score span{margin-left:4px}
+ .rc-mode{display:none}
+ .rc-stage .rc-round{position:static;flex-direction:row;align-items:center;justify-content:center;font-size:12px;gap:12px;margin:12px auto 0}
+ .rc-stage .rc-meter{width:92px;gap:4px}
+ .rc-emblem{height:clamp(100px,29dvh,270px);margin-bottom:14px}
+ .rc-center>.rc-brow{font-size:13px;letter-spacing:.1em}
+ .rc-stage h2#rcQ{font-size:calc(var(--fs-base) + .33rem);line-height:1.55;margin:7px auto 10px;text-wrap:pretty}
+ .rc-stage .rc-field #rcInput{height:clamp(75px,12dvh,112px);font-size:min(var(--rc-fit,46px),13vw)}
+ .rc-stage .rc-field #rcInput:placeholder-shown{font-size:clamp(21px,7vw,36px)}
+ .rc-stage .rc-actions{position:static;justify-content:center;gap:10px;margin-top:12px}
+ .rc-stage .rc-source{gap:3px 12px}
+ .rc-stage .rc-reviewed .rc-emblem{height:clamp(80px,17dvh,155px)}
+ .rc-stage .rc-result strong{font-size:clamp(22px,7vw,36px)}
+ .rc-stage .rc-trace{flex-direction:column}
+ .rc-stage .rc-trace input{width:100%}
+}
+@media(max-height:650px){
+ .rc-stage .rc-emblem{height:19dvh;margin-bottom:6px}
+ .rc-stage .rc-round{margin-top:4px}
+ .rc-stage .rc-center{padding-block:6px}
+ .rc-stage .rc-field #rcInput{height:72px;font-size:min(var(--rc-fit,40px),42px)}
+ .rc-stage .rc-field #rcInput:placeholder-shown{font-size:24px}
+ .rc-stage .rc-actions{margin-top:2px}
+}
+.rc-keyboard .rc-center{padding:4px 0}
+.rc-keyboard .rc-board{padding-bottom:4px}
+.rc-keyboard .rc-emblem{height:clamp(54px,calc(var(--rc-available) - 350px),160px);margin:0 auto 4px}
+.rc-keyboard .rc-round{margin-top:0}
+.rc-keyboard h2#rcQ{font-size:calc(var(--fs-base) + .16rem);margin-block:4px}
+.rc-keyboard .rc-field #rcInput{height:60px;font-size:min(var(--rc-fit,36px),36px)}
+.rc-keyboard .rc-actions{margin-top:0}
+.rc-keyboard #rcForm{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px}
+.rc-keyboard .rc-field{grid-column:1/-1}
+.rc-keyboard .rc-actions{grid-area:2/1;justify-content:start;gap:0}
+.rc-keyboard .rc-actions button{padding-inline:6px}
+.rc-keyboard .rc-check{min-width:0;padding-inline:14px}
+@media(max-width:350px){.rc-stage .rc-board{padding-inline:12px}.rc-keyboard .rc-check span,.rc-keyboard .rc-actions span{display:none}}
+
+.rc-center .rc-unit{display:inline-block;font:500 13px var(--reading);letter-spacing:normal}
+.rc-stage .rc-hud,.rc-stage .rc-pause{white-space:nowrap}
+@media(max-width:360px){
+ .rc-hud .rc-pause{padding-inline:9px}
+ .rc-hud .rc-pause span{display:none}
+ .rc-stage .rc-score,.rc-stage .rc-hud{gap:4px}
+ .rc-center>.rc-brow{letter-spacing:.05em}
+}
+
+/* Preserve writing space in short visual viewports, including large display settings. */
+.rc-tight .rc-emblem,.rc-tight .rc-center>.rc-brow,.rc-tight .rc-round{display:none}
+.rc-tight .rc-center{padding:0}
+.rc-tight h2#rcQ{line-height:1.4}
+.rc-tight .rc-field #rcInput{height:45px;font-size:min(var(--rc-fit,28px),28px)}
+.rc-tight .rc-field #rcInput:placeholder-shown{font-size:19px}
+.rc-tight .rc-hud .rc-pause{min-height:34px;padding-block:4px}
+.rc-tight .rc-actions,.rc-keyboard .rc-actions{position:static}
+.rc-keyboard .rc-actions button{white-space:nowrap}
 </style>
 </head>
 <body ontouchstart="">
@@ -12386,6 +12510,62 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
   }
 
   if (ST.mock && !ST.mock.done && spState()?.on) spState().all = true;
+// Decorative chapter emblems. Only the subject and chapter select an illustration.
+function rcArt(ch){
+ const key=(track?['scales','record','lock','record','scales','heart','dna','scales','scope','scales']:
+  ['case','heart','flask','capsule','lungs','vial','scope','drop','case','record','chat','drop'])[ch-1];
+ const ivory='url(#rcPorcelain)',gold='url(#rcGold)',rim='url(#rcRim)',shade='url(#rcShade)';
+ const cross='<path d="M-10 -29H10V-10H29V10H10V29H-10V10H-29V-10H-10Z" fill="'+gold+'"/>';
+ const pulse='<path d="M-59 1H-26L-16 -14L-5 23L8 -35L21 1H58" fill="none" stroke="'+gold+'" stroke-width="7"/>';
+ const art={
+ case:`<g transform="rotate(-10)"><rect x="-32" y="-68" width="64" height="43" rx="14" fill="none" stroke="${rim}" stroke-opacity="1" stroke-width="11"/>
+ <rect x="-78" y="-46" width="162" height="111" rx="23" fill="${rim}"/><rect x="-83" y="-50" width="158" height="109" rx="21" fill="${ivory}"/>
+ <path d="M-72 40V-25Q-72 -40 -53 -40H49" fill="none" stroke="white" opacity=".65" stroke-width="3"/>
+ <path d="M-83 -2H75L84 3" fill="none" stroke-width="2"/><rect x="-59" y="-12" width="11" height="21" rx="4" fill="${gold}"/><rect x="42" y="-12" width="11" height="21" rx="4" fill="${gold}"/>
+ <circle cx="-5" cy="2" r="37" fill="${rim}"/><circle cx="-6" r="35" fill="${ivory}"/><g transform="translate(-6) scale(.8)">${cross}</g></g>`,
+ heart:`<path d="M0 72C-16 59 -88 8 -85 -33C-82 -80 -23 -80 0 -46C27 -80 83 -80 85 -33C88 8 16 59 0 72" fill="${rim}"/>
+ <path d="M0 65C-16 51 -88 3 -84 -36C-79 -78 -24 -77 0 -42C26 -78 79 -77 80 -34C83 2 16 54 0 65" fill="${ivory}"/>
+ <path d="M-71 -34Q-64 -63 -36 -54" fill="none" stroke="white" stroke-width="5" opacity=".8"/>${pulse}`,
+ flask:`<g transform="rotate(12)"><path d="M-22 -69V-17L-72 51Q-86 74 -56 76H56Q86 74 72 51L22 -17V-69Z" fill="${ivory}"/>
+ <path d="M-38 21Q-19 8 4 14T32 5L64 54Q73 67 54 67H-54Q-73 67 -64 54Z" fill="${gold}"/>
+ <rect x="-31" y="-78" width="62" height="14" rx="7" fill="${rim}"/><path d="M-11 -54V-13L-56 51" fill="none" stroke="white" opacity=".8" stroke-width="5"/>
+ <g fill="${gold}"><circle cx="8" cy="-13" r="6"/><circle cx="-6" cy="-31" r="4"/><circle cx="-14" cy="3" r="7"/></g></g>`,
+ capsule:`<g transform="rotate(38)"><rect x="-42" y="-96" width="84" height="192" rx="42" fill="${ivory}"/><path d="M-43 6V-55A43 43 0 0 1 43 -55V6Q0 17 -43 6Z" fill="${gold}"/>
+ <path d="M-43 6Q0 17 43 6" stroke="#89622c" stroke-width="3" fill="none"/><path d="M-29 -16V-54Q-29 -77 -10 -82M-29 24V52" stroke="white" opacity=".7" stroke-width="6" fill="none"/></g>`,
+ vial:`<g transform="rotate(-14)"><path d="M-31 -62V-42Q-49 -36 -49 -18V66Q-49 79 -34 80H34Q49 79 49 66V-18Q49 -36 31 -42V-62Z" fill="${ivory}"/>
+ <rect x="-39" y="-80" width="78" height="25" rx="6" fill="${gold}"/><path d="M-48 -12Q0 -4 48 -12V51Q0 59 -48 51Z" fill="${rim}"/>
+ <g transform="translate(0 23) scale(.72)">${cross}</g><path d="M-36 -19V63" stroke="white" opacity=".72" stroke-width="4"/></g>`,
+ lungs:`<path d="M0 -72V-13M-42 29L0 -16L42 29" stroke="${gold}" stroke-opacity="1" stroke-width="18" fill="none"/>
+ ${[1,-1].map(i=>`<g transform="scale(${i} 1)"><path d="M14 -33Q20 -69 42 -51C72 -25 84 21 80 54Q78 79 53 67L24 56Q10 50 12 24Z" fill="${ivory}"/><path d="M4 -12L41 23M32 15V41M27 9L49 3" stroke="${gold}" stroke-opacity="1" stroke-width="6" fill="none"/></g>`).join('')}`,
+ drop:`<path d="M0 -88C16 -50 65 -12 65 19A65 65 0 0 1 -65 19C-65 -12 -16 -50 0 -88Z" fill="${ivory}"/><path d="M-56 13Q-30 -4 0 12T56 9A56 57 0 1 1 -56 13Z" fill="${gold}"/><path d="M-38 44Q-61 9 -27 -21" fill="none" stroke="white" stroke-width="6" opacity=".76"/>`,
+ record:`<g transform="rotate(10)"><rect x="-64" y="-76" width="128" height="160" rx="12" fill="${rim}"/><rect x="-56" y="-70" width="109" height="143" rx="6" fill="${ivory}"/>
+ <path d="M-29 -52V-74H-12A12 12 0 0 1 12 -74H29V-52Z" fill="${gold}"/>
+ <path d="M-31 -20H31M-31 -4H31M-31 12H11M-31 43H-14" fill="none" stroke-width="4" opacity=".75"/>
+ <circle cx="32" cy="42" r="29" fill="${gold}"/><path d="M19 42L29 52L46 32" fill="none" stroke="white" stroke-width="5"/></g>`,
+ lock:`<g transform="rotate(-8)"><path d="M-39 7V-38A39 39 0 0 1 39 -38V7" fill="none" stroke="${rim}" stroke-opacity="1" stroke-width="18"/>
+ <rect x="-63" y="-21" width="126" height="99" rx="20" fill="${rim}"/><rect x="-66" y="-24" width="126" height="96" rx="19" fill="${ivory}"/>
+ <path d="M-10 29A16 16 0 1 1 4 29L9 49H-15Z" fill="${gold}"/></g>`,
+ scales:`<path d="M-6 -66H6V65H-6Z" fill="${rim}"/><path d="M-73 -41Q-48 -55 0 -43Q48 -55 73 -41" fill="none" stroke="${gold}" stroke-opacity="1" stroke-width="7"/>
+ ${[-56,56].map(x=>`<g transform="translate(${x})"><path d="M-35 17L0 -46L35 17" fill="none" stroke-width="2.6"/><path d="M-38 15A38 31 0 0 0 38 15Z" fill="${gold}"/><ellipse cy="15" rx="38" ry="5" fill="${ivory}"/></g>`).join('')}
+ <circle cy="-70" r="11" fill="${gold}"/><circle cy="-44" r="7" fill="${gold}"/><path d="M-45 77Q-44 61 -18 61L0 47L18 61Q44 61 45 77Z" fill="${ivory}"/><rect x="-47" y="74" width="94" height="7" rx="3" fill="${gold}"/>`,
+ chat:`<path d="M-20 46A63 50 0 1 1 67 53L76 76L39 62Q9 68 -20 46" fill="${gold}"/><path d="M-68 20C-118 -35 -53 -89 11 -64C67 -41 54 51 -36 36L-80 58Z" fill="${ivory}"/><g transform="translate(-21 -15) scale(.76)">${pulse}</g>`,
+ dna:`<g transform="rotate(32)" fill="none">${Array.from({length:13},(_,i)=>{const x=41*Math.cos(i*Math.PI/6);return '<path d="M'+(-x)+' '+(i*13-78)+'h'+2*x+'" stroke-width="4"/>'}).join('')}
+ <path d="M-42 -83C-42 -18 42 -57 42 0S-42 18 -42 83" stroke="${rim}" stroke-opacity="1" stroke-width="17"/><path d="M42 -83C42 -18 -42 -57 -42 0S42 18 42 83" stroke="${gold}" stroke-opacity="1" stroke-width="17"/></g>`,
+ scope:`<path d="M-15 -36C-97 -9 -77 64 -18 66" fill="none" stroke="${rim}" stroke-opacity="1" stroke-width="23"/><g transform="rotate(27)"><rect x="-20" y="-76" width="42" height="97" rx="8" fill="${ivory}"/><rect x="-15" y="-91" width="32" height="17" rx="4" fill="${gold}"/><rect x="-12" y="20" width="26" height="21" rx="4" fill="${gold}"/></g><rect x="-52" y="39" width="112" height="9" rx="4" fill="${gold}"/><circle cx="-36" cy="-21" r="20" fill="${rim}"/><circle cx="-36" cy="-21" r="13" fill="${gold}"/><path d="M-73 80Q-66 60 -41 60H42Q65 60 73 80Z" fill="${ivory}"/>`
+ };
+ return `<svg class="rc-emblem" viewBox="-170 -115 340 236" aria-hidden="true" focusable="false">
+ <defs>
+ <linearGradient id="rcGold" x2="95%" y2="36%"><stop stop-color="#9d6a2a"/><stop offset=".24" stop-color="#ffe5a4"/><stop offset=".52" stop-color="#e4b75e"/><stop offset=".85" stop-color="#bd8435"/><stop offset="1" stop-color="#f6d58c"/></linearGradient>
+ <radialGradient id="rcPorcelain" cx=".32" cy=".18" r=".88"><stop stop-color="#fffef9"/><stop offset=".68" stop-color="#e7e3d9"/><stop offset=".92" stop-color="#c6c1b6"/><stop offset="1" stop-color="#a9a49c"/></radialGradient>
+ <linearGradient id="rcRim"><stop stop-color="#96908b"/><stop offset=".2" stop-color="#d1cbc1"/><stop offset=".49" stop-color="#fffcf0"/><stop offset=".74" stop-color="#b9b5ae"/><stop offset="1" stop-color="#827f7a"/></linearGradient>
+ <radialGradient id="rcShade"><stop stop-color="#483013" stop-opacity=".23"/><stop offset="1" stop-color="#483013" stop-opacity="0"/></radialGradient>
+ </defs>
+ <ellipse cy="100" rx="83" ry="11" fill="${shade}"/>
+ <g fill="none" stroke="currentColor"><circle r="106" opacity=".43" stroke-dasharray="1 5"/><ellipse rx="158" ry="53" transform="rotate(-19)" opacity=".34" stroke-width=".7"/></g>
+ <g fill="currentColor">${[[-131,17,5],[-96,-57,3],[114,-52,7],[129,-26,3],[88,61,3],[-107,67,4]].map(([x,y,r])=>`<path transform="translate(${x} ${y}) scale(${r/8})" d="M0 -9Q1 -1 8 0Q1 1 0 9Q-1 1 -8 0Q-1 -1 0 -9"/>`).join('')}</g>
+ <g stroke="#806d4e" stroke-opacity=".55" stroke-linejoin="round" stroke-linecap="round" stroke-width=".85">${art[key]}</g></svg>`;
+}
+
 // Recall is scoped to the existing subject and device account. Exam metrics stay separate.
 const recallDeck=window.study.recall.packs[track];
 const recallById=new Map(recallDeck.map(c=>[c.id,c]));
@@ -12523,11 +12703,16 @@ function rcPlay(r){
  const h=rcStat(c),hintable=answer.length>1;
  const hint=num?answer.replace(/\d(?=.*\d)/g,'•').replace(/\d$/, '•').replace(/^•/,answer[0]):answer.slice(0,1)+' · · ·';
  const score=r.log.filter(x=>x.result==='hit').length;
- return `<div class="rc-heading">${rcBtn('menu','‹ Pause','rc-plain')}<span>${esc(rcLabel(r.k))}</span></div>
- <section class="rc-board">
- <div class="rc-top"><span>${retry?'Practice pass':'Round'} · ${retry?r.turn-r.ids.length+1:r.turn+1} / ${retry?r.queue.length-r.ids.length:r.ids.length}</span><span class="rc-score">${rcIcon} ${score} &nbsp;·&nbsp; Streak ${r.combo}</span></div>
- <div class="rc-meter">${r.ids.map((_,i)=>`<i class="${i<r.log.length?r.log[i].result:i===r.turn?'now':''}"></i>`).join('')}</div>
- <div class="rc-brow">CH ${String(c.ch).padStart(2,'0')} &nbsp; / &nbsp; ${num?'NUMBER ONLY':/^[ก-๙]/.test(answer)?'THAI TERM':'SHORT ANSWER'}</div>
+ const start=retry?r.ids.length:0, total=retry?r.queue.length-start:r.ids.length;
+ const count=r.turn-start+1;
+ const type=num?'Number only':/^[ก-๙]/.test(answer)?'Thai term':'Short answer';
+ return `<section class="rc-board${res?' rc-reviewed':''}">
+ <div class="rc-hud"><div>${rcBtn('menu','<span aria-hidden="true">Ⅱ</span> Pause','rc-pause')}<span class="rc-mode">${esc(rcLabel(r.k))}</span></div>
+ <span class="rc-score">${rcIcon} ${score} <span>Streak <b>${r.combo}</b></span></span></div>
+ <div class="rc-round"><span>${retry?'Practice pass':'Round'} <b>${count} / ${total}</b></span>
+ <div class="rc-meter" aria-hidden="true">${r.queue.slice(start,start+total).map((_,i)=>`<i class="${r.log[start+i]?.result||(i+1===count?'now':'')}"></i>`).join('')}</div></div>
+ <div class="rc-center">${rcArt(c.ch)}
+ <div class="rc-brow">${track?'Ethics':'ICC'} &nbsp; / &nbsp; Ch ${String(c.ch).padStart(2,'0')} &nbsp; · &nbsp; ${type}${num&&c.u?' <span class="rc-unit">('+esc(c.u)+')</span>':''}</div>
  <h2 lang="th" id="rcQ">${esc(c.q)}</h2>
  ${res?`<div class="rc-result ${res}" role="status"><div class="rc-brow">${rcNames[res]} ${res==='hit'?' · '+'★'.repeat(h.stars):' · In Review'}</div>
  <strong>${esc(answer)} <small>${esc(c.u)}</small></strong>
@@ -12537,16 +12722,46 @@ function rcPlay(r){
  ${rcSources(c)}
  ${c.g!=null?`<details class="rc-help"><summary>Glossary · ${esc(DATA.glossary[c.g].title)}</summary><p lang="th">${esc(DATA.glossary[c.g].def)}</p></details>`:''}`:
  `<form id="rcForm" autocomplete="off">
- <div class="rc-field"><input id="rcInput" aria-labelledby="rcQ" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" inputmode="${num?(answer.includes('.')?'decimal':'numeric'):'text'}" placeholder="${num?'Enter value':'Your answer'}" value="${esc(r.draft||'')}"><button class="rc-btn rc-main" type="submit">Check</button></div>
- <div class="rc-actions">${hintable?rcBtn('hint',r.hinted?esc(hint):'Hint','rc-plain',!!r.hinted):'<span></span>'}${rcBtn('reveal','Reveal answer','rc-plain')}</div>
+ <div class="rc-field"><input id="rcInput" aria-labelledby="rcQ" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" inputmode="${num?(answer.includes('.')?'decimal':'numeric'):'text'}" placeholder="${num?'Enter value':'Type your answer'}" value="${esc(r.draft||'')}"></div>
+ <button class="rc-btn rc-main rc-check" type="submit">Check <span aria-hidden="true">↵</span></button>
+ <div class="rc-actions">${hintable?rcBtn('hint',r.hinted?esc(hint):'<span aria-hidden="true">?</span> Hint','rc-plain',!!r.hinted):''}${rcBtn('reveal','Reveal answer','rc-plain')}</div>
  </form>`}
- </section>`;
+ </div></section>`;
+}
+// Shrink the illustration when the onscreen keyboard takes over the visual viewport.
+function rcFitStage(){
+ const el=document.querySelector('.rc-stage');
+ if(!el)return;
+ const vv=window.visualViewport;
+ const short=vv&&vv.scale===1&&vv.height<window.innerHeight-100&&!!el.querySelector('input');
+ const room=short?Math.max(190,vv.height-el.parentElement.getBoundingClientRect().top):0;
+ el.classList.toggle('rc-tight',!!short&&room<390*uiRatio());
+ el.classList.toggle('rc-keyboard',!!short);
+ if(short){
+  el.style.setProperty('--rc-available',room+'px');
+  const submit=el.querySelector('.rc-check,.rc-next');
+  if(submit&&submit.getBoundingClientRect().bottom>vv.height)
+   el.parentElement.scrollTop+=submit.getBoundingClientRect().bottom-vv.height+6;
+ }
+ else el.style.removeProperty('--rc-available');
+}
+window.visualViewport?.addEventListener('resize',rcFitStage);
+window.addEventListener('resize',()=>{const input=$('rcInput');if(input)rcFitAnswer(input)});
+function rcFitAnswer(input){
+ const ctx=rcFitAnswer.ctx??=document.createElement('canvas').getContext('2d');
+ if(!ctx||!input.clientWidth)return;
+ const style=getComputedStyle(input);
+ ctx.font=style.fontWeight+' 100px '+style.fontFamily;
+ const width=ctx.measureText(input.value||input.placeholder).width;
+ const size=Math.max(16,Math.floor((input.clientWidth-22)*100/Math.max(1,width)));
+ input.style.setProperty('--rc-fit',size+'px');
 }
 function renderRecall(focus=false){
  const root=$('viewRoot'),s=rcState(),r=s.round;
  if(r?.queue.some(id=>!recallById.has(id))){delete s.round;return renderRecall()}
  const inPlay=r&&!s.menu,done=inPlay&&r.turn>=r.queue.length;
- root.innerHTML=`<main class="folio recall-game ${inPlay?'rc-narrow':''}"><p id="rcWarning" role="alert" hidden>Storage unavailable. Progress may be lost on reload.</p>${s.confirm?`<div class="rc-confirm"><h2>Start a different round?</h2><p>Your answers stay saved. The current queue will be replaced.</p>${rcBtn('replace','Start new','rc-main')} ${rcBtn('cancel','Keep round')}</div>`:inPlay?(done?rcFinish(r):rcPlay(r)):rcMenu(s)}</main>`;
+ root.innerHTML=`<main class="folio recall-game ${inPlay&&!s.confirm?(done?'rc-narrow':'rc-stage'):''}"><p id="rcWarning" role="alert" hidden>Storage unavailable. Progress may be lost on reload.</p>${s.confirm?`<div class="rc-confirm"><h2>Start a different round?</h2><p>Your answers stay saved. The current queue will be replaced.</p>${rcBtn('replace','Start new','rc-main')} ${rcBtn('cancel','Keep round')}</div>`:inPlay?(done?rcFinish(r):rcPlay(r)):rcMenu(s)}</main>`;
+ rcFitStage();
  const input=$('rcInput'),trace=$('rcTrace');
  if(trace){
   trace.oninput=()=>{
@@ -12557,7 +12772,8 @@ function renderRecall(focus=false){
   trace.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'){e.preventDefault();if(rcMatch(recallById.get(r.queue[r.turn]),trace.value))root.querySelector('.rc-next').click()}};
  }
  if(input){
-  input.oninput=()=>{r.draft=input.value};
+  rcFitAnswer(input);
+  input.oninput=()=>{r.draft=input.value;rcFitAnswer(input)};
   $('rcForm').onsubmit=e=>{e.preventDefault();rcAnswer('check')};
   input.onkeydown=e=>{if(e.isComposing&&e.key==='Enter')e.stopPropagation()};
  }
