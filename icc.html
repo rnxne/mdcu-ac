@@ -3395,6 +3395,33 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 #scaleValue{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);min-width:46px;text-align:right}
 .scale-box p{font-size:13px;color:var(--muted);line-height:1.45;margin:7px 0 0}
 @media(max-width:365px){.scale-box{padding:10px}.scale-step{gap:6px}.scale-step button{height:32px;width:32px}}
+/* Reading width presets */
+:root{--lesson-w:1080px;--lesson-w-wide:1180px}
+:root[data-width=compact]{--lesson-w:760px;--lesson-w-wide:820px}
+:root[data-width=standard]{--lesson-w:920px;--lesson-w-wide:980px}
+:root[data-width=wide]{--lesson-w:1080px;--lesson-w-wide:1180px}
+:root[data-width=full]{--lesson-w:100%;--lesson-w-wide:100%}
+.lesson-inner{max-width:var(--lesson-w)}
+.lessons-layout.rail-collapsed .lesson-inner{max-width:var(--lesson-w-wide)}
+/* Table readability: keep words unbroken and scale column space by table density */
+#viewRoot .tbl-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--edge,var(--line));background:var(--surface);margin:14px 0}
+#viewRoot .tbl-wrap table{border-collapse:collapse;border-style:hidden;width:100%;min-width:520px;table-layout:auto;overflow-wrap:normal;word-break:normal;font-size:calc(var(--fs-base) - .09375rem);line-height:1.56}
+#viewRoot .tbl-wrap table:has(thead th:nth-child(5)){min-width:680px}
+#viewRoot .tbl-wrap table:has(thead th:nth-child(7)){min-width:860px}
+#viewRoot .tbl-wrap table:has(thead th:nth-child(9)){min-width:940px}
+#viewRoot .tbl-wrap :is(th,td){padding:10px 12px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);text-align:left;vertical-align:top;overflow-wrap:break-word;word-break:normal;hyphens:none}
+#viewRoot .tbl-wrap th{background:var(--surface-sunk);font-weight:650;color:var(--ink);line-height:1.42}
+#viewRoot .tbl-wrap td:first-child{min-width:104px}
+#viewRoot .tbl-wrap table:has(thead th:nth-child(7)) :is(th,td){padding:8px 9px;font-size:calc(var(--fs-base) - .125rem)}
+#viewRoot .tbl-wrap table:has(thead th:nth-child(9)) :is(th,td){padding:7px 8px;font-size:calc(var(--fs-base) - .15rem)}
+#viewRoot .tbl-wrap tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--ink) 2.2%,transparent)}
+@media(max-width:860px){
+ #viewRoot .tbl-wrap table{min-width:480px}
+ #viewRoot .tbl-wrap table:has(thead th:nth-child(5)){min-width:660px}
+ #viewRoot .tbl-wrap table:has(thead th:nth-child(7)){min-width:820px}
+ #viewRoot .tbl-wrap table:has(thead th:nth-child(9)){min-width:920px}
+ #viewRoot .tbl-wrap :is(th,td){padding:8px 9px}
+}
 </style>
 </head>
 <body ontouchstart="">
@@ -3574,17 +3601,24 @@ const pairs=xs=>Object.fromEntries(xs.map((x,i)=>[OPT_KEYS[i],x]));
 const sourceLinks=xs=>xs.map(([t,url])=>'<a class="btn sm" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(t)+' ↗</a>').join(' ');
 const chapterRefs=l=>'<div class="clinical-refs">'+(l.dose?.length?'<b>Dosing references</b><div>'+sourceLinks(l.dose)+'</div>':'')+'<details><summary>References &amp; source material</summary>'+sourceLinks(l.refs)+'</details></div>';
 const stripHtml=h=>String(h||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+const wrapTableSlashes=h=>String(h||'').replace(/<table\b[\s\S]*?<\/table>/gi,t=>t.replace(/(<t[hd][^>]*>)([\s\S]*?)(<\/t[hd]>)/gi,(_,o,inner,c)=>o+inner.replace(/([A-Za-z0-9)])\/([A-Za-z0-9(])/g,'$1/<wbr>$2')+c));
 for(const [ix,l] of sourceBook.entries()){
  const id=ix+1,isCore=core.includes(id),start=DATA.qbank.length+1,rr={id:'lesson'+id,title:l.title,badge:'Ch '+id,sub:l.intro,items:[]};
  const sections=l.sections.map((s,i)=>{
   const isObj=!Array.isArray(s);
   const name=isObj?s.title:s[0];
-  const bodyHtml=isObj?s.html:'<p>'+esc(s[1]).replace(/\n/g,'</p><p>')+'</p>';
+  const bodyHtml=wrapTableSlashes(isObj?s.html:'<p>'+esc(s[1]).replace(/\n/g,'</p><p>')+'</p>');
   const plain=isObj?stripHtml(s.html):s[1];
   DATA.glossary.push({id:'term'+id+'-'+i,title:name,terms:[],exact:[],cat:'Ch '+id,def:plain.slice(0,360),ex:l.intro,ch:id});
   return {num:id+'.'+(i+1),title:name,cite:isObj?(s.cite||''):'',body_html:bodyHtml,lecture_note:isObj?(s.note||''):''};
  });
- const plainLen=sections.reduce((acc,s)=>acc+stripHtml(s.body_html).length,0);
+ const allHtml=sections.map(s=>s.body_html).join('\n');
+ const plainAll=stripHtml(allHtml);
+ const plainLen=plainAll.length;
+ const enTerms=(plainAll.match(/\b[A-Za-z][A-Za-z0-9/-]{1,}\b/g)||[]).length;
+ const tblCount=(allHtml.match(/<table\b/gi)||[]).length;
+ const fmCount=(l.formulas||[]).length;
+ const estMins=Math.max(5,Math.round(plainLen/440+enTerms/90+tblCount*1.5+fmCount*0.5));
  const focus=l.qs.map(q=>q.pearl);
  const cs={
   formulas:l.formulas||[],
@@ -3592,7 +3626,7 @@ for(const [ix,l] of sourceBook.entries()){
   must_remember:(l.must_remember&&l.must_remember.length)?l.must_remember:focus.slice(0,Math.ceil(focus.length/2)),
   traps:(l.traps&&l.traps.length)?l.traps:focus.slice(Math.ceil(focus.length/2))
  };
- DATA.lessons.push({id,title:l.title,th:l.intro,code:'Ch '+id,stars:isCore?3:2,mins:Math.max(4,Math.ceil(plainLen/880)),tos:l.qs.length+' MCQs',qrange:'Q'+start+'–'+(start+l.qs.length-1),objectives:l.objectives||[],freq_chips:l.freq_chips||[],deep_sections:sections,crash_sheet:cs});
+ DATA.lessons.push({id,title:l.title,th:l.intro,code:'Ch '+id,stars:isCore?3:2,mins:estMins,tos:l.qs.length+' MCQs',qrange:'Q'+start+'–'+(start+l.qs.length-1),objectives:l.objectives||[],freq_chips:l.freq_chips||[],deep_sections:sections,crash_sheet:cs});
  const block={ch:id,group:l.title,items:[]};
  for(const [j,q] of l.qs.entries()){
    const qid=DATA.qbank.length+1,hy=j<2||isCore,ans=q.choices[q.answer];
@@ -4048,10 +4082,24 @@ const ownFields=o=>flatten(unpack(o));
 // Scale author lengths and media breakpoints together. Keep the device viewport,
 // system safe areas, hairlines, and browser-native zoom in their own coordinate space.
 const displayKey='clinical.reader.ui.scale';
+const widthKey='clinical.reader.ui.width';
 const scaleSteps=[80,90,100,110,120];
+const widthModes=[['compact','Compact'],['standard','Standard'],['wide','Wide'],['full','Full']];
 const sheetUI=document.getElementById('readerStyles'),originalUI=sheetUI.textContent;
-let displaySize=100;
+let displaySize=100,readingWidth='wide';
 function uiRatio(){return displaySize/100}
+function applyWidth(value){
+ readingWidth=widthModes.some(([k])=>k===value)?value:'wide';
+ document.documentElement.dataset.width=readingWidth;
+}
+try{applyWidth(localStorage.getItem(widthKey))}catch{applyWidth('wide')}
+function widthControl(){
+ return `<div class="set-sub">Reading width</div>
+ <div class="seg sizes" role="group" aria-label="Reading width" style="display:flex;width:100%">
+  ${widthModes.map(([id,lb])=>`<button type="button" style="flex:1" aria-pressed="${readingWidth===id}" data-set-width="${id}">${lb}</button>`).join('')}
+ </div>
+ <p class="bar-hint">Controls lesson column width on wider screens. Dense tables also scroll horizontally.</p>`;
+}
 function applyScale(value){
  displaySize=scaleSteps.includes(+value)?+value:100;
  const r=uiRatio();
@@ -4092,6 +4140,12 @@ function installScale(){
  const modal=$('modalSheet');
  modal.addEventListener('input',e=>{if(e.target.id==='uiScale')changeScale(+e.target.value)});
  modal.addEventListener('click',e=>{
+   const w=e.target.closest('[data-set-width]');
+   if(w){
+    bookmark();applyWidth(w.dataset.setWidth);
+    try{localStorage.setItem(widthKey,readingWidth)}catch{}
+    selectSetting(w,'data-set-width');restoreDesk();resume();return;
+   }
    const b=e.target.closest('[data-scale-by],[data-scale-reset]');if(!b)return;
    changeScale(b.hasAttribute('data-scale-reset')?100:displaySize+Number(b.dataset.scaleBy));
  });
@@ -7406,6 +7460,7 @@ ${scaleControl()}
       <div class="seg sizes" role="group" aria-label="Text size" style="display:flex;width:100%">
         ${['0', '1', '2', '3'].map((t, i) => `<button type="button" style="flex:1" aria-pressed="${curTs === t}" data-set-ts="${t}">${['Small', 'Default', 'Large', 'X-Large'][i]}</button>`).join('')}
       </div>
+      ${widthControl()}
       <div class="set-sub">Top navigation</div>
 <div class="seg bar-settings" role="group" aria-label="Top navigation"><button data-bar="auto" aria-pressed="${localStorage.getItem(barKey)!=='pinned'}">Auto-hide</button><button data-bar="pinned" aria-pressed="${localStorage.getItem(barKey)==='pinned'}">Always visible</button></div>
 <p class="bar-hint">Hover at the top edge or tap the handle to show navigation.</p>
