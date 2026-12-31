@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e47TzzZCMmKy7bm2IhClQKHK/ujj7E0lvoYvqx9D+1g=' 'sha256-QtNUW/tvQClrdETlhtOEdLBmKyeCFT6QC/A7OkN+gyI='; style-src 'unsafe-inline'; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7LjoTK8gzqL2DwE9TpeCTDQrxVRbRd3v53gBqtvpwOc=' 'sha256-o4FVhFHIBSyWxP4514Edir46awdf4Ty68sMqqy5dEcg='; style-src 'unsafe-inline'; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:#163932;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Thonburi",sans-serif}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation;cursor:pointer}button{color:inherit}#gate{min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 90% 0%,#d6e6dc70,transparent 70%)}
@@ -20,7 +20,7 @@
 <script>
 (()=>{
 'use strict';
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='42d3545bfb6f40296b7444e586d38474b0662b2782153e900bf03b3a437e8322';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='a381558451c8052c96c4fe39d7811d8abe3a6b075fe13cbaf2c32aab2e5d11c8';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 let session=get(key);
 async function call(action,args){
@@ -29,7 +29,7 @@ async function call(action,args){
  if(!r.ok)throw Error('network');
  const v=await r.json();if(v.error)throw Error(v.error==='Private'?'private':'account');return v}finally{clearTimeout(timeout)}
 }
-async function rpc(args){return call('synapse_j27_v1',{...args,ticket:session.ticket})}
+async function rpc(args){return call('synapse_j27_v2',{...args,ticket:session.ticket})}
 async function exit(){
  localStorage.removeItem(key);
  try{await call('ebm_sync_v1',{ticket:session.ticket,signout:true})}catch{}
@@ -71,6 +71,7 @@ root.onsubmit=async e=>{
  session={user,ticket:a.ticket};await start();
  }catch(err){fail(err)}
 };
+if(new URLSearchParams(location.search).get('changed')==='1')msg.textContent='เปลี่ยน PIN แล้ว กรุณาเข้าสู่ระบบด้วย PIN ใหม่';
 if(session){button.disabled=true;msg.textContent='กำลังเปิดหน้าส่วนตัว…';start().catch(fail)}
 addEventListener('storage',e=>{if(e.key===key)location.reload()});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
