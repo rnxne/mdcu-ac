@@ -4543,19 +4543,43 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 .pending-note{font-size:13.5px;line-height:1.6;color:var(--ink-2);margin:4px 0 0}
 .pending-badge{display:inline-flex;align-items:center;gap:5px;font:600 11.5px/1 var(--font-sans);padding:4px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
 
-/* Answer sheet pagination for large banks */
-.ans-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;font-size:12px;color:var(--muted)}
-.ans-pager .btn{padding:3px 8px;min-height:26px;font-size:11.5px}
-.ans-jump-row{display:flex;align-items:center;gap:6px;margin-top:8px}
-.ans-jump-row input{width:76px;padding:4px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface-2);color:var(--ink);font:500 12px var(--font-mono)}
-.ans-jump-row button{padding:4px 10px;min-height:28px;font-size:11.5px}
+/* Answer sheet pagination & layout stability for large banks */
+.ans-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;font-size:12px;color:var(--muted);flex:0 0 auto}
+.ans-pager .btn{padding:2px 8px;min-height:26px;font-size:11.5px}
+.ans-jump-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex:0 0 auto}
+.ans-jump-row input{flex:1 1 auto;min-width:0;padding:5px 9px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface-2);color:var(--ink);font:500 12px var(--font-mono)}
+.ans-jump-row button{padding:5px 11px;min-height:28px;font-size:11.5px;flex:0 0 auto}
+.qb-page.qb-locked .qb-side-col>.side-card:first-child{max-height:min(46%,max(78px,100% - 240px))}
+.qb-page.qb-locked .qb-side-col>.side-card:last-child{min-height:220px}
+.qb-page.qb-locked .ans-grid{min-height:110px}
+.qb-page.qb-locked .qb-chrome:has(.flt-card:not(.is-closed)){max-height:54%}
 
-/* Figure viewer polish inside QBank cards */
+/* Figure viewer polish inside QBank cards (neutral matte, no harsh black letterbox bars) */
 .fig-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0 14px}
-.fig-box{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2);cursor:zoom-in;transition:border-color .15s,transform .15s}
+.fig-box{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2);cursor:zoom-in;transition:border-color .15s,transform .15s;display:flex;flex-direction:column}
 .fig-box:hover{border-color:var(--accent)}
-.fig-box img{display:block;width:100%;max-height:360px;object-fit:contain;background:#0d0f12}
-.fig-cap{padding:7px 10px;font-size:11.5px;line-height:1.4;color:var(--muted);border-top:1px solid var(--line)}
+.fig-box img{display:block;width:auto;max-width:100%;max-height:360px;margin:0 auto;padding:8px;object-fit:contain;background:transparent;border-radius:10px}
+.fig-cap{padding:7px 10px;font-size:11.5px;line-height:1.4;color:var(--muted);border-top:1px solid var(--line);background:var(--surface)}
+
+/* Custom Study Setup & Inline Filter Pill Groups (zero wrapping blobs, zero dead space) */
+.qb-setup-col.full{flex:1 1 100%}
+.qb-setup-col .pill-group,.flt-grp .pill-group{
+  align-self:flex-start;
+  width:auto;max-width:100%;
+  flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+}
+.qb-setup-col .pill-group::-webkit-scrollbar,.flt-grp .pill-group::-webkit-scrollbar{display:none}
+.qb-setup-col .pg-btn,.flt-grp .pg-btn{flex:0 0 auto;white-space:nowrap}
+:root[data-mode="dark"] .pg-btn.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+
+/* Inline filter compact single-line scrollable year strip */
+.flt-card .yr-pills.compact{
+  flex-wrap:nowrap;overflow-x:auto;max-height:none;scrollbar-width:none;
+  padding:1px 0 2px;max-width:100%;
+}
+.flt-card .yr-pills.compact::-webkit-scrollbar{display:none}
+.flt-card .yr-pills.compact .yr-pill{flex:0 0 auto;white-space:nowrap}
+.flt-grp.flt-yr-grp{flex:1 1 320px;max-width:100%;min-width:0}
 
 /* Lessons placeholder panel */
 .lesson-coming{padding:26px 24px;border-radius:16px;border:1px dashed var(--line-strong);background:var(--surface-2);margin:14px 0 18px}
@@ -4568,10 +4592,21 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 .backup-box p{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
 .backup-acts{display:flex;flex-wrap:wrap;gap:8px}
 
-/* Year pills scrollable tidy grid */
-.hub-yr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px}
-.yr-pills{max-height:126px;overflow-y:auto;padding-right:2px}
-.yr-pills.compact{max-height:84px}
+/* Year grid single-line tidy tiles (never split "Compre 76" across 2 lines) */
+.hub-yr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px}
+.hub-yr-code{white-space:nowrap}
+@media(max-width:640px){
+  .hub-yr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+
+/* Mobile ergonomics: keep Subject/Organ System toggle visible in QBank Hub, prevent ph-shade trapping & floatCd overlap */
+.ph-shade{pointer-events:none}
+.bar-open:not(.bar-pinned) .ph-shade{pointer-events:auto}
+@media(max-width:739px){
+  .ph-ready .qb-chapters.ph-current .hub-sec-h{display:flex;justify-content:flex-end;margin-bottom:10px}
+  .ph-ready .qb-chapters.ph-current .hub-sec-h h2{display:none}
+  body.has-quiz-ftr #floatCd{bottom:calc(var(--quiz-ftr-h,54px) + var(--safe-b,0px) + 10px)}
+}
 
 /* Hide disabled tabs/buttons cleanly */
 [data-nav="crq"],[data-nav="rapid"],[data-nav="recall"],#glossBtn{display:none!important}
@@ -4686,7 +4721,7 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
   <div class="cmd-box">
     <div class="cmd-head">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="search" id="cmdInput" placeholder="Search questions (Q12), chapters, terms, or subjects..." autocomplete="off">
+      <input type="search" id="cmdInput" placeholder="Search questions (Q1–Q5608), subjects, or keywords..." autocomplete="off">
       <button type="button" class="xbtn" id="cmdClose" aria-label="Close search">ESC</button>
     </div>
     <div class="cmd-list" id="cmdList"></div>
@@ -4968,6 +5003,7 @@ function renderLibrary(animate){
   refresh();
  };
  refresh();
+ updateNavUI();
 }
 
 const barKey='nlcompre.reader.ui.navbar';
@@ -5002,9 +5038,10 @@ function installBar(){
   if(!timer)timer=setTimeout(()=>reveal(false),ms);
  }
  let hoverOpenAt=0;
- handle.onpointerenter=e=>{if(e.pointerType==='mouse'&&bar.inert){keyboard=false;hoverOpenAt=Date.now();reveal(true)}};
- bar.onpointerenter=e=>{if(e.pointerType==='mouse')cancel()};
- handle.onpointerleave=bar.onpointerleave=e=>{if(e.pointerType==='mouse')scheduleHide(e)};
+ const isFineMouse=e=>e&&e.pointerType==='mouse'&&!(typeof onPhone==='function'&&onPhone());
+ handle.onpointerenter=e=>{if(isFineMouse(e)&&bar.inert){keyboard=false;hoverOpenAt=Date.now();reveal(true)}};
+ bar.onpointerenter=e=>{if(isFineMouse(e))cancel()};
+ handle.onpointerleave=bar.onpointerleave=e=>{if(isFineMouse(e))scheduleHide(e)};
  handle.onclick=e=>{
    if(e.detail&&Date.now()-hoverOpenAt<350)return;
    keyboard=!e.detail;
@@ -5012,7 +5049,7 @@ function installBar(){
    if(keyboard)$('brandBtn').focus();
  };
  document.addEventListener('pointermove',e=>{
-   if(e.pointerType!=='mouse'||pinned)return;
+   if(!isFineMouse(e)||pinned)return;
    if(bar.inert){
     if(e.clientY<=12&&!document.querySelector('.scrim.open,.modal-scrim.open'))reveal(true);
     return;
@@ -5021,7 +5058,7 @@ function installBar(){
    else if(!keyboard)scheduleHide(e);
  },{passive:true});
  document.documentElement.addEventListener('pointerleave',e=>{
-  if(e.pointerType==='mouse'&&!keyboard&&!pinned&&!bar.inert)scheduleHide(null,650);
+  if(isFineMouse(e)&&!keyboard&&!pinned&&!bar.inert)scheduleHide(null,650);
  });
  document.addEventListener('pointerdown',e=>{
   keyboard=false;if(!bar.contains(e.target)&&!handle.contains(e.target))reveal(false);
@@ -5035,7 +5072,7 @@ function installBar(){
  bar.addEventListener('click',e=>{
   if(pinned||bar.inert)return;
   if(e.target.closest('#topNav [data-nav],#brandBtn,#settingsBtn,#cmdBtn,#glossBtn,#hlBtn')){
-   setTimeout(()=>reveal(false),40);
+   reveal(false);
   }
  });
  bar.addEventListener('focusout',e=>{if(keyboard&&e.relatedTarget&&!bar.contains(e.relatedTarget))reveal(false)});
@@ -5949,7 +5986,7 @@ function switchExamBank(dest,opts={}){
   history.replaceState(null,'',u.href);
  }catch{}
  saveState();
- if(typeof updateCountdown==='function')updateCountdown();
+ if(typeof updateCountdowns==='function')updateCountdowns();
  if(opts.renderNow!==false){
   render(opts.animate!==false);
   if(opts.scrollTop!==false&&$('viewRoot'))$('viewRoot').scrollTop=0;
@@ -6409,9 +6446,11 @@ function cloudPanel(){return renderLocalBackupPanel()}
       const nextCls = `float-cd cd-${state}${isMini ? ' mini' : ''}${isOff ? ' hide' : ''}`;
       if (fl.className !== nextCls) fl.className = nextCls;
       const nextTitle = isMini
-        ? `Exam: ${examDateLabel} · ${examTime} (GMT+7) · ${text} · Click to expand`
-        : `Exam: ${examDateLabel} · ${examTime} (GMT+7) · Click for mini view`;
+        ? `${shortTitle} Exam: ${examDateLabel} · ${examTime} (GMT+7) · ${text} · Click to expand`
+        : `${shortTitle} Exam: ${examDateLabel} · ${examTime} (GMT+7) · Click for mini view`;
       if (fl.title !== nextTitle) fl.title = nextTitle;
+      const fLbl = fl.querySelector('.fcd-lbl');
+      if (fLbl && fLbl.textContent !== shortTitle) fLbl.textContent = shortTitle;
       const fTxt = $('floatCdTxt');
       const nextTxt = isMini ? mini : short;
       if (fTxt && fTxt.textContent !== nextTxt) fTxt.textContent = nextTxt;
@@ -6540,7 +6579,7 @@ return c.year_tag;
     ftr.classList.toggle('hide', !showFtr);
     document.body.classList.toggle('has-quiz-ftr', showFtr);
     if ($('navLesCount')) $('navLesCount').textContent = DATA.lessons.length;
-    if ($('navSbaCount')) $('navSbaCount').textContent = DATA.qbank.length;
+    if ($('navSbaCount')) { const inBank = ST.tab === 'sba' && ST.qbView !== 'portal'; const n = inBank ? DATA.qbank.length : (BANK_ITEMS[0].length + BANK_ITEMS[1].length); $('navSbaCount').textContent = n ? n.toLocaleString() : DATA.qbank.length.toLocaleString(); }
     if ($('navCrqCount')) $('navCrqCount').textContent = DATA.crqs.length;
     if ($('navRapidCount')) $('navRapidCount').textContent = RR_ALL.length;
     syncNavIndicator();
@@ -7049,7 +7088,7 @@ else if(ST.tab==='library')renderLibrary(animate);
         <span class="ri-num">${numTxt}</span>
         <span class="ri-body">
           <span class="ri-name">${esc(l.title)}</span>
-          <span class="ri-meta"><span class="ri-stars">${starsText(l.stars)}</span><span>${metaTos}</span><span>· ${l.mins} min</span></span>
+          <span class="ri-meta"><span>NL2 ${(l.nl2Cnt || 0).toLocaleString()}</span><span>· Compre ${(l.compreCnt || 0).toLocaleString()}</span></span>
         </span>
       </button>`;
     }).join('');
@@ -7328,7 +7367,7 @@ function renderCh14Extras(){return ""}
         <div class="rail-full" id="railFull" aria-hidden="${collapsed}">
           <div class="rail-head">
             <div class="rail-title-row">
-              <span class="rail-title">${ST.fastOnly ? 'High-yield chapters' : 'Chapters (0–14)'}</span>
+              <span class="rail-title">${ST.fastOnly ? 'Core subjects' : `Subjects (1–${DATA.lessons.length})`}</span>
               <div class="rail-title-actions">
                 <span class="rail-prog">${doneCnt}/${scopeLessons.length} (${pct}%)</span>
                 <button type="button" class="rail-collapse-btn" id="railCollapseBtn" title="Collapse sidebar ([)" aria-label="Collapse sidebar">
@@ -7338,7 +7377,7 @@ function renderCh14Extras(){return ""}
             </div>
             <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
             <div class="rail-sub-row">
-              <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? `High-yield only (${scopeLessons.length} ch)` : `All ${DATA.lessons.length} chapters`}</button>
+              <button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="fastToggleBtn">${ST.fastOnly ? `Core subjects (${scopeLessons.length})` : `All ${DATA.lessons.length} subjects`}</button>
               <span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span>
             </div>
             ${totalReadCnt > 0 ? `<div class="rail-reset-row"><span>${totalReadCnt}/${DATA.lessons.length} read</span>${holdBtnHTML('lessons', 'Hold · Reset read', { cls: 'xs', holdText: 'Resetting…', title: 'Hold to clear all chapter read checkmarks' })}</div>` : ''}
@@ -7350,7 +7389,7 @@ function renderCh14Extras(){return ""}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/><path d="M13 9l3 3-3 3"/></svg>
           </span>
           ${ST.fastOnly ? `<span class="rail-mini-hy">High-yield</span>` : ''}
-          <span class="rail-mini-lbl">Ch ${l.id} · ${esc(l.title)}</span>
+          <span class="rail-mini-lbl">${esc(l.code)} · ${esc(l.title)}</span>
           <span class="rail-mini-meta">
             <span class="rail-mini-est">${lesEstTxt}</span>
             <span class="rail-mini-prog">${doneCnt}/${scopeLessons.length}</span>
@@ -7361,7 +7400,7 @@ function renderCh14Extras(){return ""}
         <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="lesson-inner">
           <button type="button" class="mob-toc-bar" id="mobTocBtn">
-            <span class="mob-toc-title">☰ Ch ${l.id} · ${esc(l.title)}</span>
+            <span class="mob-toc-title">☰ ${esc(l.code)} · ${esc(l.title)}</span>
             <span class="mob-toc-r">
               <span class="chip accent">${ST.fastOnly ? `HY · ${doneCnt}/${scopeLessons.length}` : `${doneCnt}/${scopeLessons.length}`}</span>
               <span class="mob-toc-chev" aria-hidden="true">▾</span>
@@ -7763,41 +7802,47 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
     const total = DATA.qbank.length;
     const ansIds = Object.keys(ST.ans).filter(id => ST.ans[id]);
     const done = ansIds.length;
-    const cor = ansIds.filter(id => { const q = DATA.qbank[Number(id) - 1]; return q && ST.ans[id] === q.answer; }).length;
-    const acc = done ? Math.round((cor / done) * 100) : 0;
-    const readCnt = DATA.lessons.filter(l => ST.readChs[l.id]).length;
+    const gradedIds = ansIds.filter(id => { const q = DATA.qbank[Number(id) - 1]; return q && hasKey(q); });
+    const cor = gradedIds.filter(id => { const q = DATA.qbank[Number(id) - 1]; return q && ST.ans[id] === q.answer; }).length;
+    const acc = gradedIds.length ? Math.round((cor / gradedIds.length) * 100) : null;
+    const activeLessons = DATA.lessons.filter(l => l.id > 0 && DATA.qbank.some(q => q.ch === l.id));
+    const coveredCnt = activeLessons.filter(l => DATA.qbank.some(q => q.ch === l.id && ST.ans[q.id])).length;
     const hmMode = ST.hmMode || 'acc';
 
-    const tiles = DATA.lessons.filter(l => l.id > 0).map(l => {
+    const tiles = activeLessons.map(l => {
       const chQs = DATA.qbank.filter(q => q.ch === l.id);
       const chDone = chQs.filter(q => ST.ans[q.id]).length;
-      const chCor = chQs.filter(q => ST.ans[q.id] === q.answer).length;
-      const chAcc = chDone ? Math.round((chCor / chDone) * 100) : null;
+      const chGraded = chQs.filter(q => hasKey(q) && ST.ans[q.id]);
+      const chCor = chGraded.filter(q => ST.ans[q.id] === q.answer).length;
+      const chAcc = chGraded.length ? Math.round((chCor / chGraded.length) * 100) : null;
       const chCov = chQs.length ? Math.round((chDone / chQs.length) * 100) : 0;
       let bgStyle = '';
       let valTxt = '—';
-      let subTxt = `${chDone}/${chQs.length} done`;
+      let subTxt = `${chDone.toLocaleString()}/${chQs.length.toLocaleString()} studied`;
       if (hmMode === 'acc') {
         if (chAcc !== null) {
           valTxt = `${chAcc}%`;
-          subTxt = `${chCor}/${chDone} correct`;
+          subTxt = `${chCor}/${chGraded.length} correct`;
           const t = chAcc / 100;
           bgStyle = t >= 0.7
             ? `background:color-mix(in srgb,var(--ok) ${Math.round(8 + (t - 0.5) * 34)}%,var(--surface));border-color:var(--ok-line)`
             : (t < 0.5 ? `background:color-mix(in srgb,var(--no) ${Math.round(10 + (0.6 - t) * 32)}%,var(--surface));border-color:var(--no-line)` : `background:var(--warn-bg);border-color:var(--warn-line)`);
+        } else if (chDone > 0) {
+          valTxt = `${chDone.toLocaleString()} rec`;
+          subTxt = `${chDone.toLocaleString()}/${chQs.length.toLocaleString()} · keys pending`;
+          bgStyle = `background:var(--accent-soft);border-color:var(--accent-ring)`;
         }
       } else if (hmMode === 'cov') {
-        valTxt = `${chCov}%`;
-        subTxt = `${chDone}/${chQs.length} answered`;
-        if (chCov > 0) bgStyle = `background:color-mix(in srgb,var(--accent) ${Math.round(8 + chCov * 0.28)}%,var(--surface));border-color:var(--accent-ring)`;
+        valTxt = chDone > 0 && chCov === 0 ? '<1%' : `${chCov}%`;
+        subTxt = `${chDone.toLocaleString()}/${chQs.length.toLocaleString()} studied`;
+        if (chDone > 0) bgStyle = `background:color-mix(in srgb,var(--accent) ${Math.round(8 + chCov * 0.28)}%,var(--surface));border-color:var(--accent-ring)`;
       } else {
-        valTxt = esc(l.tos);
-        subTxt = `${chQs.length} Qs · ~${l.mins} min`;
-        if (l.stars === 3) bgStyle = `background:var(--no-bg);border-color:var(--no-line)`;
-        else if (l.stars === 2) bgStyle = `background:var(--warn-bg);border-color:var(--warn-line)`;
+        valTxt = `${chQs.length.toLocaleString()} Q`;
+        subTxt = setEstimate(chQs).label;
+        if (l.stars === 3) bgStyle = `background:var(--accent-soft);border-color:var(--accent-ring)`;
       }
-      return `<button type="button" class="hc${hmMode === 'acc' && chAcc === null ? ' empty' : ''}" style="${bgStyle}" data-hm-ch="${l.id}">
-        <span class="hcode">CH ${l.id} · ${esc(l.code)}</span>
+      return `<button type="button" class="hc${hmMode === 'acc' && chAcc === null && chDone === 0 ? ' empty' : ''}" style="${bgStyle}" data-hm-ch="${l.id}">
+        <span class="hcode">${esc(l.code)}</span>
         <span class="hn">${esc(l.title)}</span>
         <span class="hv">${valTxt}</span>
         <span class="hm2">${subTxt}</span>
@@ -7807,15 +7852,15 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
 
     return `<div class="view-enter">
       <div class="hero-kpis">
-        <div class="kpi"><div class="k">Answered</div><div class="v">${rollHTML(String(done))}<small>/ ${total}</small></div><div class="s">${Math.round((done / total) * 100)}% of full bank</div></div>
-        <div class="kpi"><div class="k">Accuracy</div><div class="v" style="color:${done ? (acc >= 70 ? 'var(--ok)' : (acc < 50 ? 'var(--no)' : 'var(--ink)')) : 'var(--muted)'}">${done ? rollHTML(acc + '%') : '—'}</div><div class="s">${cor} correct · ${done - cor} missed</div></div>
-        <div class="kpi"><div class="k">Chapters Read</div><div class="v">${rollHTML(String(readCnt))}<small>/ ${DATA.lessons.length}</small></div><div class="s">${Math.round((readCnt / DATA.lessons.length) * 100)}% course progress</div></div>
+        <div class="kpi"><div class="k">Studied</div><div class="v">${rollHTML(done.toLocaleString())}<small>/ ${total.toLocaleString()}</small></div><div class="s">${done && Math.round((done / total) * 100) === 0 ? '<1' : Math.round((done / total) * 100)}% of ${esc(shortTitle)} bank</div></div>
+        <div class="kpi"><div class="k">Accuracy</div><div class="v" style="color:${acc !== null ? (acc >= 70 ? 'var(--ok)' : (acc < 50 ? 'var(--no)' : 'var(--ink)')) : 'var(--muted)'}">${acc !== null ? rollHTML(acc + '%') : '—'}</div><div class="s">${acc !== null ? `${cor} correct · ${gradedIds.length - cor} missed` : (done ? `${done.toLocaleString()} recorded · keys pending` : 'Keys pending')}</div></div>
+        <div class="kpi"><div class="k">Subjects Covered</div><div class="v">${rollHTML(String(coveredCnt))}<small>/ ${activeLessons.length}</small></div><div class="s">${activeLessons.length ? Math.round((coveredCnt / activeLessons.length) * 100) : 0}% of active subjects</div></div>
         <div class="kpi"><div class="k">Countdown</div><div class="v" style="font-size:19px">${examCountdownPillHTML()}</div><div class="s">${examDateLabel}</div></div>
       </div>
 
       <div class="hm-panel">
         <div class="hm-head">
-          <h3>Chapter Map</h3>
+          <h3>Subject Map · ${esc(shortTitle)}</h3>
           <div class="seg" role="group" aria-label="Heatmap metric">
             <button type="button" aria-pressed="${hmMode === 'acc'}" data-hm-mode="acc">Accuracy</button>
             <button type="button" aria-pressed="${hmMode === 'cov'}" data-hm-mode="cov">Coverage</button>
@@ -7824,7 +7869,7 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
         </div>
         <div class="hm">${tiles}</div>
         <div class="hm-leg">
-          ${hmMode === 'acc' ? `<span class="grad acc"></span><span>Low → High accuracy</span>` : (hmMode === 'cov' ? `<span class="grad cov"></span><span>Unseen → Complete</span>` : `<span>Tap any chapter card to jump straight into its questions</span>`)}
+          ${hmMode === 'acc' ? (gradedIds.length ? `<span class="grad acc"></span><span>Low → High accuracy</span>` : `<span>Showing recorded picks · accuracy colors activate automatically once answer keys are loaded</span>`) : (hmMode === 'cov' ? `<span class="grad cov"></span><span>Unseen → Complete</span>` : `<span>Tap any subject card to jump straight into its questions</span>`)}
         </div>
       </div>
     </div>`;
@@ -7966,7 +8011,7 @@ function renderByYearHubSection() {
     const ok = graded.filter(q => ST.ans[q.id] === q.answer).length;
     const acc = graded.length ? Math.round((ok / graded.length) * 100) : null;
     const pct = list.length ? Math.round((done / list.length) * 100) : 0;
-    const badge = acc !== null ? `${acc}%` : (done ? `${pct}%` : 'New');
+    const badge = acc !== null ? `${acc}%` : (done ? (pct > 0 ? `${pct}%` : '<1%') : 'New');
     return `<button type="button" class="hub-yr" data-qb-launch="yr:${y}">
       <div class="hub-yr-top">
         <span class="hub-yr-code">${yearBadgeText(y)}</span>
@@ -8034,7 +8079,7 @@ function renderCustomSetup(animate) {
           <span>Browse by subject, organ system, or combine both</span>
         </div>
         <div class="qb-setup-row">
-          <div class="qb-setup-col">
+          <div class="qb-setup-col full">
             <span class="qb-setup-lbl">Department group</span>
             <div class="yr-pills">
               ${TOPIC_CATS.map(c => {
@@ -8044,6 +8089,8 @@ function renderCustomSetup(animate) {
               }).join('')}
             </div>
           </div>
+        </div>
+        <div class="qb-setup-row" style="margin-top:12px">
           <div class="qb-setup-col">
             <label class="qb-setup-lbl" for="setupChSel">Clinical subject</label>
             <select class="flt-sel" id="setupChSel" aria-label="Filter by clinical subject">${chOpts}</select>
@@ -8076,13 +8123,6 @@ function renderCustomSetup(animate) {
               <button type="button" class="pg-btn${ST.qbYield === 'base' ? ' on' : ''}" data-qb-yld="base"><span class="yd" style="background:var(--ok)"></span>Archive</button>
             </div>
           </div>
-          <div class="qb-setup-col">
-            <span class="qb-setup-lbl">Clinical figures</span>
-            <div class="pill-group">
-              <button type="button" class="pg-btn${!ST.qbHasFig ? ' on' : ''}" data-qb-fig="0">All</button>
-              <button type="button" class="pg-btn${ST.qbHasFig ? ' on' : ''}" data-qb-fig="1">With figures (${figCnt})</button>
-            </div>
-          </div>
         </div>
         <div class="qb-setup-row" style="margin-top:12px">
           <div class="qb-setup-col">
@@ -8092,6 +8132,15 @@ function renderCustomSetup(animate) {
             </div>
           </div>
           <div class="qb-setup-col">
+            <span class="qb-setup-lbl">Clinical figures</span>
+            <div class="pill-group">
+              <button type="button" class="pg-btn${!ST.qbHasFig ? ' on' : ''}" data-qb-fig="0">All</button>
+              <button type="button" class="pg-btn${ST.qbHasFig ? ' on' : ''}" data-qb-fig="1">With figures (${figCnt})</button>
+            </div>
+          </div>
+        </div>
+        <div class="qb-setup-row" style="margin-top:12px">
+          <div class="qb-setup-col full">
             <label class="qb-setup-lbl" for="setupSearchInput">Keyword</label>
             <div class="qb-setup-search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -8138,7 +8187,7 @@ function renderLocalBackupPanel() {
   const m0 = getBankMetrics(0), m1 = getBankMetrics(1);
   const notesCnt = Object.keys(ST.lessonNotes || {}).filter(k => ST.lessonNotes[k]?.trim()).length;
   return `<div class="set-sub">Progress &amp; Backup</div>
-  <div class="backup-box">
+  <div class="backup-box sync-panel">
     <p>Progress is saved automatically on this device: <b>NL2</b> ${m0.answered.toLocaleString()}/${m0.total.toLocaleString()} · <b>Compre II</b> ${m1.answered.toLocaleString()}/${m1.total.toLocaleString()}${notesCnt ? ` · ${notesCnt} subject note${notesCnt === 1 ? '' : 's'}` : ''}. Export a single backup file to transfer both banks between devices.</p>
     <div class="backup-acts">
       <button type="button" class="btn sm pri" id="exportProgressBtn">Export backup (.json)</button>
@@ -8854,8 +8903,9 @@ function renderLocalBackupPanel() {
     const savedCnt = Object.keys(ST.saved).filter(k => ST.saved[k]).length;
     const wrongCnt = Object.keys(ST.wrongEver).filter(k => ST.wrongEver[k]).length;
     const totalAns = Object.keys(ST.ans).filter(k => ST.ans[k]).length;
-    const totalCor = Object.keys(ST.ans).filter(k => { const q = DATA.qbank[Number(k) - 1]; return q && ST.ans[k] === q.answer; }).length;
-    const totalPct = totalAns ? Math.round((totalCor / totalAns) * 100) : null;
+    const totalGraded = Object.keys(ST.ans).filter(k => { const q = DATA.qbank[Number(k) - 1]; return q && hasKey(q) && ST.ans[k]; });
+    const totalCor = totalGraded.filter(k => { const q = DATA.qbank[Number(k) - 1]; return q && ST.ans[k] === q.answer; }).length;
+    const totalPct = totalGraded.length ? Math.round((totalCor / totalGraded.length) * 100) : null;
 
     // Compact single-line header in active study/mock view to keep QBank scroll-free
     const isWorkspaceMode = ST.qbMode !== 'progress' && !(ST.qbMode === 'mock' && (!ST.mock || ST.mock.done));
@@ -8950,7 +9000,7 @@ function renderLocalBackupPanel() {
     // Row 4: Grouped Filter Box (collapsible on both desktop & mobile to keep workspace scroll-free)
     const catChs = TOPIC_CATS.find(c => c.id === ST.qbCat);
     const chList = DATA.lessons.filter(l => l.id > 0 && (!catChs || !catChs.chs || catChs.chs.has(l.id)));
-    const chOpts = `<option value="all">All chapters (${chList.reduce((a, l) => a + DATA.qbank.filter(q => q.ch === l.id).length, 0)})</option>` +
+    const chOpts = `<option value="all">All subjects (${chList.reduce((a, l) => a + DATA.qbank.filter(q => q.ch === l.id).length, 0).toLocaleString()})</option>` +
       chList.map(l => {
         const cnt = DATA.qbank.filter(q => q.ch === l.id).length;
         return `<option value="${l.id}"${String(ST.qbCh) === String(l.id) ? ' selected' : ''}>${esc(l.title)} (${cnt})</option>`;
@@ -8968,7 +9018,7 @@ function renderLocalBackupPanel() {
               ${SYSTEMS.map(s => `<option value="${s.id}"${String(ST.qbSys || 'all') === String(s.id) ? ' selected' : ''}>${esc(s.title)}</option>`).join('')}
             </select>
           </div>
-          ${MDCU_YEARS.length ? `<div class="flt-grp">
+          ${MDCU_YEARS.length ? `<div class="flt-grp flt-yr-grp">
             <span class="flt-lbl">${track ? 'Exam Class' : 'Exam Year'}</span>
             ${renderYearPillsHTML(true)}
           </div>` : ''}
@@ -8997,7 +9047,7 @@ function renderLocalBackupPanel() {
         </div>
         <div class="flt-row">
           <div class="flt-grp grow">
-            <span class="flt-lbl">Chapter</span>
+            <span class="flt-lbl">Subject</span>
             <select class="flt-sel" id="qbChSel" aria-label="Filter by chapter">${chOpts}</select>
           </div>
           <div class="flt-grp">
@@ -9122,7 +9172,7 @@ function renderLocalBackupPanel() {
             if (!isMockActive && ST.saved[item.id]) cls += ' f';
             return `<button type="button" class="agbtn${cls}" data-jump-idx="${i}" title="Q${item.id} (${esc(item.code || '')})">${i + 1}</button>`;
           }).join('')}</div>
-          ${totalPages > 1 ? `<div class="ans-jump-row"><input type="number" id="jumpNumInput" min="1" max="${currentPool.length}" placeholder="# 1–${currentPool.length}"><button type="button" class="btn sm" id="jumpNumBtn">Go</button></div>` : ''}
+          ${totalPages > 1 ? `<div class="ans-jump-row"><input type="number" id="jumpNumInput" min="1" max="${currentPool.length}" placeholder="Jump # (1–${currentPool.length.toLocaleString()})"><button type="button" class="btn sm" id="jumpNumBtn">Go</button></div>` : ''}
           <div class="sheet-legend">
             ${isMockActive || !gradedSet.length
               ? `<span><i style="background:var(--accent)"></i>Recorded</span><span><i style="background:var(--warn)"></i>Saved</span>`
@@ -9137,7 +9187,7 @@ function renderLocalBackupPanel() {
       const ftr = $('quizFtr');
       ftr.innerHTML = `
         <button type="button" class="btn" id="ftrPrevBtn" ${idx <= 0 ? 'disabled' : ''}>‹ Prev</button>
-        ${isMockActive ? '' : (isSolved ? `<button type="button" class="btn sq" id="ftrRetryBtn" aria-label="Try again">↺</button>` : `<button type="button" class="btn sq" id="ftrHintBtn" aria-label="Hint">Hint</button>`)}
+        ${isMockActive ? '' : (isSolved ? `<button type="button" class="btn sq" id="ftrRetryBtn" aria-label="Clear pick">↺</button>` : (q.hint ? `<button type="button" class="btn sq" id="ftrHintBtn" aria-label="Hint">Hint</button>` : ''))}
         <button type="button" class="btn sq" id="ftrGridBtn">${idx + 1}/${currentPool.length} ▾</button>
         <button type="button" class="btn pri" id="ftrNextBtn" ${idx >= currentPool.length - 1 && !poolAllDone ? 'disabled' : ''}>${idx >= currentPool.length - 1 && poolAllDone ? 'Summary ›' : 'Next ›'}</button>
       `;
@@ -10168,7 +10218,7 @@ function renderLocalBackupPanel() {
     const curTs = document.documentElement.getAttribute('data-tsize') || '1';
     const curFn = document.documentElement.getAttribute('data-font') || 'sans';
     const rs = getResetStats();
-    const resetOrder = ['lessons', 'qbank', 'sprint', 'mock', 'saved_notes', 'crq', 'highlights'];
+    const resetOrder = ['qbank', 'sprint', 'mock', 'saved_notes', 'lessons', 'highlights'];
     const resetRowsHTML = resetOrder.map(k => {
       const it = rs[k];
       return `<div class="reset-row${it.has ? '' : ' empty'}">
@@ -10181,7 +10231,7 @@ function renderLocalBackupPanel() {
     }).join('');
     modalKind = 'settings';
     openModal(`
-      <div class="sheet-head appearance-head"><h3>Settings</h3><div><button type="button" class="sync-link" data-cloud-jump><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 18h11a4.6 4.6 0 0 0 .2-9.2A6.4 6.4 0 0 0 6 8.7 4.7 4.7 0 0 0 7 18Z"/></svg>Cloud Sync</button><button type="button" class="xbtn" data-close-modal="1" aria-label="Close settings"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button></div></div>
+      <div class="sheet-head appearance-head"><h3>Settings</h3><div><button type="button" class="sync-link" data-cloud-jump><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 18h11a4.6 4.6 0 0 0 .2-9.2A6.4 6.4 0 0 0 6 8.7 4.7 4.7 0 0 0 7 18Z"/></svg>Backup</button><button type="button" class="xbtn" data-close-modal="1" aria-label="Close settings"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button></div></div>
 <div class="seg mode-choice" role="group" aria-label="Appearance">
  ${[['light','Light'],['dark','Dark'],['system','System']].map(([id, lb]) => `<button type="button" aria-pressed="${curTheme === id}" data-set-theme="${id}">${modeIcon(id)}${lb}</button>`).join('')}
 </div>
@@ -10195,7 +10245,7 @@ function renderLocalBackupPanel() {
  <div class="sample-meta">Reading preview <span>01 / ${nCh}</span></div>
  <div class="sample-title">${esc(sourceBook[0].title)}</div>
  <div class="sample-copy" lang="th">${esc(sourceBook[0].intro)}</div>
- <button class="sample-next" type="button" data-preview-chapter>Open chapter <span aria-hidden="true">→</span></button>
+ <button class="sample-next" type="button" data-preview-chapter>Open subject <span aria-hidden="true">→</span></button>
 </div>
       ${scaleControl()}${widthControl()}${motionControl()}
       <div class="set-sub">Reading font</div>
@@ -10221,15 +10271,13 @@ function renderLocalBackupPanel() {
       <div class="set-sub">Keyboard Shortcuts</div>
       <div class="keys">
         <div class="row"><span class="kk"><kbd>⌘</kbd><kbd>K</kbd></span><span>Quick search</span></div>
-        <div class="row"><span class="kk"><kbd>[</kbd></span><span>Collapse / expand chapters sidebar</span></div>
-        <div class="row"><span class="kk"><kbd>1</kbd>–<kbd>5</kbd> / <kbd>A</kbd>–<kbd>E</kbd></span><span>Answer or toggle choice explanation</span></div>
-        <div class="row"><span class="kk"><kbd>0</kbd></span><span>Don’t know · reveal answer &amp; explanation</span></div>
-        <div class="row"><span class="kk"><kbd>R</kbd></span><span>Toggle chapter Quick Recap drawer</span></div>
-        <div class="row"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>Previous / next question (Enter in Sprint)</span></div>
-        <div class="row"><span class="kk"><kbd>H</kbd> <kbd>S</kbd></span><span>Toggle hint / save question</span></div>
-        <div class="row"><span class="kk"><kbd>C</kbd></span><span>Cover / reveal answers in Rapid Review</span></div>
-        <div class="row"><span class="kk"><kbd>M</kbd></span><span>Toggle quick highlighter pen</span></div>
-        <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog, popover, or image</span></div>
+        <div class="row"><span class="kk"><kbd>[</kbd></span><span>Collapse / expand subjects sidebar</span></div>
+        <div class="row"><span class="kk"><kbd>1</kbd>–<kbd>5</kbd> / <kbd>A</kbd>–<kbd>E</kbd></span><span>Select choice (or toggle explanation)</span></div>
+        <div class="row"><span class="kk"><kbd>⇧</kbd><kbd>1</kbd>–<kbd>5</kbd></span><span>Cross out choice</span></div>
+        <div class="row"><span class="kk"><kbd>←</kbd><kbd>→</kbd></span><span>Previous / next question</span></div>
+        <div class="row"><span class="kk"><kbd>Space</kbd></span><span>Next question</span></div>
+        <div class="row"><span class="kk"><kbd>S</kbd></span><span>Save / bookmark question</span></div>
+        <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog or image viewer</span></div>
       </div>
       <div class="set-sub">Reset Progress</div>
       <div class="reset-hint">Hold any button to reset · Undo available for 6 seconds</div>
@@ -10257,8 +10305,8 @@ function renderLocalBackupPanel() {
     const totalReadCnt = DATA.lessons.filter(x => ST.readChs[x.id]).length;
     modalKind = 'toc';
     openModal(`
-      <div class="sheet-head"><h3>Chapters (0–14)</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
-      <div class="rail-sub-row" style="margin-bottom:9px"><button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="mobFastToggleBtn">${ST.fastOnly ? 'High-yield only (9 ch)' : 'Showing all 15 chapters'}</button><span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span></div>
+      <div class="sheet-head"><h3>Subjects (1–${DATA.lessons.length})</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
+      <div class="rail-sub-row" style="margin-bottom:9px"><button type="button" class="rail-toggle${ST.fastOnly ? ' on' : ''}" id="mobFastToggleBtn">${ST.fastOnly ? `Core subjects (${CORE_FAST_CHS.size - 1})` : `All ${DATA.lessons.length} subjects`}</button><span class="rail-est" title="${lesEstTitle}">${lesEstTxt}</span></div>
       ${totalReadCnt > 0 ? `<div class="rail-reset-row" style="margin:0 0 9px;padding:7px 0;border-top:none;border-bottom:1px solid var(--line)"><span>${totalReadCnt}/${DATA.lessons.length} chapters read</span>${holdBtnHTML('lessons', 'Hold · Reset read', { cls: 'xs', holdText: 'Resetting…' })}</div>` : ''}
       <div>${railListHTML()}</div>
     `);
@@ -10280,7 +10328,7 @@ function renderLocalBackupPanel() {
         if (!isMock && ST.saved[item.id]) cls += ' f';
         return `<button type="button" class="agbtn${cls}" data-jump-idx="${i}">${i + 1}</button>`;
       }).join('')}</div>
-      ${currentPool.length > PAGE_SZ ? `<div class="ans-jump-row" style="margin-top:12px"><input type="number" id="jumpNumInput" min="1" max="${currentPool.length}" placeholder="# 1–${currentPool.length}"><button type="button" class="btn sm pri" id="jumpNumBtn">Jump to #</button></div>` : ''}`);
+      ${currentPool.length > PAGE_SZ ? `<div class="ans-jump-row" style="margin-top:12px"><input type="number" id="jumpNumInput" min="1" max="${currentPool.length}" placeholder="Jump # (1–${currentPool.length.toLocaleString()})"><button type="button" class="btn sm pri" id="jumpNumBtn">Jump to #</button></div>` : ''}`);
   }
 
   function openDrawer(chId) {
@@ -10320,52 +10368,22 @@ function renderLocalBackupPanel() {
     const q = (qStr || '').trim().toLowerCase();
     const out = [];
     DATA.lessons.forEach(l => {
-      const hay = `${l.id} ${l.code} ${l.title} ${l.th} ${(l.freq_chips || []).join(' ')}`.toLowerCase();
+      const hay = `${l.id} ${l.code} ${l.title} ${l.th}`.toLowerCase();
       if (!q || hay.includes(q)) {
-        out.push(`<button type="button" class="cmd-row" data-cmd-ch="${l.id}"><div class="cmd-row-main"><div class="cmd-row-t">Ch ${l.id} · ${esc(l.title)}</div><div class="cmd-row-s">${esc(l.th || '')} · ${esc(l.code)}</div></div><span class="chip">Lesson</span></button>`);
+        out.push(`<button type="button" class="cmd-row" data-cmd-ch="${l.id}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(l.code)} · ${esc(l.title)}</div><div class="cmd-row-s">${esc(l.th || '')} · NL2 ${(l.nl2Cnt || 0).toLocaleString()} · Compre ${(l.compreCnt || 0).toLocaleString()}</div></div><span class="chip">Subject</span></button>`);
       }
     });
-    const mNum = q.match(/^q?\s*(\d{1,3})$/);
+    const mNum = q.match(/^q?\s*(\d{1,4})$/);
     if (mNum) {
       const target = DATA.qbank[Number(mNum[1]) - 1];
-      if (target) out.unshift(`<button type="button" class="cmd-row" data-cmd-q="${target.id}"><div class="cmd-row-main"><div class="cmd-row-t">Q${target.id} (${esc(target.code)}) · ${esc(target.stem.slice(0, 74))}</div><div class="cmd-row-s">Ch ${target.ch} · ${target.source_type === 'past' ? 'MDCU ' + target.year : 'New / Predicted'}</div></div><span class="chip accent">SBA</span></button>`);
+      if (target) out.unshift(`<button type="button" class="cmd-row" data-cmd-q="${target.id}"><div class="cmd-row-main"><div class="cmd-row-t">Q${target.id} (${esc(target.code)}) · ${esc(target.stem.slice(0, 74))}</div><div class="cmd-row-s">${esc(target.tag)} · ${esc(target.sysTag)}</div></div><span class="chip accent">${esc(shortTitle)}</span></button>`);
     } else if (q.length >= 2) {
-      let gHits = 0;
-      for (const e of GLOSS_LIST) {
-        const hay = `${e.title} ${e.cat} ${(e.terms || []).join(' ')} ${(e.exact || []).join(' ')} ${e.def}`.toLowerCase();
-        if (hay.includes(q)) {
-          out.push(`<button type="button" class="cmd-row" data-cmd-gl="${esc(e.id)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(e.title)}</div><div class="cmd-row-s">${esc(e.cat)} · ${esc((e.def || '').slice(0, 74))}</div></div><span class="chip">Term</span></button>`);
-          if (++gHits >= 8) break;
-        }
-      }
       let hits = 0;
       for (const item of DATA.qbank) {
-        const hay = `${item.code || ''} ${item.stem} ${item.pearl || ''} ${item.tag || ''}`.toLowerCase();
+        const hay = `${item.code || ''} ${item.stem} ${item.tag || ''} ${item.sysTag || ''}`.toLowerCase();
         if (hay.includes(q)) {
-          out.push(`<button type="button" class="cmd-row" data-cmd-q="${item.id}"><div class="cmd-row-main"><div class="cmd-row-t">Q${item.id} (${esc(item.code)}) · ${esc(item.stem.slice(0, 70))}</div><div class="cmd-row-s">Ch ${item.ch}</div></div><span class="chip accent">SBA</span></button>`);
-          if (++hits >= 16) break;
-        }
-      }
-      DATA.crqs.forEach(c => {
-        const hay = `${c.id} ${c.title} ${c.stem}`.toLowerCase();
-        if (hay.includes(q)) {
-          out.push(`<button type="button" class="cmd-row" data-cmd-crq="${esc(c.id)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(c.id)} · ${esc(c.title)}</div><div class="cmd-row-s">${esc(crqBadgeText(c))}</div></div><span class="chip past">CRQ</span></button>`);
-        }
-      });
-      let rrHits = 0;
-      for (const it of RR_ALL) {
-        const plainClue = (it.clue || '').replace(/<[^>]+>/g, '');
-        const hay = `${plainClue} ${it.ans || ''} ${it.why || ''}`.toLowerCase();
-        if (hay.includes(q)) {
-          out.push(`<button type="button" class="cmd-row" data-cmd-rr="${esc(it.id)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(it.ans)}</div><div class="cmd-row-s">${esc(plainClue.slice(0, 82))}</div></div><span class="chip accent">Rapid</span></button>`);
-          if (++rrHits >= 8) break;
-        }
-      }
-      let hlHits = 0;
-      for (const item of allHighlightsFlat()) {
-        if (`${item.text} ${item.label || ''}`.toLowerCase().includes(q)) {
-          out.push(`<button type="button" class="cmd-row" data-cmd-hl="${esc(item.id)}" data-cmd-hl-scope="${esc(item.scope)}"><div class="cmd-row-main"><div class="cmd-row-t">${esc(item.text.slice(0, 80))}</div><div class="cmd-row-s">${esc(item.label || item.scope)}</div></div><span class="chip">Highlight</span></button>`);
-          if (++hlHits >= 6) break;
+          out.push(`<button type="button" class="cmd-row" data-cmd-q="${item.id}"><div class="cmd-row-main"><div class="cmd-row-t">Q${item.id} (${esc(item.code)}) · ${esc(item.stem.slice(0, 70))}</div><div class="cmd-row-s">${esc(item.tag)} · ${esc(item.sysTag)}</div></div><span class="chip accent">${esc(shortTitle)}</span></button>`);
+          if (++hits >= 20) break;
         }
       }
     }
@@ -12617,10 +12635,10 @@ function renderLocalBackupPanel() {
     const rows=picks.map(r=>{
       const title=getLesson(r.ch).title;
       const tag=r.wrong?r.wrong+(a?' to review':' missed'):r.hy?r.hy+' priority':r.left+' left';
-      return `<button type="button" class="sbs-rec-btn" data-open-drw="${r.ch}" title="Ch ${r.ch} · ${esc(title)} · ${tag}"><span class="sbs-rec-name"><b>Ch ${r.ch}</b>${esc(title)}</span><span class="sbs-rec-stat${r.wrong?' low':''}">${tag}</span></button>`;
+      return `<button type="button" class="sbs-rec-btn" data-open-drw="${r.ch}" title="${esc(getLesson(r.ch).code)} · ${esc(title)} · ${tag}"><span class="sbs-rec-name"><b>${esc(getLesson(r.ch).code)}</b>${esc(title)}</span><span class="sbs-rec-stat${r.wrong?' low':''}">${tag}</span></button>`;
     }).join('');
     const label='Read next (High-yield) · '+(a?'Sprint':'This set');
-    return `<div class="sbs-rec"><div class="sbs-rec-lbl"><span>${label}</span></div><div class="sbs-rec-list">${rows||'<span class="sbs-rec-empty">No priority chapters left.</span>'}</div></div>`;
+    return `<div class="sbs-rec"><div class="sbs-rec-lbl"><span>${label}</span></div><div class="sbs-rec-list">${rows||'<span class="sbs-rec-empty">No priority subjects left.</span>'}</div></div>`;
   }
   const RETRY_GAP=20*60*1000;
   const retryId=rd=>rd.crqKey||'Q'+rd.q;
