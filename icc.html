@@ -4770,7 +4770,7 @@ body:has(#viewRoot .recall-game) #floatCd{display:none!important}
  .rr-hero .study-art{width:28%}
 }
 </style>
-</head>
+<style>.study-cbm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:13px}.study-cbm span{margin-right:4px}.study-cbm button[aria-pressed=true]{background:var(--accent);color:white}</style></head>
 <body ontouchstart="">
 <div id="app" class="app-shell">
   <button type="button" id="barHandle" aria-label="Show navigation" aria-controls="readerHeader" aria-expanded="false" title="Navigation"><span class="bh-mob" aria-hidden="true"><svg class="bh-ic-open" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="bh-ic-close" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg><span class="bh-lbl">Menu</span></span></button><header id="readerHeader" class="hdr" role="banner">
@@ -5959,7 +5959,7 @@ const baseKey=()=>STORE_KEY+'.base';
 const base=500+track*200;
 const mapping={ans:['ans',0],saved:['saved',0],wrongEver:['wrongEver',0],lessonNotes:['notes',0],notes:['notes',100],reviewed:['readChs',100],readChs:['readChs',-1]};
 function flatten(o){
- const out={};for(const [n,v] of Object.entries(o.revealed||{}))if(v)out['ans:'+(base+Number(n))]='E';
+ const out={};for(const [n,v] of Object.entries(o.revealed||{}))if(v&&(!linked()||Number(n)<100))out['ans:'+(base+Number(n))]='E';
  for(const [field,[key,offset]] of Object.entries(mapping))for(const [id,v] of Object.entries(o[field]||{})){
    const num=Number(id);
    if(Number.isInteger(num)&&num>=0&&num<100&&v)out[key+':'+(base+offset+num)]=v==='?'&&key==='ans'?'E':v;
@@ -5989,7 +5989,11 @@ function unpack(o){
  }
  return target;
 }
-function applyCloud(o){Object.assign(ST,unpack(o))}
+function applyCloud(o){
+  const next=unpack(o);
+  if(!track&&linked())for(const key of ['ans','revealed','wrongEver','saved','notes','reviewed'])for(const [i,v] of Object.entries(ST[key]||{}))if(+i>=100)next[key][i]=v;
+  Object.assign(ST,next)
+ }
 const ownFields=o=>flatten(unpack(o));
 
 
@@ -6206,6 +6210,131 @@ function installScale(){
     }catch(e){status(e.message==='Session expired'?'Session expired. Sign in again.':'Sync pending · '+e.message);if(manual||e.message==='Session expired')toast(notice)}
     finally{running=false;if(again){again=false;setTimeout(()=>syncNow(false),300)}}
   }
+// Optional server-authorised progress feed. Guest and unlinked profiles never submit activity.
+let lastSession=null,learner=null,checking=null,flushing=false,activeAt=Date.now(),lastTick=Date.now(),focusCode='',confidenceId=0,confidence=0,reviewId=0;
+const privateCode=track?'E':'I';
+const linked=()=>!!learner&&session===learner&&stored(sessionKey)?.ticket===learner.ticket;
+const learningKey=()=>STORE_KEY+'.events.';
+const staged=new Map();
+function learningBatch(){
+ const prefix=learningKey(),items=[];
+ try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix)){const v=stored(key);if(v)items.push(v)}}}catch{}
+ return [...new Map([...items,...staged.values()].map(v=>[v.id,v])).values()].sort((a,b)=>a.at-b.at).slice(0,80)
+}
+let feedTimer;
+function emitStudy(k,v,c=0,at=Date.now()){
+ if(!session||stored(sessionKey)?.ticket!==session.ticket||checking===false)return;
+ const item={id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),k,v:String(v),c,at};
+ if(!linked()){staged.set(item.id,item);return}
+ try{localStorage.setItem(learningKey()+item.id,JSON.stringify(item))}catch{staged.set(item.id,item)}
+ clearTimeout(feedTimer);feedTimer=setTimeout(flushLearning,90)
+}
+async function flushLearning(){
+ if(!linked()||flushing)return;
+ const events=learningBatch();if(!events.length)return;
+ const who=learner,prefix=learningKey();
+ flushing=true;
+ try{
+  const r=await rpc('learning',{ticket:who.ticket,events});
+  if(!r.enabled){if(session===who){learner=null;status('Session expired. Sign in again.')}return}
+  if(r.accepted!==events.length)throw Error();
+  for(const item of events){localStorage.removeItem(prefix+item.id);staged.delete(item.id)}
+  if(linked()&&learningBatch().length)setTimeout(flushLearning,100);
+ }catch{if(linked())status('Study updates pending')}
+ finally{flushing=false}
+}
+function learningLocation(){
+ if(ST.tab==='lessons'&&ST.ch)return privateCode+ST.ch;
+ if(ST.tab==='rapid')return privateCode+'R';
+ if(ST.tab==='sba'&&ST.qbView==='active'){
+  const q=currentPool[ST.qbIdx];
+  return privateCode+(ST.qbMode==='mock'||!q?'Q':q.ch)
+ }
+ return ''
+}
+function learningTick(stop=false){
+ const now=Date.now(),key=learningLocation();
+ const secs=Math.min(60,Math.floor((Math.min(now,activeAt+90000)-lastTick)/1000));
+ if(linked()&&focusCode&&secs>0&&(!document.hidden||stop))emitStudy('T'+focusCode,secs,0,Math.min(now,activeAt+90000));
+ lastTick=now;focusCode=stop||document.hidden?'':key;
+ if(stop)flushLearning();
+}
+function learningPick(id,v){
+ emitStudy(privateCode+id,v,confidenceId===id?confidence:0);
+ confidence=confidenceId=0
+}
+function replayState(q){
+ if(!linked()||reviewId!==q.id)return ST;
+ return {...ST,ans:{...ST.ans,[q.id]:null},revealed:{...ST.revealed,[q.id]:false},elim:{...ST.elim,[q.id]:{}},qbShowAns:false}
+}
+function commitReview(q){
+ if(!linked()||reviewId!==q.id)return;
+ reviewId=0;
+ delete ST.ans[q.id];delete ST.revealed[q.id];delete ST.elim[q.id];delete retrying[q.id];delete openOpts[q.id];
+}
+function confidenceBar(q,solved){
+ if(!linked()||solved||retrying[q.id])return '';
+ return '<div class="study-cbm" role="group" aria-label="Confidence before answering"><span>มั่นใจก่อนตอบ</span>'+['ต่ำ','กลาง','สูง'].map((x,i)=>'<button class="btn sm" type="button" data-confidence="'+(i+1)+'" aria-pressed="'+(confidenceId===q.id&&confidence===i+1)+'">'+x+'</button>').join('')+'</div>'
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-confidence]');if(!b||!linked())return;
+ confidenceId=currentPool[ST.qbIdx]?.id;confidence=+b.dataset.confidence;
+ document.querySelectorAll('[data-confidence]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+},true);
+function studyDestination(){
+ const u=new URL(location.href),id=Number(u.searchParams.get('question')),ch=Number(u.searchParams.get('chapter'));
+ if(!id&&!ch){
+  if(u.searchParams.get('view')==='questions'){
+   ST.tab='sba';ST.qbView='hub';render(false);
+   u.searchParams.delete('view');history.replaceState(null,'',u.href)
+  }return
+ }
+ if(id&&DATA.qbank[id-1]&&Number.isInteger(id)){
+  if(ST.mock&&!ST.mock.done&&ST.qbMode==='mock'){toast('Finish the current mock first');return}
+  if(ST.sprint?.on)ST.sprint.all=true;
+  ST.tab='sba';ST.qbMode='study';ST.qbView='active';resetFiltersOnly();
+  ST.qbIdx=id-1;
+  if(u.searchParams.get('review')==='1'&&linked())reviewId=id;
+  if(reviewId)ST.qbShowAns=false;
+  render(true);
+ }else if(ch>0&&ch<=nCh&&Number.isInteger(ch))openChapter(ch);
+ else return;
+ for(const k of ['question','chapter','review','view'])u.searchParams.delete(k);history.replaceState(null,'',u.href)
+}
+async function linkLearning(){
+ const who=session;
+ if(lastSession!==who){staged.clear();learner=null;reviewId=confidenceId=confidence=0;lastSession=who}
+ if(!who){checking=null;studyDestination();return}
+ if(checking===who)return;
+ checking=who;
+ try{
+  const r=await rpc('learning',{ticket:who.ticket});
+  if(session!==who||stored(sessionKey)?.ticket!==who.ticket)return;
+  checking=false;
+  if(r.enabled){
+   learner=who;checking=null;
+   for(const item of staged.values()){try{localStorage.setItem(learningKey()+item.id,JSON.stringify(item));staged.delete(item.id)}catch{}}
+   lastTick=activeAt=Date.now();focusCode=learningLocation();
+   flushLearning();
+   if(ST.tab==='sba'&&!document.activeElement?.matches('input,textarea'))render(false);
+  }else staged.clear();
+ }catch{if(session===who){checking=null;status('Connection pending')}}
+ if(session===who){studyDestination();focusCode=learningLocation()}
+}
+for(const ev of ['pointerdown','keydown','scroll','touchstart'])document.addEventListener(ev,()=>{
+ if(!linked())return;
+ if(Date.now()>activeAt+90000)lastTick=Date.now();
+ activeAt=Date.now();
+ if(!focusCode||learningLocation()!==focusCode)learningTick()
+},{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)learningTick(true);
+ else{lastTick=activeAt=Date.now();focusCode=learningLocation();if(linked())flushLearning();else if(checking!==false)linkLearning()}
+});
+window.addEventListener('pagehide',()=>learningTick(true));
+window.addEventListener('online',()=>linked()?flushLearning():linkLearning());
+setInterval(()=>{if(linked()){if(!document.hidden)learningTick();flushLearning()}else if(session&&checking===null)linkLearning()},30000);
+
   function cloudPanel(){
     return '<div class="set-sub">Cloud Sync · Both courses</div><div class="sync-panel">'+(session?
       '<div>Signed in · '+esc(session.user)+'</div><button class="btn sm pri" id="syncNow">Sync now</button> <button class="btn sm" id="syncOut">Sign out</button>':
@@ -6235,7 +6364,7 @@ STORE_KEY=keyFor(track,ownerName());ST=loadState();if(importLocal)applyCloud({..
       }
       clearTimeout(undoTimer);undoBackup=null;clearTimeout(autoNextTimer);clearInterval(mockTick);
       restoreRuntime();ST.tab="home";localStorage.setItem(STORE_KEY,JSON.stringify(ST));notice='';render(false);openSettings();
-      if(session)setTimeout(()=>syncNow(true),0);
+      linkLearning();if(session)setTimeout(()=>syncNow(true),0);
     }catch(err){status(err.message)}
     finally{running=false}
   });
@@ -7036,6 +7165,7 @@ else if(ST.tab==='recall')renderRecall();else if(ST.tab==='course')renderCourse(
     applyHighlights();
     restoreDesk();
     paceAfter();
+    if(linked()&&learningLocation()!==focusCode)learningTick();
     polishAfterRender();
   }
 
@@ -7611,7 +7741,7 @@ picked.splice(target);
       const q = DATA.qbank[id - 1];
       const chosen = ST.mock.ans[id];
       if (!q) return;
-      if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
+      if(chosen)learningPick(id,chosen);if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
       if (chosen === q.answer) cor++;
       else if (chosen) ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
     });
@@ -8651,7 +8781,7 @@ ${chapterRefs(sourceBook[q.ch-1])}
     } else if (setSummaryOpen && !isMockActive) {
       workspaceHTML = renderSetSummaryHTML(currentPool);
     } else {
-      const {qCardHTML,isSolved}=questionHTML(q,idx,isMockActive,poolAllDone,ST,retrying,false);
+      const {qCardHTML,isSolved}=questionHTML(q,idx,isMockActive,poolAllDone,isMockActive?ST:replayState(q),retrying,false);
       // Right sticky Score card + Circular Answer Sheet
       const mapAns = isMockActive ? ST.mock.ans : ST.ans;
       const doneCnt = isMockActive ? currentPool.filter(x => mapAns[x.id]).length : poolDoneCnt;
@@ -8702,7 +8832,7 @@ ${chapterRefs(sourceBook[q.ch-1])}
         </div>
       </aside>`;
 
-      workspaceHTML = `<div class="qb-grid">${qCardHTML}${sideColHTML}</div>`;
+      workspaceHTML = `${isMockActive?"":confidenceBar(q,isSolved)}<div class="qb-grid">${qCardHTML}${sideColHTML}</div>`;
 
       // Mobile sticky quiz footer
       const ftr = $('quizFtr');
@@ -8739,7 +8869,8 @@ ${chapterRefs(sourceBook[q.ch-1])}
     if (isMock) return;
     const q = currentPool[ST.qbIdx];
     if (!q) return;
-    if (ST.revealed?.[q.id] || (ST.ans[q.id] && !retrying[q.id])) return;
+    commitReview(q);if (ST.revealed?.[q.id] || (ST.ans[q.id] && !retrying[q.id])) return;
+    if(!ST.ans[q.id])learningPick(q.id,'E');
     ST.revealed = ST.revealed || {};
     delete retrying[q.id];
     delete openOpts[q.id];
@@ -8764,7 +8895,7 @@ ${chapterRefs(sourceBook[q.ch-1])}
       return;
     }
 
-    const chosen = ST.ans[q.id];
+    commitReview(q);const chosen = ST.ans[q.id];
     const isRevealed = !!ST.revealed?.[q.id] && !chosen;
     const isRetrying = !!retrying[q.id] && !!chosen && chosen !== q.answer && ST.qbRetry && !ST.qbShowAns;
     const isSolved = ST.qbShowAns || isRevealed || (!!chosen && !isRetrying);
@@ -8783,6 +8914,7 @@ ${chapterRefs(sourceBook[q.ch-1])}
       return;
     }
 
+    if(!chosen&&!ST.elim[q.id]?.[letter])learningPick(q.id,letter);
     if (ST.qbRetry && letter !== q.answer) {
       if (ST.elim[q.id] && ST.elim[q.id][letter]) return;
       ST.elim[q.id] = ST.elim[q.id] || {};
@@ -10958,7 +11090,7 @@ ${scaleControl()}
     const readBtn = t.closest('[data-toggle-read]');
     if (readBtn) {
       const id = Number(readBtn.dataset.toggleRead);
-      ST.readChs[id] = !ST.readChs[id];
+      ST.readChs[id] = !ST.readChs[id];emitStudy('L'+privateCode+id,ST.readChs[id]?1:0);
       saveState();
       const done=ST.readChs[id];
       document.querySelectorAll('[data-toggle-read="'+id+'"]').forEach(btn=>{
@@ -13358,7 +13490,7 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
     }
     if (t.closest('#idkBtn')) {
       // "Don't know · Reveal" — show full explanation immediately without forcing a random guess!
-      a.picks[id] = '?';
+      if(!a.picks[id])learningPick(id,'E');a.picks[id] = '?';
       delete a.tries[id];
       delete openOpts[id];
       ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
@@ -13375,7 +13507,7 @@ const isMatch=g=>Number(g.ch)===Number(curCh);
         return true;
       }
       if (!a.picks[id]) {
-        a.picks[id] = k;
+        learningPick(id,k);a.picks[id] = k;
         if (!ST.ans[id]) ST.ans[id] = k;
         if (k !== q.answer) ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
         delete openOpts[id];
@@ -13883,7 +14015,7 @@ installAppearance();installScale();installPolishInteractions();polishAfterRender
 
 
   startCountdownLoop();
-  syncNow(false);
+  linkLearning();syncNow(false);
 })();</script>
 </body>
 </html>
