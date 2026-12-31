@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5uOJKmEfsHJ+sYr5f2qRqUv6dgTY0exUQ8FJo6/wBho=' 'sha256-VvtaroG2gLAs2aXNJ2Y9f083Pr9HrQsmVTqMjSDle3k=' 'sha256-1jP/ywM8fw0B20xeVpC9gFrURsK4gv6rQ7AJDW2y7RI='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DtKL3clw6/YuQ6yuPkBlfX+NE087guKxhDwUGihuwpY=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-VvtaroG2gLAs2aXNJ2Y9f083Pr9HrQsmVTqMjSDle3k='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -122,7 +122,7 @@ toggle.onclick=()=>themeWave(toggle,()=>{
  try{localStorage.setItem('synapse.ui.mode',dark?'dark':'light')}catch{}
  drawIcon();
 });
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='56fb5aae81b680b02cd9a5cd27663d7f4f373ebf47ad0b26553a8c8d20e57b79';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='7e04980838ba6a301350a3a1ebb58c213e4e239d94c72ffa4a52a2e081ab8685';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 let session=get(key);
 async function call(action,args){
@@ -152,7 +152,7 @@ async function start(){
    location.replace(location.pathname+'?ready=1')}catch{result.textContent='ตรวจรุ่นไฟล์แล้วลองใหม่อีกครั้ง'}};
   }return
  }
- if(![sha,'d633ffcb033c7f0d01db4c5e5690bd805ad446c2b882feab43b0090d6db2ed12'].includes(await digest(body)))throw Error('version');
+ if(![sha,'56fb5aae81b680b02cd9a5cd27663d7f4f373ebf47ad0b26553a8c8d20e57b79'].includes(await digest(body)))throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
  window.studyStart(rpc,exit,session.user);delete window.studyStart;
