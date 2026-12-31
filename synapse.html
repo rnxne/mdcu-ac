@@ -1,0 +1,78 @@
+<!doctype html><html lang="th"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e47TzzZCMmKy7bm2IhClQKHK/ujj7E0lvoYvqx9D+1g=' 'sha256-QtNUW/tvQClrdETlhtOEdLBmKyeCFT6QC/A7OkN+gyI='; style-src 'unsafe-inline'; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<title>SYNAPSE · Private study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:#163932;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Thonburi",sans-serif}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation;cursor:pointer}button{color:inherit}#gate{min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 90% 0%,#d6e6dc70,transparent 70%)}
+#gate form{width:min(100%,365px)}.label{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.17em;text-transform:uppercase}
+#gate h1{font:normal 46px/1.15 Georgia,serif;letter-spacing:-.035em;margin:24px 0 8px}#gate p{color:#536b63;font-size:15px}#gate label{display:block;font-size:14px;margin-top:15px}
+#gate input,#gate button{width:100%;border:1px solid #c9d5cd;margin-top:5px;padding:11px 15px;border-radius:12px;background:#fff;color:#18382e;font-size:16px}
+#gate button{background:#144b40;color:white;border:0;margin-top:24px;padding:14px;font-weight:600}
+#gate button:disabled{opacity:.55}#gate [role=status]{min-height:30px;color:#934a26}
+</style></head>
+<body><main id="gate"><form id="entry">
+<svg viewBox="0 0 84 60" width="78" aria-hidden="true" fill="none" stroke="#317a64" stroke-width="1.7"><ellipse cx="42" cy="30" rx="38" ry="12" transform="rotate(32 42 30)"/><ellipse cx="42" cy="30" rx="38" ry="12" transform="rotate(-32 42 30)"/><circle cx="42" cy="30" r="5" fill="#17564a"/><circle cx="68" cy="10" r="4" stroke="none" fill="#c67a44"/></svg>
+<div class="label">SYNAPSE &nbsp; / &nbsp; Private study</div><h1>Welcome back.</h1><p>เข้าด้วยบัญชี Cloud Sync ของ ICC &amp; Ethics<br>เฉพาะบัญชีที่ได้รับสิทธิ์</p>
+<label>Username<input autocomplete="username" autocapitalize="none" required id="user" maxlength="22" pattern="[A-Za-z0-9_]{3,22}"></label>
+<label>PIN<input autocomplete="current-password" type="password" inputmode="numeric" required id="pin" pattern="[0-9]{6,12}" maxlength="12"></label>
+<button id="go" type="submit">Sign in &nbsp; →</button><div id="notice" role="status"></div></form></main>
+<script>
+(()=>{
+'use strict';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='42d3545bfb6f40296b7444e586d38474b0662b2782153e900bf03b3a437e8322';
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+let session=get(key);
+async function call(action,args){
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),24000);
+ try{const r=await fetch('https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/'+action,{method:'POST',cache:'no-store',signal:ctrl.signal,headers:{'Content-Type':'application/json',apikey:'sb_publishable_b0c9HgRM638oGPXa6569qA_gg7D8EpX'},body:JSON.stringify(args)});
+ if(!r.ok)throw Error('network');
+ const v=await r.json();if(v.error)throw Error(v.error==='Private'?'private':'account');return v}finally{clearTimeout(timeout)}
+}
+async function rpc(args){return call('synapse_j27_v1',{...args,ticket:session.ticket})}
+async function exit(){
+ localStorage.removeItem(key);
+ try{await call('ebm_sync_v1',{ticket:session.ticket,signout:true})}catch{}
+ location.replace(location.pathname);
+}
+async function digest(txt){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt))),x=>x.toString(16).padStart(2,'0')).join('')}
+async function start(){
+ const {body}=await rpc({op:'bundle'});
+ localStorage.setItem(key,JSON.stringify(session));
+ if(!body){
+  root.innerHTML='<div class="label">SYNAPSE · Private study</div><h1>Setup</h1><p>บัญชีผ่านการตรวจสิทธิ์แล้ว กำลังรอชุดเรียนส่วนตัว</p><button type="button">Sign out</button>';
+  root.querySelector('button').onclick=exit;
+  if(location.hash==='#install'){
+   const file=document.createElement('input');file.type='file';file.id='package';file.accept='.txt';
+   const result=document.createElement('p');root.append(file,result);
+   file.onchange=async()=>{try{const data=await file.files[0].text();if(await digest(data)!==sha)throw Error('version');
+   const saved=await rpc({op:'install',changes:{body:data}});if(!saved.installed)throw Error('published');
+   location.replace(location.pathname+'?ready=1')}catch{result.textContent='ตรวจรุ่นไฟล์แล้วลองใหม่อีกครั้ง'}};
+  }return
+ }
+ if(await digest(body)!==sha)throw Error('version');
+ const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
+ if(typeof window.studyStart!=='function')throw Error('version');
+ window.studyStart(rpc,exit,session.user);delete window.studyStart;
+
+}
+function fail(e){
+ localStorage.removeItem(key);
+ msg.textContent=e.message==='version'?'รุ่นของเว็บเปลี่ยนไป ให้โหลดหน้าใหม่':e.message==='private'?'เซสชันหมดอายุหรือบัญชีนี้ไม่มีสิทธิ์':e.message==='account'?'ตรวจบัญชีและ PIN ของ ICC อีกครั้ง':'เชื่อมต่อไม่ได้ ลองโหลดใหม่เมื่อมีอินเทอร์เน็ต';
+ button.disabled=false;
+}
+root.onsubmit=async e=>{
+ e.preventDefault();if(button.disabled)return;
+ button.disabled=true;msg.textContent='กำลังตรวจสิทธิ์…';
+ try{
+ const user=document.getElementById('user').value.trim().toLowerCase(),pin=document.getElementById('pin');
+ const req=call('ebm_access_v1',{handle:'clinical9_'+user,passcode:pin.value,signup:false});pin.value='';
+ const a=await req;if(!a.ticket)throw Error('account');
+ session={user,ticket:a.ticket};await start();
+ }catch(err){fail(err)}
+};
+if(session){button.disabled=true;msg.textContent='กำลังเปิดหน้าส่วนตัว…';start().catch(fail)}
+addEventListener('storage',e=>{if(e.key===key)location.reload()});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+})();
+</script></body></html>
