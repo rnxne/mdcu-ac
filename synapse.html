@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0JmH/iu8r87mSbRExR8Yw29qXb5KnUHAUGN2oLr9kw8=' 'sha256-4xA2vqPemJrGNg4ZOM1P7nzdjw8pX521iVrjgFCWlw4='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2Wbjw20poNM8TTWzWZ03gjHTjwLs7IW+kOn5ND3xn98=' 'sha256-1jP/ywM8fw0B20xeVpC9gFrURsK4gv6rQ7AJDW2y7RI=' 'sha256-4xA2vqPemJrGNg4ZOM1P7nzdjw8pX521iVrjgFCWlw4='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -44,8 +44,19 @@ button,input,select,textarea{font:inherit}button,a{touch-action:manipulation;cur
 #gate [role=status]:empty{margin-top:8px}
 .gate-foot{text-align:center;margin-top:16px;font-size:12px;color:var(--muted)}
 @media(max-width:440px){#gate{padding:16px}#gate form{padding:28px 22px 24px;border-radius:22px}}
+::view-transition-group(root){animation-duration:.57s}
+::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal;animation:none}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2;animation:revealColor .57s cubic-bezier(.22,.8,.24,1) both}
+@keyframes revealColor{from{clip-path:var(--wave-from)}to{clip-path:var(--wave-to)}}
+.theme-flash{position:fixed;inset:0;pointer-events:none;z-index:99999}
+#gate #gateSwitch{position:fixed;top:max(16px,env(safe-area-inset-top));right:18px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-size:24px;line-height:1;background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:0;margin:0}
+#gateSwitch span{display:block}
+#gate .brand-mark svg{animation:entrance .72s cubic-bezier(.24,.9,.32,1.17)}
+@keyframes entrance{from{opacity:.1;transform:rotate(-50deg) scale(.54)}}
+@media(prefers-reduced-motion:reduce){#gate *,#gate *::before,#gate *::after{animation:none!important;transition:none!important}}
 </style></head>
-<body><main id="gate"><form id="entry">
+<body><main id="gate"><button type="button" aria-label="สลับโหมดสว่างหรือมืด" id="gateSwitch"><span></span></button><form id="entry">
 <div class="brand-mark"><svg viewBox="0 0 84 60" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="2.1"><ellipse cx="42" cy="30" rx="37" ry="12.5" transform="rotate(32 42 30)"/><ellipse cx="42" cy="30" rx="37" ry="12.5" transform="rotate(-32 42 30)"/><circle cx="42" cy="30" r="5.5" fill="var(--accent)"/><circle cx="67.5" cy="10.5" r="4.5" stroke="none" fill="var(--node)"/></svg></div>
 <div class="kicker">SYNAPSE · Private study</div>
 <h1>เข้าสู่ระบบ</h1>
@@ -64,7 +75,54 @@ try{
  const dark=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
  if(dark)document.documentElement.setAttribute('data-mode','dark');
 }catch{}
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='e31036bea3de989ac6360e1938cd4fee7cdd8f0f295f9db5895ae3805096970e';
+// Theme transition also runs on the sign-in page. Keep the DOM and current scroll position intact.
+function themeWave(anchor,change){
+ const root=document.documentElement;
+ const rect=anchor?.getBoundingClientRect();
+ const x=Math.round(rect?rect.left+rect.width/2:innerWidth-40),y=Math.round(rect?rect.top+rect.height/2:32);
+ const radius=Math.ceil(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)));
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const wave='circle('+radius+'px at '+x+'px '+y+'px)',seed='circle(0px at '+x+'px '+y+'px)';
+ const duration=570,easing='cubic-bezier(.22,.8,.24,1)';
+ let committed=false;
+ function commit(){
+  if(committed)return;
+  committed=true;change();
+  const icon=document.querySelector('#themeToggle svg,#gateSwitch span');
+  if(!reduce&&icon?.animate)icon.animate([{transform:'rotate(-110deg) scale(.45)'},{transform:'rotate(12deg) scale(1.12)',offset:.75},{transform:'none'}],{duration:460,easing});
+ }
+ const prev=themeWave.current;
+ if(prev){prev.commit();prev.vt.skipTransition();themeWave.current=null}
+ if(reduce||!root.animate){commit();return}
+ function fallback(){
+  const layer=document.createElement('div');
+  layer.className='theme-flash';document.body.append(layer);
+  commit();
+  layer.style.background=getComputedStyle(document.body).backgroundColor;
+  const a=layer.animate([{clipPath:seed,opacity:.94},{clipPath:wave,opacity:0}],{duration:430,easing});
+  a.finished.catch(()=>{}).then(()=>layer.remove())
+ }
+ if(!document.startViewTransition){fallback();return}
+ try{
+  root.style.setProperty('--wave-from',seed);root.style.setProperty('--wave-to',wave);
+  const vt=document.startViewTransition(commit);
+  themeWave.current={vt,commit};
+  vt.ready.catch(commit);
+  vt.finished.catch(commit).then(()=>{if(themeWave.current?.vt===vt)themeWave.current=null});
+ }catch{fallback()}
+}
+
+const toggle=document.getElementById('gateSwitch');
+const drawIcon=()=>{toggle.firstChild.textContent=document.documentElement.dataset.mode==='dark'?'☀':'☾'};
+drawIcon();
+toggle.onclick=()=>themeWave(toggle,()=>{
+ const root=document.documentElement;
+ const dark=root.dataset.mode!=='dark';
+ if(dark)root.dataset.mode='dark';else delete root.dataset.mode;
+ try{localStorage.setItem('synapse.ui.mode',dark?'dark':'light')}catch{}
+ drawIcon();
+});
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='d633ffcb033c7f0d01db4c5e5690bd805ad446c2b882feab43b0090d6db2ed12';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 let session=get(key);
 async function call(action,args){
@@ -94,7 +152,7 @@ async function start(){
    location.replace(location.pathname+'?ready=1')}catch{result.textContent='ตรวจรุ่นไฟล์แล้วลองใหม่อีกครั้ง'}};
   }return
  }
- if(await digest(body)!==sha)throw Error('version');
+ if(![sha,'e31036bea3de989ac6360e1938cd4fee7cdd8f0f295f9db5895ae3805096970e'].includes(await digest(body)))throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
  window.studyStart(rpc,exit,session.user);delete window.studyStart;
