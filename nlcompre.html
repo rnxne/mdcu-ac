@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NL2 &amp; Compre II · Clinical QBank</title>
-<meta name="description" content="Clinical question bank for National License Step 2 (NL2) and Comprehensive Exam Step 2 (Compre II).">
+<meta name="description" content="Clinical question bank for National Licensing Examination Step 2 (NL2) and Comprehensive Examination II (Compre II).">
 <script>
 (function(){
   try{
@@ -4425,6 +4425,45 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 /* Remove ICC course-switcher dropdown arrow since site is unified */
 #readerHeader #brandBtn:after{display:none!important}
 
+/* Unified hero title — full official names of NL2 & Compre II */
+.studyBrief .sb-hero h1{
+  top:36%;
+  font-size:clamp(21px,3.25vw,48px);
+  line-height:1.08;
+  letter-spacing:-.028em;
+  max-width:min(1180px,calc(100% - 32px));
+  margin-inline:auto;
+}
+.studyBrief .sb-hero h1 .hero-line{
+  display:block;
+  text-wrap:balance;
+}
+.studyBrief .sb-hero h1 .hero-amp{
+  display:block;
+  font-size:.62em;
+  font-weight:500;
+  line-height:1.15;
+  margin:.16em 0;
+  opacity:.82;
+  letter-spacing:0;
+}
+@media(max-width:640px){
+  .studyBrief .sb-hero h1{
+    top:32%;
+    font-size:clamp(20px,5.5vw,28px);
+    line-height:1.12;
+  }
+  .studyBrief .sb-hero h1 .hero-amp{
+    margin:.12em 0;
+  }
+}
+@media(min-width:620px) and (max-width:860px) and (max-height:520px){
+  .studyBrief .sb-hero h1{
+    top:24%;
+    font-size:clamp(16px,2.7vw,24px);
+  }
+}
+
 /* Home ledger 3-column balance (NL2 QBank | Compre II QBank | Shared Lessons) */
 .studyBrief .sb-rows{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:720px){.studyBrief .sb-rows{grid-template-columns:1fr}}
@@ -4683,8 +4722,8 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 const MEDIA={mode:'external',base:'nlcompre_media/'};
 const K='nlcompre.read.1.',SHARED_KEY='nlcompre.reader.1.shared',prefs=stored(K+'prefs')||{};
 const BANKS=[
- {id:0,slug:'nl2',title:'National License Step 2',shortTitle:'NL2',code:'NL2',examDate:'2027-01-24',examDateLabel:'Sun 24 Jan 2027',examTime:'09:00–12:00',mockTarget:150,mockMin:180},
- {id:1,slug:'compre2',title:'Comprehensive Exam Step 2',shortTitle:'Compre II',code:'Compre II',examDate:'2027-01-25',examDateLabel:'Mon 25 Jan 2027',examTime:'09:00–12:00',mockTarget:100,mockMin:120}
+ {id:0,slug:'nl2',title:'National Licensing Examination Step 2',shortTitle:'NL2',code:'NL2',examDate:'2027-01-24',examDateLabel:'Sun 24 Jan 2027',examTime:'09:00–12:00',mockTarget:150,mockMin:180},
+ {id:1,slug:'compre2',title:'Comprehensive Examination II',shortTitle:'Compre II',code:'Compre II',examDate:'2027-01-25',examDateLabel:'Mon 25 Jan 2027',examTime:'09:00–12:00',mockTarget:100,mockMin:120}
 ];
 const artwork=['The Anatomy Lesson of Dr. Nicolaes Tulp','Rembrandt, 1632 · Mauritshuis'];
 
@@ -6722,7 +6761,7 @@ function selectCategory(cat){
         <img alt="${artwork.join(', ')}" src="data:image/jpeg;base64,${window.nlcompreArt}">
         <div class="sb-scrim" aria-hidden="true"></div>
         <div class="sb-top"><div class="sb-dateline"><time data-clock-long title="${now.fullTitle}">${now.longHTML}</time><button type="button" class="sb-exam" data-exam-info aria-haspopup="dialog">24–25 Jan 2027 <span aria-hidden="true">ⓘ</span></button></div><span>NL2 &amp; COMPRE II &nbsp;/&nbsp; ${totalAll.toLocaleString()} MCQs</span></div>
-        <h1>NL2 &amp; COMPRE <span>STEP 2</span></h1>
+        <h1><span class="hero-line">NATIONAL LICENSING EXAMINATION STEP&nbsp;2</span><span class="hero-amp">&amp;</span><span class="hero-line">COMPREHENSIVE EXAMINATION&nbsp;II</span></h1>
         <div class="sb-credit"><i>${artwork[0]}</i> · ${artwork[1]}</div>
       </div>
       <div class="sb-ledger">
@@ -6746,8 +6785,8 @@ function selectCategory(cat){
     $('viewRoot').querySelector('[data-exam-info]').onclick = () => {
       openModal(`<div class="sheet-head"><h3>NL2 &amp; Compre II · Exam Schedule</h3><button type="button" class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>
         <div class="exam-brief">
-          <p><strong>National License Step 2 (NL2) · Sun 24 Jan 2027</strong><br>${m0.total.toLocaleString()} past exam MCQs (${m0.figs} with clinical figures) · 5-choice A–E</p>
-          <p><strong>Comprehensive Exam Step 2 (Compre II) · Mon 25 Jan 2027</strong><br>${m1.total.toLocaleString()} past exam MCQs (${m1.figs} with clinical figures) · 5-choice A–E</p>
+          <p><strong>National Licensing Examination Step 2 (NL2) · Sun 24 Jan 2027</strong><br>${m0.total.toLocaleString()} past exam MCQs (${m0.figs} with clinical figures) · 5-choice A–E</p>
+          <p><strong>Comprehensive Examination II (Compre II) · Mon 25 Jan 2027</strong><br>${m1.total.toLocaleString()} past exam MCQs (${m1.figs} with clinical figures) · 5-choice A–E</p>
           <p>Both exams share the same 16 clinical subjects and 18 organ systems, with separate question banks and scores inside QBank.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button class="btn pri" data-modal-bank="0">Open NL2 QBank →</button>
