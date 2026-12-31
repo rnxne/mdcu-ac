@@ -4460,41 +4460,67 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 
 /* Home ledger 3-column balance (NL2 QBank | Compre II QBank | Shared Lessons) */
 .studyBrief .sb-rows{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:441px){
+  .studyBrief .sb-foot button[data-home-mode="0:progress"]{margin-left:auto}
+}
 @media(max-width:720px){.studyBrief .sb-rows{grid-template-columns:1fr}}
 
-/* QBank Exam Bank Switcher (NL2 <-> Compre II instant split inside QBank) */
-.exam-bank-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
-.exam-bank-btn{
-  text-align:left;padding:13px 15px;border-radius:14px;border:1.5px solid var(--line);
-  background:var(--surface);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:4px;
-  transition:border-color .16s,background .16s,box-shadow .16s,transform .12s;
+/* Dedicated QBank Portal (Complete NL2 vs Compre II separation) */
+.qb-portal{max-width:1040px;margin:0 auto}
+.qb-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0 22px}
+.qb-door{
+  width:100%;text-align:left;
+  display:flex;flex-direction:column;gap:12px;
+  padding:24px 24px 20px;border-radius:18px;
+  border:1.5px solid var(--line);background:var(--surface);color:var(--ink);
+  box-shadow:var(--lift);cursor:pointer;
+  transition:border-color .18s,background .18s,transform .16s,box-shadow .18s;
 }
-.exam-bank-btn:hover{border-color:var(--line-strong);background:var(--surface-2)}
-.exam-bank-btn.on{
-  border-color:var(--accent);background:var(--accent-soft);
-  box-shadow:0 0 0 1px var(--accent-ring),0 6px 20px -12px rgba(0,0,0,.22);
+.qb-door:hover,.qb-door:focus-visible{
+  border-color:var(--accent);background:var(--surface-2);
+  box-shadow:0 0 0 1px var(--accent-ring),0 14px 30px -16px rgba(0,0,0,.22);
+  transform:translateY(-2px);outline:none;
 }
-.exam-bank-btn .eb-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.exam-bank-btn .eb-name{font:700 15.5px/1.2 var(--display-font);letter-spacing:-.01em;color:var(--ink)}
-.exam-bank-btn.on .eb-name{color:var(--accent)}
-.exam-bank-btn .eb-date{font:600 11.5px/1 var(--font-sans);color:var(--muted)}
-.exam-bank-btn .eb-sub{font:400 12px/1.3 var(--font-sans);color:var(--ink-2)}
-.exam-bank-btn .eb-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:12px;color:var(--muted)}
-.exam-bank-btn .eb-foot b{color:var(--ink);font-weight:650}
-@media(max-width:560px){
-  .exam-bank-switch{gap:8px;margin-bottom:12px}
-  .exam-bank-btn{padding:10px 11px;border-radius:12px}
-  .exam-bank-btn .eb-name{font-size:14px}
-  .exam-bank-btn .eb-sub{display:none}
-  .exam-bank-btn .eb-foot{font-size:11px;flex-wrap:wrap}
+.qbd-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.qbd-kicker{
+  font:700 10.5px/1 var(--font-sans);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);background:var(--accent-soft);padding:5px 9px;border-radius:999px;
 }
-
-/* Compact inline bank switcher inside active QBank / Setup / Stats */
-.exam-seg-mini{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:var(--surface-sunk);border:1px solid var(--line);flex-shrink:0}
-.exam-seg-mini button{border:0;background:transparent;color:var(--ink-2);font:600 12px/1 var(--font-sans);padding:5px 11px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .15s,color .15s}
-.exam-seg-mini button small{font-weight:500;opacity:.75;font-size:11px}
-.exam-seg-mini button[aria-selected="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.qbd-date{font:600 12px/1 var(--font-sans);color:var(--muted)}
+.qbd-title{
+  margin:2px 0 0;font:650 clamp(20px,2.1vw,25px)/1.22 var(--display-font);
+  letter-spacing:-.02em;color:var(--ink);
+}
+.qbd-sub{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.qbd-prog{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.qbd-prog-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+.qbd-prog-top b{color:var(--ink);font-weight:650}
+.qbd-acc.ok{color:var(--ok);font-weight:600}
+.qbd-acc.no{color:var(--no);font-weight:600}
+.qbd-meta{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;
+  padding-top:10px;border-top:1px solid var(--line);
+  font-size:12px;color:var(--muted);
+}
+.qbd-meta b{color:var(--ink);font-weight:600}
+.qbd-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:auto;padding-top:10px;border-top:1px solid var(--line);
+  font:650 14px/1.2 var(--font-sans);color:var(--accent);
+}
+.qbd-arr{
+  width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  border:1px solid var(--accent-ring);background:var(--accent-soft);
+  transition:transform .16s,background .16s,color .16s;
+}
+.qb-door:hover .qbd-arr{transform:translateX(3px);background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.qb-portal-foot{display:flex;justify-content:center;padding-top:4px}
+.hub-head-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:2px}
 .qb-setup-head-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:740px){
+  .qb-doors{grid-template-columns:1fr;gap:14px;margin:14px 0 18px}
+  .qb-door{padding:18px 18px 16px;border-radius:16px}
+}
 
 /* Shared Lessons dual bank buttons */
 .book-practice-grp{display:flex;align-items:center;gap:6px;flex-shrink:0}
@@ -6725,8 +6751,8 @@ function selectCategory(cat){
   function renderHome(animate) {
     const {lessons} = DATA;
     const m0 = getBankMetrics(0), m1 = getBankMetrics(1);
-    const activeM = track ? m1 : m0;
     const totalAll = m0.total + m1.total;
+    const totalAnswered = m0.answered + m1.answered;
     const st0 = track === 0 ? ST : loadBankState(0);
     const st1 = track === 1 ? ST : loadBankState(1);
     const subjCovered = new Set([
@@ -6734,8 +6760,6 @@ function selectCategory(cat){
       ...BANK_ITEMS[1].filter(q => st1.ans?.[q.id]).map(q => q.ch)
     ]).size;
     const now = formatNowParts();
-    const m = activeM.mock;
-    const mockAns = m ? Object.keys(m.ans || {}).length : 0;
     const row = (attr, titleTxt, n, total, detail) => `<button class="sb-row" ${attr}>
       <div class="sb-row-top"><span>${titleTxt}</span><span class="sb-count">${n.toLocaleString()}<small> / ${total.toLocaleString()}</small></span></div>
       <span class="sb-track"><i style="width:${total ? 100 * n / total : 0}%"></i></span>
@@ -6746,10 +6770,17 @@ function selectCategory(cat){
       if (bm.graded) return `${Math.round(bm.correct / bm.graded * 100)}% accuracy · ${bm.correct} correct · ${dateShort}`;
       return `${bm.answered.toLocaleString()} recorded · keys pending · ${dateShort}`;
     };
-    const nextLbl = activeM.answered > 0 ? `Continue ${shortTitle} QBank` : `Start ${shortTitle} QBank`;
-    const nextTitle = activeM.answered > 0
-      ? `${activeM.answered.toLocaleString()} / ${activeM.total.toLocaleString()} studied · ${title}`
-      : `Open ${title} Question Bank`;
+    const mockLabel = (b, bm) => {
+      const mk = bm.mock;
+      const nm = BANKS[b].shortTitle;
+      if (!mk) return `${nm} Mock`;
+      const done = Object.keys(mk.ans || {}).length;
+      return `${nm} ${mk.done ? 'last mock' : 'mock'} · ${done}/${mk.ids.length}`;
+    };
+    const nextLbl = totalAnswered > 0 ? 'Continue studying · 24–25 Jan 2027' : 'Question Banks · 24–25 Jan 2027';
+    const nextTitle = totalAnswered > 0
+      ? `${totalAnswered.toLocaleString()} / ${totalAll.toLocaleString()} studied across both exams`
+      : `Choose Question Bank · ${totalAll.toLocaleString()} Past Exam MCQs`;
     $('viewRoot').innerHTML = `<section class="studyBrief${animate ? ' view-enter' : ''}">
       <div class="sb-hero">
         <img alt="${artwork.join(', ')}" src="data:image/jpeg;base64,${window.nlcompreArt}">
@@ -6759,8 +6790,8 @@ function selectCategory(cat){
         <div class="sb-credit"><i>${artwork[0]}</i> · ${artwork[1]}</div>
       </div>
       <div class="sb-ledger">
-        <button class="sb-next" data-home-bank="${track}">
-          <span><small>${nextLbl} · ${examDateLabel}</small>${esc(nextTitle)}</span>
+        <button class="sb-next" data-qb-portal="1">
+          <span><small>${nextLbl}</small>${esc(nextTitle)}</span>
           <b aria-hidden="true">→</b>
         </button>
         <div class="sb-rows">
@@ -6769,10 +6800,10 @@ function selectCategory(cat){
           ${row('data-go="lessons"', 'Lessons', subjCovered, lessons.length, 'Shared clinical curriculum · Subject & Organ System')}
         </div>
         <footer class="sb-foot">
-          <button data-mode-link="saved">${esc(shortTitle)} Saved <b>${activeM.saved}</b></button>
-          <button data-mode-link="wrong">Previously missed <b>${activeM.wrong}</b></button>
-          <button data-mode-link="mock">${!m ? `${esc(shortTitle)} Mock` : (m.done ? 'Last mock · ' : 'Resume mock · ') + mockAns + '/' + m.ids.length + ' answered'}</button>
-          <button data-mode-link="progress">Subject stats ↗</button>
+          <button data-home-mode="0:mock">${esc(mockLabel(0, m0))}</button>
+          <button data-home-mode="1:mock">${esc(mockLabel(1, m1))}</button>
+          <button data-home-mode="0:progress">NL2 Stats ↗</button>
+          <button data-home-mode="1:progress">Compre II Stats ↗</button>
         </footer>
       </div>
     </section>`;
@@ -7174,9 +7205,9 @@ function renderCh14Extras(){return ""}
         <div class="lesson-coming-acts">
           ${l0.length ? `<button type="button" class="btn pri" data-launch-bank-ch="0:${l.id}">Practice NL2 (${l0.length.toLocaleString()} Q) →</button>` : ''}
           ${l1.length ? `<button type="button" class="btn${l0.length ? '' : ' pri'}" data-launch-bank-ch="1:${l.id}">Practice Compre II (${l1.length.toLocaleString()} Q) →</button>` : ''}
-          <button type="button" class="btn ghost" data-nav="sba">Open QBank Hub</button>
+          <button type="button" class="btn ghost" data-qb-portal="1">All Question Banks</button>
         </div>
-        ${sysBreakdown.length ? `<div style="margin-top:16px"><div class="qb-setup-lbl" style="margin-bottom:8px">Organ systems inside ${esc(l.title)} (opens in ${esc(shortTitle)})</div><div class="yr-pills">${sysBreakdown.map(s => `<button type="button" class="yr-pill" data-open-subj-sys="${l.id}:${s.id}">${esc(s.title)} <small class="tnum">${track ? s.c1 : s.c0}</small></button>`).join('')}</div></div>` : ''}
+        ${sysBreakdown.length ? `<div style="margin-top:16px"><div class="qb-setup-lbl" style="margin-bottom:8px">Organ systems inside ${esc(l.title)}</div><div class="yr-pills">${sysBreakdown.map(s => `<button type="button" class="yr-pill" data-open-subj-sys="${l.id}:${s.id}">${esc(s.title)} <small class="tnum">${s.cnt}</small></button>`).join('')}</div></div>` : ''}
       </section>
       <div class="note-box"><label for="lessonNotes">${esc(l.title)} shared notes</label><textarea id="lessonNotes" rows="5" placeholder="Keep personal study notes for ${esc(l.title)} (shared across NL2 &amp; Compre II)…">${esc(ST.lessonNotes[l.id - 1] || '')}</textarea></div>`;
   }
@@ -7843,34 +7874,72 @@ function yearBadgeText(y) {
   return track ? `Compre ${y}` : `${y}`;
 }
 
-function examBankSwitcherHTML(compact) {
+function renderQBankPortal(animate) {
+  const root = $('viewRoot');
   const m0 = getBankMetrics(0), m1 = getBankMetrics(1);
-  if (compact) {
-    return `<div class="exam-seg-mini" role="tablist" aria-label="Switch question bank">
-      <button type="button" role="tab" data-switch-bank="0" aria-selected="${track === 0}">NL2 <small class="tnum">${m0.total.toLocaleString()}</small></button>
-      <button type="button" role="tab" data-switch-bank="1" aria-selected="${track === 1}">Compre II <small class="tnum">${m1.total.toLocaleString()}</small></button>
-    </div>`;
-  }
-  const card = (b, m) => {
+  const totalAll = m0.total + m1.total;
+  const totalDone = m0.answered + m1.answered;
+
+  const doorCard = (b, m) => {
     const cfg = BANKS[b];
+    const yrs = BANK_YEARS[b] || [];
+    const yrSpan = yrs.length ? `${b ? 'MDCU ' : ''}${yrs[yrs.length - 1]}–${yrs[0]}` : '';
     const pct = m.total ? Math.round((m.answered / m.total) * 100) : 0;
     const acc = m.graded ? Math.round((m.correct / m.graded) * 100) : null;
-    return `<button type="button" role="tab" class="exam-bank-btn${track === b ? ' on' : ''}" data-switch-bank="${b}" aria-selected="${track === b}">
-      <div class="eb-top">
-        <span class="eb-name">${esc(cfg.shortTitle)}</span>
-        <span class="eb-date">${esc(cfg.examDateLabel.replace(' 2027', ''))}</span>
+    const mk = m.mock;
+    const mkTxt = mk && !mk.done
+      ? `Resume mock · ${Object.keys(mk.ans || {}).length}/${mk.ids.length}`
+      : `Mock · ${Math.min(cfg.mockTarget, m.total)} Q / ${cfg.mockMin}m`;
+    const badge = b === 0 ? 'NL2 · NATIONAL LICENSING' : 'COMPRE II · MDCU CLINICAL';
+    return `<button type="button" class="qb-door" data-enter-bank="${b}" aria-label="Open ${esc(cfg.title)} Question Bank">
+      <div class="qbd-top">
+        <span class="qbd-kicker">${badge}</span>
+        <span class="qbd-date">${esc(cfg.examDateLabel)}</span>
       </div>
-      <div class="eb-sub">${esc(cfg.title)}</div>
-      <div class="eb-foot tnum">
-        <span><b>${m.answered.toLocaleString()}</b> / ${m.total.toLocaleString()} studied</span>
-        <span>${acc !== null ? `${acc}% acc` : (m.answered ? `${pct}%` : `${m.figs} figures`)}</span>
+      <h2 class="qbd-title">${esc(cfg.title)}</h2>
+      <p class="qbd-sub">${m.total.toLocaleString()} past exam MCQs${yrSpan ? ` · ${yrSpan}` : ''} · ${m.figs} with clinical figures</p>
+      <div class="qbd-prog">
+        <div class="qbd-prog-top tnum">
+          <span><b>${m.answered.toLocaleString()}</b> / ${m.total.toLocaleString()} studied</span>
+          <span class="qbd-acc${acc !== null ? (acc >= 70 ? ' ok' : (acc < 50 ? ' no' : '')) : ''}">${acc !== null ? `${acc}% accuracy` : (m.answered ? `${pct}% done` : 'Not started')}</span>
+        </div>
+        <span class="hub-track lg"><i style="width:${pct}%"></i></span>
+      </div>
+      <div class="qbd-meta tnum">
+        <span>Saved <b>${m.saved}</b></span>
+        <span>Missed <b>${m.wrong}</b></span>
+        <span>${mkTxt}</span>
+      </div>
+      <div class="qbd-foot">
+        <span>Enter ${esc(cfg.shortTitle)} Question Bank</span>
+        <span class="qbd-arr" aria-hidden="true">→</span>
       </div>
     </button>`;
   };
-  return `<div class="exam-bank-switch" role="tablist" aria-label="Select exam question bank">
-    ${card(0, m0)}
-    ${card(1, m1)}
+
+  root.innerHTML = `<div class="hub-wrap qb-portal${animate ? ' view-enter' : ''}">
+    <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="hub-head">
+      <div>
+        <button type="button" class="text-link" data-nav="home" style="margin-bottom:6px;display:inline-block">‹ Home</button>
+        <h1>Question Bank</h1>
+        <p class="hub-sub">Select an examination below. Progress, mocks, saved items, and subject analytics are kept completely separate for each exam.</p>
+      </div>
+      <div class="hub-head-r">
+        <span class="hero-pill"><span class="pdot"></span>${totalDone.toLocaleString()}/${totalAll.toLocaleString()} studied · 2 exams</span>
+      </div>
+    </div>
+
+    <div class="qb-doors">
+      ${doorCard(0, m0)}
+      ${doorCard(1, m1)}
+    </div>
+
+    <div class="qb-portal-foot">
+      <button type="button" class="btn ghost sm" data-nav="lessons">Shared Lessons · 16 Subjects &amp; 18 Organ Systems ↗</button>
+    </div>
   </div>`;
+  updateNavUI();
 }
 
 function renderYearPillsHTML(compact) {
@@ -7946,7 +8015,6 @@ function renderCustomSetup(animate) {
         <p class="qb-setup-sub">Filter by exam year, clinical subject, organ system, clinical figures, and session size before starting.</p>
       </div>
       <div class="qb-setup-head-r">
-        ${examBankSwitcherHTML(true)}
         <span class="hero-pill"><span class="pdot"></span>${previewPool.length.toLocaleString()} matching · ${est.label}</span>
       </div>
     </div>
@@ -8188,16 +8256,17 @@ function renderLocalBackupPanel() {
       <div class="pblur" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="hub-head">
         <div>
-          <h1>${esc(shortTitle)} Question Bank</h1>
-          <p class="hub-sub">${qbank.length.toLocaleString()} past exam MCQs${yrRange ? ` · ${track ? 'MDCU ' : ''}${yrRange}` : ''} · ${figAll.length} with figures</p>
+          <div class="hub-head-title-row">
+            <button type="button" class="hub-back-btn" id="qbToPortalBtn" title="Back to all exams">‹ All Exams</button>
+            <h1>${esc(shortTitle)} Question Bank</h1>
+          </div>
+          <p class="hub-sub">${esc(title)} · ${qbank.length.toLocaleString()} past exam MCQs${yrRange ? ` · ${track ? 'MDCU ' : ''}${yrRange}` : ''} · ${figAll.length} with figures</p>
         </div>
         <div class="hub-head-r">
           ${examCountdownPillHTML()}
           <span class="hero-pill"><span class="pdot"></span>${totalAns.toLocaleString()}/${qbank.length.toLocaleString()} studied${totalPct !== null ? ` · ${totalPct}%` : ''}</span>
         </div>
       </div>
-
-      ${examBankSwitcherHTML(false)}
 
       <div class="qb-launches"><button type="button" class="hub-resume" data-qb-launch="${isMockRunning ? 'mode:mock' : 'resume'}">
         <div class="hub-resume-l">
@@ -8766,6 +8835,10 @@ function renderLocalBackupPanel() {
 
 
   function renderSba(animate) {
+    if (ST.qbView === 'portal' && !setSummaryOpen) {
+      renderQBankPortal(animate);
+      return;
+    }
     if (ST.qbView === 'hub' && !setSummaryOpen) {
       renderQBankHub(animate);
       return;
@@ -8867,7 +8940,6 @@ function renderLocalBackupPanel() {
         <input type="search" id="qbSearchInput" value="${esc(ST.qbSearch)}" placeholder="Search disease, drug, keyword…" autocomplete="off">
         ${ST.qbSearch ? `<button type="button" class="qb-search-clr" id="qbSearchClr" aria-label="Clear search">✕</button>` : ''}
       </div>
-      ${examBankSwitcherHTML(true)}
       <button type="button" class="btn sm ghost qb-setup-trigger" id="qbOpenSetupBtn" title="Open Custom Study Setup">Setup</button>
       <button type="button" class="btn sm qb-flt-btn${ST.mobFltOpen || fltActive ? ' on' : ''}" id="mobFltBtn" aria-expanded="${!!ST.mobFltOpen}">
         <span>Filters${fltActive ? ` (${fltActive})` : ''}</span>
@@ -11232,7 +11304,16 @@ function renderLocalBackupPanel() {
     }
 
     const navBtn = t.closest('[data-nav]');
-    if (navBtn) { switchTab(navBtn.dataset.nav==='lessons'&&ST.tab==='lessons'?'library':navBtn.dataset.nav); return; }
+    if (navBtn) {
+      if (navBtn.dataset.nav === 'sba') {
+        clearSetSummary(); clearInterval(mockTick);
+        ST.tab = 'sba'; ST.qbView = 'portal';
+        saveState(); render(true);
+        if ($('viewRoot')) $('viewRoot').scrollTop = 0;
+        return;
+      }
+      switchTab(navBtn.dataset.nav==='lessons'&&ST.tab==='lessons'?'library':navBtn.dataset.nav); return;
+    }
     if (t.closest('#brandBtn')) { switchTab('home'); return; }
 
     if (t.closest('#cmdBtn')) { openCmd(); return; }
@@ -11527,18 +11608,27 @@ function renderLocalBackupPanel() {
     if (catBtn) {selectCategory(catBtn.dataset.qbCat);return}
     const modeBtn = t.closest('[data-qb-mode]');
     if (modeBtn) {selectMode(modeBtn.dataset.qbMode);return}
-    const swBank = t.closest('[data-switch-bank]');
-    if (swBank) {
-      const nextB = Number(swBank.dataset.switchBank);
-      if (nextB !== track) {
-        const keepView = ST.qbView === 'custom' ? 'custom' : (ST.qbMode === 'progress' ? 'active' : 'hub');
-        switchExamBank(nextB, { tab: 'sba', qbView: keepView, keepMode: ST.qbMode === 'progress' });
-      }
+    if (t.closest('#qbToPortalBtn') || t.closest('[data-qb-portal]')) {
+      clearSetSummary(); clearInterval(mockTick);
+      ST.tab = 'sba'; ST.qbView = 'portal';
+      saveState(); render(true);
+      if ($('viewRoot')) $('viewRoot').scrollTop = 0;
+      return;
+    }
+    const enterBank = t.closest('[data-enter-bank]');
+    if (enterBank) {
+      switchExamBank(Number(enterBank.dataset.enterBank), { tab: 'sba', qbView: 'hub' });
       return;
     }
     const homeBank = t.closest('[data-home-bank]');
     if (homeBank) {
       switchExamBank(Number(homeBank.dataset.homeBank), { tab: 'sba', qbView: 'hub' });
+      return;
+    }
+    const homeMode = t.closest('[data-home-mode]');
+    if (homeMode) {
+      const [bStr, mode] = homeMode.dataset.homeMode.split(':');
+      switchExamBank(Number(bStr), { tab: 'sba', qbView: 'active', qbMode: mode, resetFilters: mode === 'saved' || mode === 'wrong' });
       return;
     }
     const launchCh = t.closest('[data-launch-bank-ch]');
@@ -13918,6 +14008,7 @@ const isMatch = g => Number(g.ch) === Number(curCh);
       const entry = { settings: 'settings', lessons: 'library', qbank: 'sba' }[viewURL.searchParams.get('view')];
       if (entry && entry !== 'settings') {
         ST.tab = entry;
+        if (entry === 'sba') ST.qbView = 'portal';
         viewURL.searchParams.delete('view');
         history.replaceState(null, '', viewURL.href);
       }
