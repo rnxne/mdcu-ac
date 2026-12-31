@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6z8W7U3tnxXfLFONjkkoJf/8mMZAPFEKYMwec9olxU4=' 'sha256-IJPNvaePQnTx/roQ8t/YVYLe8ChK2TVGSnn7z750B5w='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0JmH/iu8r87mSbRExR8Yw29qXb5KnUHAUGN2oLr9kw8=' 'sha256-4xA2vqPemJrGNg4ZOM1P7nzdjw8pX521iVrjgFCWlw4='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -64,7 +64,7 @@ try{
  const dark=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
  if(dark)document.documentElement.setAttribute('data-mode','dark');
 }catch{}
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='2093cdbda78f4274f1feba10f2dfd85582def0284ad935464a79fbcfbe74079c';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='e31036bea3de989ac6360e1938cd4fee7cdd8f0f295f9db5895ae3805096970e';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 let session=get(key);
 async function call(action,args){
