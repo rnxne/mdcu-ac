@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DtKL3clw6/YuQ6yuPkBlfX+NE087guKxhDwUGihuwpY=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-VvtaroG2gLAs2aXNJ2Y9f083Pr9HrQsmVTqMjSDle3k='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-crsNcWRxEWcTnIo/9eGABbHczxklYUp5vJ/ItL88yXE=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-gTD1yHpaGQ5HFHZUmIahe6Wfmw/42g/MF6z3broSO7E='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -122,17 +122,19 @@ toggle.onclick=()=>themeWave(toggle,()=>{
  try{localStorage.setItem('synapse.ui.mode',dark?'dark':'light')}catch{}
  drawIcon();
 });
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='7e04980838ba6a301350a3a1ebb58c213e4e239d94c72ffa4a52a2e081ab8685';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='8130f5c87a5a190e471476549886a17ba59f9b0ff8da0fcc17acf76eba123bb1';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
-let session=get(key);
+const readerKey='clinical.read.1.login';let session=get(key);
 async function call(action,args){
  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),24000);
  try{const r=await fetch('https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/'+action,{method:'POST',cache:'no-store',signal:ctrl.signal,headers:{'Content-Type':'application/json',apikey:'sb_publishable_b0c9HgRM638oGPXa6569qA_gg7D8EpX'},body:JSON.stringify(args)});
  if(!r.ok)throw Error('network');
  const v=await r.json();if(v.error)throw Error(v.error==='Private'?'private':'account');return v}finally{clearTimeout(timeout)}
 }
-async function rpc(args){return call('synapse_j27_v3',{...args,ticket:session.ticket})}
+let currentRPC='synapse_j27_v3';
+async function rpc(args){return call(currentRPC,{...args,ticket:session.ticket})}
 async function exit(){
+ if(get(readerKey)?.user===session.user)localStorage.removeItem(readerKey);
  localStorage.removeItem(key);
  try{await call('ebm_sync_v1',{ticket:session.ticket,signout:true})}catch{}
  location.replace(location.pathname);
@@ -141,6 +143,7 @@ async function digest(txt){return Array.from(new Uint8Array(await crypto.subtle.
 async function start(){
  const {body}=await rpc({op:'bundle'});
  localStorage.setItem(key,JSON.stringify(session));
+ if(!get(readerKey)||get(readerKey).user===session.user&&get(readerKey).ticket!==session.ticket)localStorage.setItem(readerKey,JSON.stringify(session));
  if(!body){
   root.innerHTML='<div class="kicker">SYNAPSE · Private study</div><h1>Setup</h1><p class="sub">บัญชีผ่านการตรวจสิทธิ์แล้ว กำลังรอชุดเรียนส่วนตัว</p><button type="button">Sign out</button>';
   root.querySelector('button').onclick=exit;
@@ -152,9 +155,11 @@ async function start(){
    location.replace(location.pathname+'?ready=1')}catch{result.textContent='ตรวจรุ่นไฟล์แล้วลองใหม่อีกครั้ง'}};
   }return
  }
- if(![sha,'56fb5aae81b680b02cd9a5cd27663d7f4f373ebf47ad0b26553a8c8d20e57b79'].includes(await digest(body)))throw Error('version');
+ if(await digest(body)===sha)currentRPC='synapse_j27_v4';
+ if(![sha,'7e04980838ba6a301350a3a1ebb58c213e4e239d94c72ffa4a52a2e081ab8685'].includes(await digest(body)))throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
+ try{const r=await fetch('nlcompre_data/keys.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)});if(r.ok)window.studyKeys=await r.json()}catch{}
  window.studyStart(rpc,exit,session.user);delete window.studyStart;
 }
 function fail(e){

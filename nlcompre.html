@@ -4611,7 +4611,7 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 /* Hide disabled tabs/buttons cleanly */
 [data-nav="crq"],[data-nav="rapid"],[data-nav="recall"],#glossBtn{display:none!important}
 </style>
-</head>
+<style>.study-cbm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:13px}.study-cbm button[aria-pressed=true]{background:var(--accent);color:white}.sync-panel input:not([type=file]){display:block;max-width:100%;margin:8px 0;padding:8px;border-radius:8px;border:1px solid var(--line);color:inherit;background:transparent}</style></head>
 <body ontouchstart="">
 <div id="app" class="app-shell">
   <button type="button" id="barHandle" aria-label="Show navigation" aria-controls="readerHeader" aria-expanded="false" title="Navigation"><span class="bh-mob" aria-hidden="true"><svg class="bh-ic-open" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="bh-ic-close" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg><span class="bh-lbl">Menu</span></span></button><header id="readerHeader" class="hdr" role="banner">
@@ -4775,7 +4775,10 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MEDIA={mode:'external',base:'nlcompre_media/'};
-const K='nlcompre.read.1.',SHARED_KEY='nlcompre.reader.1.shared',prefs=stored(K+'prefs')||{};
+const sessionKey='clinical.read.1.login';
+let session=stored(sessionKey),running=false,scheduleId,again=false,notice='';
+const ownerName=()=>session?.user||'-',keyFor=i=>'nlcompre.reader.1.'+(session?'profile.'+session.user+'.':'')+i;
+const K='nlcompre.read.1.',SHARED_KEY=keyFor('shared'),prefs=stored(K+'prefs')||{};
 const BANKS=[
  {id:0,slug:'nl2',title:'National Licensing Examination Step 2',shortTitle:'NL2',code:'NL2',examDate:'2027-01-24',examDateLabel:'Sun 24 Jan 2027',examTime:'09:00–12:00',mockTarget:150,mockMin:180},
  {id:1,slug:'compre2',title:'Comprehensive Examination II',shortTitle:'Compre II',code:'Compre II',examDate:'2027-01-25',examDateLabel:'Mon 25 Jan 2027',examTime:'09:00–12:00',mockTarget:100,mockMin:120}
@@ -5925,9 +5928,6 @@ function installAppearance(){
   }
 
 
-const sessionKey=K+'login';
-let session=null,running=false,scheduleId,again=false,notice='';
-const ownerName=()=>'local',keyFor=(i)=>'nlcompre.reader.1.'+i;
 let STORE_KEY=keyFor(track);
 function stored(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 function loadBankState(b){
@@ -5957,6 +5957,7 @@ function saveSharedState(){
  }catch{}
 }
 function switchExamBank(dest,opts={}){
+ if(resetting)return;learningTick(true);confidence=confidenceId=reviewId=0;
  const nextB=dest?1:0;
  const keepMode=opts.keepMode&&ST.qbMode==='progress'?'progress':'study';
  clearTimeout(autoNextTimer);
@@ -5986,16 +5987,319 @@ function switchExamBank(dest,opts={}){
   history.replaceState(null,'',u.href);
  }catch{}
  saveState();
- if(typeof updateCountdowns==='function')updateCountdowns();
+ focusCode=learningLocation();if(linked())pump(lane(track));if(typeof updateCountdowns==='function')updateCountdowns();
  if(opts.renderNow!==false){
   render(opts.animate!==false);
   if(opts.scrollTop!==false&&$('viewRoot'))$('viewRoot').scrollTop=0;
  }
 }
-function syncNow(){return}
-function queueSync(){return}
-function scheduleSync(){return}
-function cloudPanel(){return renderLocalBackupPanel()}
+  async function rpc(action,data){
+    const r=await fetch('https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/ebm_'+action+'_v1',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_b0c9HgRM638oGPXa6569qA_gg7D8EpX'},body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(20000)});
+    if(!r.ok)throw Error('Connection failed. Retry sync.');
+    const result=await r.json();
+    if(result.error)throw Error(result.error);
+    return result;
+  }
+  function status(msg){notice=msg;if($('syncStatus'))$('syncStatus').textContent=msg}
+const wide=true;
+// Per-course deltas and ordered activity. The server decides whether this account participates.
+let learner=null,plain=false,checking=null,activeAt=Date.now(),lastTick=Date.now(),focusCode='',confidenceId=0,confidence=0,reviewId=0;
+const profileOK=()=>session&&stored(sessionKey)?.ticket===session.ticket;
+const linked=()=>!!learner&&learner===session&&profileOK();
+const courseAt=b=>wide?(b?'C':'N'):(b?'E':'I');
+const keyAt=b=>wide?keyFor(b):STORE_KEY;
+const stAt=b=>b===track?ST:loadBankState(b);
+const pendingFeed=new Map(),lanes=new Map();
+const docFields=['ans','revealed','wrongEver','saved','notes','lessonNotes','reviewed','readChs','crqDrafts','crqOpen','rrChecked','highlights','qPace','hints','elim','struck'];
+const singles=['recall','mock','sprint'];
+function snapshot(s){
+ const out={};
+ for(const f of docFields)for(const [k,v] of Object.entries(s[f]||{}))if(/^[a-zA-Z0-9_.:-]{1,95}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k)&&v!=null)out[f+':'+k]=v;
+ for(const f of singles)if(s[f]!=null)out[f+':state']=s[f];
+ return JSON.parse(JSON.stringify(out))
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function diffDoc(base,local){
+ const d={};
+ for(const k of new Set([...Object.keys(base),...Object.keys(local)]))if(!same(base[k],local[k]))d[k]=local[k]??null;
+ return d
+}
+function lane(b){
+ const key=keyAt(b);
+ if(!lanes.has(key)){
+  const m=stored(key+'.progress4')||{};
+  lanes.set(key,{key,b,course:courseAt(b),gen:m.gen??null,ver:m.ver??null,base:m.base||{},job:null})
+ }
+ return lanes.get(key)
+}
+function remember(l){
+ try{localStorage.setItem(l.key+'.progress4',JSON.stringify({base:l.base,gen:l.gen,ver:l.ver}))}catch{status('Device storage full')}
+}
+function applyRemote(l,doc,full,reset=false){
+ const b=l.b,active=b===track,s=stAt(b),def=defaultState();
+ if(full){
+  if(s.sprint?.id)localStorage.removeItem(l.key+'.sprint.'+s.sprint.id);
+  for(const k of Object.keys(s))delete s[k];Object.assign(s,def)
+ }
+ for(const f of docFields.concat(singles))if(Object.hasOwn(def,f))s[f]=def[f]&&typeof def[f]==='object'?structuredClone(def[f]):def[f];else delete s[f];
+ for(const [k,v] of Object.entries(doc)){
+  const ix=k.indexOf(':'),f=k.slice(0,ix),id=k.slice(ix+1);
+  if(singles.includes(f))s[f]=v;
+  else if(docFields.includes(f)&&!['__proto__','prototype','constructor'].includes(id))(s[f]??={})[id]=v
+ }
+ if(wide){
+  const sh=loadShared();sh.lessonNotes=s.lessonNotes||{};sh.readChs=s.readChs||{};
+  localStorage.setItem(SHARED_KEY,JSON.stringify(sh));
+  if(!active){ST.lessonNotes={...sh.lessonNotes};ST.readChs={...sh.readChs}}
+ }
+ localStorage.setItem(l.key,JSON.stringify(s));
+ if(active&&reset){
+  clearTimeout(autoNextTimer);clearInterval(mockTick);clearTimeout(undoTimer);undoBackup=null;hideUndoBar();
+  confidence=confidenceId=reviewId=0;clockItem=null;retrying={};openOpts={};setSummaryOpen=false;shuffledOrder=null;unansSession=null;
+  lastTick=activeAt=Date.now();focusCode='';restoreRuntime()
+ }
+ if(active||wide&&ST.tab==='home'){
+  render(false);if(reset&&typeof applyHighlights==='function')applyHighlights();
+  if($('modalScrim')?.classList.contains('open')&&modalKind==='settings')openSettings()
+ }
+}
+function emitStudy(k,v,c=0,at=Date.now()){
+ if(!profileOK()||plain)return;
+ const l=lane(track),id=crypto.randomUUID(),item={id,k,v:String(v),c,at,gen:l.gen};
+ pendingFeed.set(id,{key:l.key,item});
+ if(linked())persistItems(l);
+ clearTimeout(l.eventDelay);l.eventDelay=setTimeout(()=>pump(l),140)
+}
+function persistItems(l){
+ for(const [id,p] of pendingFeed)if(p.key===l.key)try{
+  localStorage.setItem(l.key+'.feed4.'+id,JSON.stringify(p.item));pendingFeed.delete(id)
+ }catch{}
+}
+function batch(l){
+ const rows=[],prefix=l.key+'.feed4.';
+ for(const k of Object.keys(localStorage))if(k.startsWith(prefix)){const v=stored(k);if(v)rows.push(v)}
+ for(const p of pendingFeed.values())if(p.key===l.key)rows.push(p.item);
+ return rows.sort((a,b)=>a.at-b.at)
+}
+function removeItems(l,items){for(const row of items){pendingFeed.delete(row.id);localStorage.removeItem(l.key+'.feed4.'+row.id)}}
+function queueSync(){
+ if(!session)return;
+ if(plain){if(!wide)legacyQueue();return}
+ if(!linked())return;
+ const l=lane(track);clearTimeout(l.delay);l.delay=setTimeout(()=>pump(l),650)
+}
+async function syncNow(manual){
+ if(!session)return;
+ if(plain)return wide?undefined:legacySync(manual);
+ if(!linked())return linkLearning();
+ learningTick();
+ const ok=await pump(lane(track));
+ if(wide)await pump(lane(1-track));
+ if(manual&&ok)toast('Progress synced')
+}
+async function pump(l){
+ if(!linked())return false;
+ if(l.job){l.more=true;return l.job}
+ const who=learner;
+ l.job=run().catch(e=>{if(session===who)status('Sync pending · '+e.message);return false}).finally(()=>{l.job=null;if(l.more){l.more=false;setTimeout(()=>pump(l),300)}});
+ return l.job;
+ async function run(){
+  for(let t=0;t<12&&linked()&&who===session;t++){
+   persistItems(l);
+   const local=snapshot(stAt(l.b)),initial=l.gen===null,delta=initial?{}:diffDoc(l.base,local);
+   const items=initial?[]:batch(l).slice(0,80);
+   const r=await rpc('progress',{ticket:who.ticket,course:l.course,gen:l.gen,known:l.ver,items,delta});
+   if(!linked()||who!==session)return false;
+   if(!r.enabled){learner=null;throw Error('Sign in again')}
+   const stale=r.stale&&(!initial||r.gen>0),fresh=snapshot(stAt(l.b));
+   if(stale){
+    const cuts=r.cuts||[],merged=structuredClone(r.doc);
+    const full=r.full>(l.gen??0);
+    const freshItems=batch(l);
+    const relevant=(cut,x)=>!cut.selected||cut.selected.includes(x);
+    if(cuts.length&&!initial&&!full){
+     for(const [k,v] of Object.entries(diffDoc(l.base,fresh))){
+      const [field,id]=k.split(':');
+      if(cuts.some(cut=>(!cut.fields||cut.fields.includes(field))&&relevant(cut,id)))continue;
+      if(v==null)delete merged[k];else merged[k]=v
+     }
+    }
+    removeItems(l,freshItems.filter(x=>x.gen!==r.gen&&(initial||full||!cuts.length||cuts.some(cut=>cut.gen>(x.gen??0)&&new RegExp(cut.pattern).test(x.k)&&relevant(cut,x.k.replace(/^[A-Z]+/,''))))));
+    l.base=r.doc;l.gen=r.gen;l.ver=r.ver;remember(l);
+    applyRemote(l,merged,full,true);
+    toast('Progress reset synced · '+l.course);
+    continue
+   }
+   if(!r.conflict&&!initial){
+    if(r.accepted!==items.length)throw Error('Pending changes');
+    removeItems(l,items)
+   }
+   if(r.doc){
+    const edits=diffDoc(initial||r.conflict?l.base:local,fresh),merged=structuredClone(r.doc);
+    for(const [k,v] of Object.entries(edits)){
+     if(initial&&Object.hasOwn(merged,k))continue;
+     if(v==null)delete merged[k];
+     else if(r.conflict&&/^(notes|lessonNotes|crqDrafts):/.test(k)&&merged[k]&&merged[k]!==l.base[k]&&v!==merged[k])merged[k]=v+'\n\n'+merged[k];
+     else merged[k]=v
+    }
+    if(!same(fresh,merged)&&document.activeElement?.matches('textarea,input:not([type=button])')&&l.b===track&&!initial){status('Finish editing to refresh');return false}
+    l.base=r.doc;l.gen=r.gen;l.ver=r.ver;remember(l);
+    if(Object.keys(diffDoc(fresh,merged)).length)applyRemote(l,merged,false)
+   }
+   if(!batch(l).length&&!Object.keys(diffDoc(l.base,snapshot(stAt(l.b)))).length){
+    status('Synced · '+new Date().toLocaleTimeString());return true
+   }
+  }
+  status('Changes pending');return false
+ }
+}
+let resetting=false;
+async function performScopedReset(scope){
+ if(resetting)return;
+ const supported=['qbank','qbank-set','all','lessons','recall','mock','saved_notes','rapid','crq','highlights','sprint'];
+ if(!session||plain)return localReset(scope);
+ if(!supported.includes(scope)){
+  if(!confirm('Reset this item? Linked changes will also sync to other devices.'))return;
+  return localReset(scope)
+ }
+ if(!linked()){toast('Connect before resetting');return}
+ const b=track,l=lane(b),ids=scope==='qbank-set'?currentPool.map(q=>q.id):[];
+ if(scope==='qbank-set'&&!ids.length)return;
+ const course=({I:'ICC',E:'Ethics',N:'NL2',C:'Compre II'})[l.course];
+ const shared=wide&&['all','lessons','saved_notes'].includes(scope);
+ const detail=scope==='all'?'All course progress, answers, reviews, notes, study time and recorded paper answers. Manual plan and deadlines stay.':scope.startsWith('qbank')?'Answers and review history '+(ids.length?'for these '+ids.length+' questions':'for the entire question bank')+'. Notes, saved questions and study time stay.':scope.replaceAll('_',' ')+' progress only.';
+ if(!confirm(course+' · Reset on every device and in the study plan?\n'+detail+(shared?'\nShared lesson data also changes for NL2 and Compre II.':'')+'\nThis cannot be undone.'))return;
+ resetting=true;const who=session;
+ try{
+  learningTick();const ok=await pump(l);
+  if(!ok||!linked()||b!==track||session!==who||batch(l).length||Object.keys(diffDoc(l.base,snapshot(ST))).length)throw Error();
+  const r=await rpc('progress',{ticket:who.ticket,course:l.course,gen:l.gen,known:l.ver,reset_scope:scope,ids});
+  if(!r.ok||!linked()||session!==who)throw Error();
+  l.gen=r.gen;l.ver=r.ver;l.base=r.doc;remember(l);
+  applyRemote(l,structuredClone(r.doc),scope==='all',true);
+  if(shared)await pump(lane(1-b));
+  toast(course+' · Reset synced')
+ }catch{toast('Reset not confirmed. Sync before retrying.');syncNow(false)}finally{resetting=false}
+}
+function learningLocation(){
+ const c=courseAt(track);
+ if(ST.tab==='lessons'&&ST.ch)return 'T'+c+ST.ch;
+ if(ST.tab==='rapid')return 'T'+c+'R';
+ if(ST.tab==='recall')return 'D'+c+'R';
+ if(ST.tab==='crq')return 'W'+c+'Q';
+ if(ST.tab==='sba'&&ST.qbView==='active')return 'U'+c+(ST.qbMode==='mock'?'Q':currentPool[ST.qbIdx]?.ch||'Q');
+ return ''
+}
+function learningTick(stop=false){
+ const now=Date.now(),key=learningLocation(),secs=Math.min(60,Math.floor((Math.min(now,activeAt+90000)-lastTick)/1000));
+ if(linked()&&focusCode&&focusCode[1]===courseAt(track)&&secs>0&&(!document.hidden||stop))emitStudy(focusCode,secs,0,Math.min(now,activeAt+90000));
+ lastTick=now;focusCode=stop||document.hidden?'':key;
+ if(stop&&linked())pump(lane(track))
+}
+function learningPick(id,v,mock=false){
+ const q=DATA.qbank[id-1];if(!q)return;
+ if(wide)v=v+(q.answer||'-')+q.ch+'/'+(q.sys||0)+'/'+(q.yield==='high'?2:q.yield==='med'?1:0);
+ emitStudy((mock?'M':'')+courseAt(track)+id,v,confidenceId===id?confidence:0);
+ confidence=confidenceId=0
+}
+function replayState(q){
+ if(!linked()||reviewId!==q.id)return ST;
+ return {...ST,ans:{...ST.ans,[q.id]:null},revealed:{...ST.revealed,[q.id]:false},elim:{...ST.elim,[q.id]:{}},qbShowAns:false}
+}
+function commitReview(q){
+ if(!linked()||reviewId!==q.id)return;
+ reviewId=0;
+ delete ST.ans[q.id];delete ST.revealed[q.id];delete ST.elim[q.id];delete retrying[q.id];delete openOpts[q.id];
+}
+function confidenceBar(q,solved){
+ if(!linked()||solved||retrying[q.id])return '';
+ return '<div class="study-cbm" role="group" aria-label="Confidence before answering"><span>มั่นใจก่อนตอบ</span>'+['ต่ำ','กลาง','สูง'].map((x,i)=>'<button class="btn sm" type="button" data-confidence="'+(i+1)+'" aria-pressed="'+(confidenceId===q.id&&confidence===i+1)+'">'+x+'</button>').join('')+'</div>'
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-confidence]');if(!b||!linked())return;
+ confidenceId=currentPool[ST.qbIdx]?.id;confidence=+b.dataset.confidence;
+ document.querySelectorAll('[data-confidence]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+},true);
+function studyDestination(){
+ const u=new URL(location.href),id=Number(u.searchParams.get('question')),ch=Number(u.searchParams.get('chapter'));
+ if(!id&&!ch){
+  if(u.searchParams.get('view')==='questions'){
+   ST.tab='sba';ST.qbView=wide?'hub':'hub';render(false);
+   u.searchParams.delete('view');history.replaceState(null,'',u.href)
+  }return
+ }
+ if(id&&DATA.qbank[id-1]&&Number.isInteger(id)){
+  if(ST.mock&&!ST.mock.done&&ST.qbMode==='mock'){toast('Finish the current mock first');return}
+  if(ST.sprint?.on)ST.sprint.all=true;
+  ST.tab='sba';ST.qbMode='study';ST.qbView='active';resetFiltersOnly();
+  ST.qbIdx=id-1;
+  if(u.searchParams.get('review')==='1'&&linked())reviewId=id;
+  if(reviewId)ST.qbShowAns=false;
+  render(true);
+ }else if(ch>0&&ch<=nCh&&Number.isInteger(ch))openChapter(ch);
+ else return;
+ for(const k of ['question','chapter','review','view'])u.searchParams.delete(k);history.replaceState(null,'',u.href)
+}
+async function linkLearning(){
+ const who=session;
+ if(!who){studyDestination();return}
+ if(checking===who)return;
+ checking=who;
+ try{
+  const r=await rpc('progress',{ticket:who.ticket,course:courseAt(track)});
+  if(who!==session||!profileOK())return;
+  if(!r.enabled){
+   plain=true;pendingFeed.clear();
+   if(wide)status('Local progress only · no linked planner');else legacySync(false);
+  }else{
+   learner=who;lastTick=activeAt=Date.now();
+   await pump(lane(track));
+   if(wide)pump(lane(1-track));
+   if(ST.tab==='sba')render(false)
+  }
+ }catch{if(who===session)status('Connection pending · check sign-in')}
+ finally{if(checking===who)checking=null}
+ if(who===session){studyDestination();focusCode=learningLocation()}
+}
+for(const ev of ['pointerdown','keydown','scroll','touchstart'])document.addEventListener(ev,()=>{
+ if(!linked())return;
+ if(Date.now()>activeAt+90000)lastTick=Date.now();
+ activeAt=Date.now();if(!focusCode||learningLocation()!==focusCode)learningTick()
+},{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)learningTick(true);
+ else{lastTick=activeAt=Date.now();focusCode=learningLocation();syncNow(false)}
+});
+window.addEventListener('pagehide',()=>learningTick(true));
+window.addEventListener('online',()=>syncNow(false));
+setInterval(()=>{if(!document.hidden&&session&&!plain)syncNow(false)},15000);
+function cloudPanel(){
+ return '<div class="set-sub">Study account</div><div class="sync-panel">'+(session?
+ '<p>Signed in · '+esc(session.user)+'</p><button class="btn sm pri" id="syncNow">Sync now</button> <button class="btn sm" id="syncOut">Sign out</button>':
+ '<p>Use your ICC &amp; Ethics account. Guest practice stays on this device.</p><input autocomplete="username" id="syncUser" aria-label="Username" placeholder="Username"><input type="password" inputmode="numeric" maxlength="12" autocomplete="current-password" id="syncPin" placeholder="PIN" aria-label="PIN"><button class="btn sm pri" id="syncLogin">Sign in</button>')+'<div role="status" id="syncStatus">'+esc(notice)+'</div></div>'+renderLocalBackupPanel()
+}
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('#syncLogin,#syncOut,#syncNow');if(!btn||running)return;
+ if(btn.id==='syncNow')return syncNow(true);
+ running=true;
+ try{
+  if(btn.id==='syncOut'){
+   learningTick(true);
+   if(linked()&&(!await pump(lane(track))||!await pump(lane(1-track)))&&!confirm('Pending changes will stay on this device. Sign out?'))return;
+   try{await rpc('sync',{ticket:session.ticket,signout:true})}catch(e){if(e.message!=='Session expired')throw e}
+   if(stored('study.j27.session')?.user===session.user)localStorage.removeItem('study.j27.session');
+   localStorage.removeItem(sessionKey)
+  }else{
+   const user=$('syncUser').value.trim().toLowerCase(),passcode=$('syncPin').value;
+   if(!/^[a-z0-9_]{3,22}$/.test(user)||!/^\d{6,12}$/.test(passcode))throw Error('Check username and PIN format.');
+   const a=await rpc('access',{handle:'clinical9_'+user,passcode,signup:false});
+   localStorage.setItem(sessionKey,JSON.stringify({user,ticket:a.ticket}))
+  }
+  location.reload()
+ }catch(e){status(e.message)}finally{running=false}
+});
+window.addEventListener('storage',e=>{if(e.key===sessionKey)location.reload()});
+
 
 
 
@@ -7624,7 +7928,7 @@ picked.splice(target);
       const q = DATA.qbank[id - 1];
       const chosen = ST.mock.ans[id];
       if (!q) return;
-      if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
+      if(chosen)learningPick(id,chosen,true);if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
       if (hasKey(q)) {
         graded++;
         if (chosen === q.answer) cor++;
@@ -8188,7 +8492,7 @@ function renderLocalBackupPanel() {
   const notesCnt = Object.keys(ST.lessonNotes || {}).filter(k => ST.lessonNotes[k]?.trim()).length;
   return `<div class="set-sub">Progress &amp; Backup</div>
   <div class="backup-box sync-panel">
-    <p>Progress is saved automatically on this device: <b>NL2</b> ${m0.answered.toLocaleString()}/${m0.total.toLocaleString()} · <b>Compre II</b> ${m1.answered.toLocaleString()}/${m1.total.toLocaleString()}${notesCnt ? ` · ${notesCnt} subject note${notesCnt === 1 ? '' : 's'}` : ''}. Export a single backup file to transfer both banks between devices.</p>
+    <p>${linked()?'Activity sync is on. Backups include both exams.':'Progress on this device'} <b>NL2</b> ${m0.answered.toLocaleString()}/${m0.total.toLocaleString()} · <b>Compre II</b> ${m1.answered.toLocaleString()}/${m1.total.toLocaleString()}${notesCnt ? ` · ${notesCnt} subject note${notesCnt === 1 ? '' : 's'}` : ''}. Export a single backup file to transfer both banks between devices.</p>
     <div class="backup-acts">
       <button type="button" class="btn sm pri" id="exportProgressBtn">Export backup (.json)</button>
       <label class="btn sm" style="cursor:pointer">Import backup<input type="file" id="importProgressInput" accept=".json,application/json" style="display:none"></label>
@@ -9113,7 +9417,7 @@ function renderLocalBackupPanel() {
     } else if (setSummaryOpen && !isMockActive) {
       workspaceHTML = renderSetSummaryHTML(currentPool);
     } else {
-      const {qCardHTML,isSolved}=questionHTML(q,idx,isMockActive,poolAllDone,ST,retrying,false);
+      const {qCardHTML,isSolved}=questionHTML(q,idx,isMockActive,poolAllDone,isMockActive?ST:replayState(q),retrying,false);
       // Right sticky Score card + Circular Answer Sheet
       const mapAns = isMockActive ? ST.mock.ans : ST.ans;
       const doneCnt = isMockActive ? currentPool.filter(x => mapAns[x.id]).length : poolDoneCnt;
@@ -9181,7 +9485,7 @@ function renderLocalBackupPanel() {
         </div>
       </aside>`;
 
-      workspaceHTML = `<div class="qb-grid">${qCardHTML}${sideColHTML}</div>`;
+      workspaceHTML = `${isMockActive?"":confidenceBar(q,isSolved)}<div class="qb-grid">${qCardHTML}${sideColHTML}</div>`;
 
       // Mobile sticky quiz footer
       const ftr = $('quizFtr');
@@ -9218,7 +9522,7 @@ function renderLocalBackupPanel() {
     if (isMock) return;
     const q = currentPool[ST.qbIdx];
     if (!q) return;
-    if (ST.revealed?.[q.id] || (ST.ans[q.id] && !retrying[q.id])) return;
+    commitReview(q);if (ST.revealed?.[q.id] || (ST.ans[q.id] && !retrying[q.id])) return;if(!ST.ans[q.id])learningPick(q.id,'?');
     ST.revealed = ST.revealed || {};
     delete retrying[q.id];
     delete openOpts[q.id];
@@ -9243,8 +9547,9 @@ function renderLocalBackupPanel() {
       return;
     }
 
-    const keyed = hasKey(q);
+    commitReview(q);const keyed = hasKey(q);
     if (!keyed) {
+      if(ST.ans[q.id]!==letter)learningPick(q.id,letter);
       const wasAllDone = currentPool.length > 0 && currentPool.every(qStudied);
       ST.ans[q.id] = letter;
       delete ST.elim[q.id];
@@ -9286,6 +9591,7 @@ function renderLocalBackupPanel() {
       return;
     }
 
+    if(!chosen&&!ST.elim[q.id]?.[letter])learningPick(q.id,letter);
     if (ST.qbRetry && letter !== q.answer) {
       if (ST.elim[q.id] && ST.elim[q.id][letter]) return;
       ST.elim[q.id] = ST.elim[q.id] || {};
@@ -10084,7 +10390,7 @@ function renderLocalBackupPanel() {
     }, 6000);
   }
 
-  function performScopedReset(scope) {
+  function localReset(scope) {
     const wasModalOpen = $('modalScrim')?.classList.contains('open');
     const prevModalKind = wasModalOpen ? modalKind : '';
     const prevModalScroll = $('modalSheet') ? $('modalSheet').scrollTop : 0;
@@ -10280,7 +10586,7 @@ function renderLocalBackupPanel() {
         <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog or image viewer</span></div>
       </div>
       <div class="set-sub">Reset Progress</div>
-      <div class="reset-hint">Hold any button to reset · Undo available for 6 seconds</div>
+      <div class="reset-hint">${session&&!plain?'Hold to review and confirm a synced reset · No undo':'Hold any button to reset · Undo available for 6 seconds'}</div>
       <div class="reset-list">${resetRowsHTML}</div>
       <div class="reset-all-wrap">
         <div class="hold-box" id="resetHoldBox">
@@ -11469,7 +11775,7 @@ function renderLocalBackupPanel() {
     const readBtn = t.closest('[data-toggle-read]');
     if (readBtn) {
       const id = Number(readBtn.dataset.toggleRead);
-      ST.readChs[id] = !ST.readChs[id];
+      ST.readChs[id] = !ST.readChs[id];emitStudy('L'+courseAt(track)+id,ST.readChs[id]?1:0);
       saveState();
       const done=ST.readChs[id];
       document.querySelectorAll('[data-toggle-read="'+id+'"]').forEach(btn=>{
@@ -11801,6 +12107,7 @@ function renderLocalBackupPanel() {
       return;
     }
     if (t.closest('#sumResetSetBtn') || t.closest('#redoSetBtn')) {
+      if(session&&!plain)return performScopedReset('qbank-set');
       if (!currentPool.length) return;
       clearSetSummary();
       retrying = {};
@@ -12210,6 +12517,7 @@ function renderLocalBackupPanel() {
     if (e.target.id === 'importProgressInput') {
       const f = e.target.files?.[0];
       if (!f) return;
+      if(session){toast('Import backups in guest mode to keep the study plan separate');return}
       f.text().then(txt => {
         const d = JSON.parse(txt);
         if (d.app !== 'nlcompre-qbank') throw new Error('Invalid backup file');
@@ -13958,7 +14266,7 @@ const isMatch = g => Number(g.ch) === Number(curCh);
     }
     if (t.closest('#idkBtn')) {
       // "Don't know · Reveal" — show full explanation immediately without forcing a random guess!
-      a.picks[id] = '?';
+      if(!a.picks[id])learningPick(id,'?');a.picks[id] = '?';
       delete a.tries[id];
       delete openOpts[id];
       ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
@@ -13975,7 +14283,7 @@ const isMatch = g => Number(g.ch) === Number(curCh);
         return true;
       }
       if (!a.picks[id]) {
-        a.picks[id] = k;
+        learningPick(id,k);a.picks[id] = k;
         if (!ST.ans[id]) ST.ans[id] = k;
         if (k !== q.answer) ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
         delete openOpts[id];
@@ -14036,7 +14344,7 @@ const isMatch = g => Number(g.ch) === Number(curCh);
       installScale();
       installPolishInteractions();
       polishAfterRender();
-      startCountdownLoop();
+      startCountdownLoop();linkLearning();
     } catch (err) {
       if (root) {
         root.innerHTML = `<div class="nl-loader"><div class="nl-loader-card"><strong>Could not load question bank</strong><span>${esc(err.message || 'Check your connection or open over HTTP.')}</span><button type="button" class="btn pri" onclick="location.reload()">Retry</button></div></div>`;

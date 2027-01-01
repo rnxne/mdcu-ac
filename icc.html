@@ -6166,11 +6166,11 @@ function installScale(){
     return result;
   }
   function status(msg){notice=msg;if($('syncStatus'))$('syncStatus').textContent=msg}
-  function queueSync(){
+  function legacyQueue(){
     if(!session||equal(flatten(ST),stored(baseKey())||{}))return;
     clearTimeout(scheduleId);scheduleId=setTimeout(()=>syncNow(false),1100);
   }
-  async function syncNow(manual){
+  async function legacySync(manual){
     if(!session)return;
     if(running){again=true;return}
     const owner=session;
@@ -6210,57 +6210,205 @@ function installScale(){
     }catch(e){status(e.message==='Session expired'?'Session expired. Sign in again.':'Sync pending · '+e.message);if(manual||e.message==='Session expired')toast(notice)}
     finally{running=false;if(again){again=false;setTimeout(()=>syncNow(false),300)}}
   }
-// Optional server-authorised progress feed. Guest and unlinked profiles never submit activity.
-let lastSession=null,learner=null,checking=null,flushing=false,activeAt=Date.now(),lastTick=Date.now(),focusCode='',confidenceId=0,confidence=0,reviewId=0;
-const privateCode=track?'E':'I';
-const linked=()=>!!learner&&session===learner&&stored(sessionKey)?.ticket===learner.ticket;
-const learningKey=()=>STORE_KEY+'.events.';
-const staged=new Map();
-function learningBatch(){
- const prefix=learningKey(),items=[];
- try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix)){const v=stored(key);if(v)items.push(v)}}}catch{}
- return [...new Map([...items,...staged.values()].map(v=>[v.id,v])).values()].sort((a,b)=>a.at-b.at).slice(0,80)
+const wide=false;
+// Per-course deltas and ordered activity. The server decides whether this account participates.
+let learner=null,plain=false,checking=null,activeAt=Date.now(),lastTick=Date.now(),focusCode='',confidenceId=0,confidence=0,reviewId=0;
+const profileOK=()=>session&&stored(sessionKey)?.ticket===session.ticket;
+const linked=()=>!!learner&&learner===session&&profileOK();
+const courseAt=b=>wide?(b?'C':'N'):(b?'E':'I');
+const keyAt=b=>wide?keyFor(b):STORE_KEY;
+const stAt=b=>b===track?ST:loadBankState(b);
+const pendingFeed=new Map(),lanes=new Map();
+const docFields=['ans','revealed','wrongEver','saved','notes','lessonNotes','reviewed','readChs','crqDrafts','crqOpen','rrChecked','highlights','qPace','hints','elim','struck'];
+const singles=['recall','mock','sprint'];
+function snapshot(s){
+ const out={};
+ for(const f of docFields)for(const [k,v] of Object.entries(s[f]||{}))if(/^[a-zA-Z0-9_.:-]{1,95}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k)&&v!=null)out[f+':'+k]=v;
+ for(const f of singles)if(s[f]!=null)out[f+':state']=s[f];
+ return JSON.parse(JSON.stringify(out))
 }
-let feedTimer;
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function diffDoc(base,local){
+ const d={};
+ for(const k of new Set([...Object.keys(base),...Object.keys(local)]))if(!same(base[k],local[k]))d[k]=local[k]??null;
+ return d
+}
+function lane(b){
+ const key=keyAt(b);
+ if(!lanes.has(key)){
+  const m=stored(key+'.progress4')||{};
+  lanes.set(key,{key,b,course:courseAt(b),gen:m.gen??null,ver:m.ver??null,base:m.base||{},job:null})
+ }
+ return lanes.get(key)
+}
+function remember(l){
+ try{localStorage.setItem(l.key+'.progress4',JSON.stringify({base:l.base,gen:l.gen,ver:l.ver}))}catch{status('Device storage full')}
+}
+function applyRemote(l,doc,full,reset=false){
+ const b=l.b,active=b===track,s=stAt(b),def=defaultState();
+ if(full){
+  if(s.sprint?.id)localStorage.removeItem(l.key+'.sprint.'+s.sprint.id);
+  for(const k of Object.keys(s))delete s[k];Object.assign(s,def)
+ }
+ for(const f of docFields.concat(singles))if(Object.hasOwn(def,f))s[f]=def[f]&&typeof def[f]==='object'?structuredClone(def[f]):def[f];else delete s[f];
+ for(const [k,v] of Object.entries(doc)){
+  const ix=k.indexOf(':'),f=k.slice(0,ix),id=k.slice(ix+1);
+  if(singles.includes(f))s[f]=v;
+  else if(docFields.includes(f)&&!['__proto__','prototype','constructor'].includes(id))(s[f]??={})[id]=v
+ }
+ if(wide){
+  const sh=loadShared();sh.lessonNotes=s.lessonNotes||{};sh.readChs=s.readChs||{};
+  localStorage.setItem(SHARED_KEY,JSON.stringify(sh));
+  if(!active){ST.lessonNotes={...sh.lessonNotes};ST.readChs={...sh.readChs}}
+ }
+ localStorage.setItem(l.key,JSON.stringify(s));
+ if(active&&reset){
+  clearTimeout(autoNextTimer);clearInterval(mockTick);clearTimeout(undoTimer);undoBackup=null;hideUndoBar();
+  confidence=confidenceId=reviewId=0;clockItem=null;retrying={};openOpts={};setSummaryOpen=false;shuffledOrder=null;unansSession=null;
+  lastTick=activeAt=Date.now();focusCode='';restoreRuntime()
+ }
+ if(active||wide&&ST.tab==='home'){
+  render(false);if(reset&&typeof applyHighlights==='function')applyHighlights();
+  if($('modalScrim')?.classList.contains('open')&&modalKind==='settings')openSettings()
+ }
+}
 function emitStudy(k,v,c=0,at=Date.now()){
- if(!session||stored(sessionKey)?.ticket!==session.ticket||checking===false)return;
- const item={id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),k,v:String(v),c,at};
- if(!linked()){staged.set(item.id,item);return}
- try{localStorage.setItem(learningKey()+item.id,JSON.stringify(item))}catch{staged.set(item.id,item)}
- clearTimeout(feedTimer);feedTimer=setTimeout(flushLearning,90)
+ if(!profileOK()||plain)return;
+ const l=lane(track),id=crypto.randomUUID(),item={id,k,v:String(v),c,at,gen:l.gen};
+ pendingFeed.set(id,{key:l.key,item});
+ if(linked())persistItems(l);
+ clearTimeout(l.eventDelay);l.eventDelay=setTimeout(()=>pump(l),140)
 }
-async function flushLearning(){
- if(!linked()||flushing)return;
- const events=learningBatch();if(!events.length)return;
- const who=learner,prefix=learningKey();
- flushing=true;
+function persistItems(l){
+ for(const [id,p] of pendingFeed)if(p.key===l.key)try{
+  localStorage.setItem(l.key+'.feed4.'+id,JSON.stringify(p.item));pendingFeed.delete(id)
+ }catch{}
+}
+function batch(l){
+ const rows=[],prefix=l.key+'.feed4.';
+ for(const k of Object.keys(localStorage))if(k.startsWith(prefix)){const v=stored(k);if(v)rows.push(v)}
+ for(const p of pendingFeed.values())if(p.key===l.key)rows.push(p.item);
+ return rows.sort((a,b)=>a.at-b.at)
+}
+function removeItems(l,items){for(const row of items){pendingFeed.delete(row.id);localStorage.removeItem(l.key+'.feed4.'+row.id)}}
+function queueSync(){
+ if(!session)return;
+ if(plain){if(!wide)legacyQueue();return}
+ if(!linked())return;
+ const l=lane(track);clearTimeout(l.delay);l.delay=setTimeout(()=>pump(l),650)
+}
+async function syncNow(manual){
+ if(!session)return;
+ if(plain)return wide?undefined:legacySync(manual);
+ if(!linked())return linkLearning();
+ learningTick();
+ const ok=await pump(lane(track));
+ if(wide)await pump(lane(1-track));
+ if(manual&&ok)toast('Progress synced')
+}
+async function pump(l){
+ if(!linked())return false;
+ if(l.job){l.more=true;return l.job}
+ const who=learner;
+ l.job=run().catch(e=>{if(session===who)status('Sync pending · '+e.message);return false}).finally(()=>{l.job=null;if(l.more){l.more=false;setTimeout(()=>pump(l),300)}});
+ return l.job;
+ async function run(){
+  for(let t=0;t<12&&linked()&&who===session;t++){
+   persistItems(l);
+   const local=snapshot(stAt(l.b)),initial=l.gen===null,delta=initial?{}:diffDoc(l.base,local);
+   const items=initial?[]:batch(l).slice(0,80);
+   const r=await rpc('progress',{ticket:who.ticket,course:l.course,gen:l.gen,known:l.ver,items,delta});
+   if(!linked()||who!==session)return false;
+   if(!r.enabled){learner=null;throw Error('Sign in again')}
+   const stale=r.stale&&(!initial||r.gen>0),fresh=snapshot(stAt(l.b));
+   if(stale){
+    const cuts=r.cuts||[],merged=structuredClone(r.doc);
+    const full=r.full>(l.gen??0);
+    const freshItems=batch(l);
+    const relevant=(cut,x)=>!cut.selected||cut.selected.includes(x);
+    if(cuts.length&&!initial&&!full){
+     for(const [k,v] of Object.entries(diffDoc(l.base,fresh))){
+      const [field,id]=k.split(':');
+      if(cuts.some(cut=>(!cut.fields||cut.fields.includes(field))&&relevant(cut,id)))continue;
+      if(v==null)delete merged[k];else merged[k]=v
+     }
+    }
+    removeItems(l,freshItems.filter(x=>x.gen!==r.gen&&(initial||full||!cuts.length||cuts.some(cut=>cut.gen>(x.gen??0)&&new RegExp(cut.pattern).test(x.k)&&relevant(cut,x.k.replace(/^[A-Z]+/,''))))));
+    l.base=r.doc;l.gen=r.gen;l.ver=r.ver;remember(l);
+    applyRemote(l,merged,full,true);
+    toast('Progress reset synced · '+l.course);
+    continue
+   }
+   if(!r.conflict&&!initial){
+    if(r.accepted!==items.length)throw Error('Pending changes');
+    removeItems(l,items)
+   }
+   if(r.doc){
+    const edits=diffDoc(initial||r.conflict?l.base:local,fresh),merged=structuredClone(r.doc);
+    for(const [k,v] of Object.entries(edits)){
+     if(initial&&Object.hasOwn(merged,k))continue;
+     if(v==null)delete merged[k];
+     else if(r.conflict&&/^(notes|lessonNotes|crqDrafts):/.test(k)&&merged[k]&&merged[k]!==l.base[k]&&v!==merged[k])merged[k]=v+'\n\n'+merged[k];
+     else merged[k]=v
+    }
+    if(!same(fresh,merged)&&document.activeElement?.matches('textarea,input:not([type=button])')&&l.b===track&&!initial){status('Finish editing to refresh');return false}
+    l.base=r.doc;l.gen=r.gen;l.ver=r.ver;remember(l);
+    if(Object.keys(diffDoc(fresh,merged)).length)applyRemote(l,merged,false)
+   }
+   if(!batch(l).length&&!Object.keys(diffDoc(l.base,snapshot(stAt(l.b)))).length){
+    status('Synced · '+new Date().toLocaleTimeString());return true
+   }
+  }
+  status('Changes pending');return false
+ }
+}
+let resetting=false;
+async function performScopedReset(scope){
+ if(resetting)return;
+ const supported=['qbank','qbank-set','all','lessons','recall','mock','saved_notes','rapid','crq','highlights','sprint'];
+ if(!session||plain)return localReset(scope);
+ if(!supported.includes(scope)){
+  if(!confirm('Reset this item? Linked changes will also sync to other devices.'))return;
+  return localReset(scope)
+ }
+ if(!linked()){toast('Connect before resetting');return}
+ const b=track,l=lane(b),ids=scope==='qbank-set'?currentPool.map(q=>q.id):[];
+ if(scope==='qbank-set'&&!ids.length)return;
+ const course=({I:'ICC',E:'Ethics',N:'NL2',C:'Compre II'})[l.course];
+ const shared=wide&&['all','lessons','saved_notes'].includes(scope);
+ const detail=scope==='all'?'All course progress, answers, reviews, notes, study time and recorded paper answers. Manual plan and deadlines stay.':scope.startsWith('qbank')?'Answers and review history '+(ids.length?'for these '+ids.length+' questions':'for the entire question bank')+'. Notes, saved questions and study time stay.':scope.replaceAll('_',' ')+' progress only.';
+ if(!confirm(course+' · Reset on every device and in the study plan?\n'+detail+(shared?'\nShared lesson data also changes for NL2 and Compre II.':'')+'\nThis cannot be undone.'))return;
+ resetting=true;const who=session;
  try{
-  const r=await rpc('learning',{ticket:who.ticket,events});
-  if(!r.enabled){if(session===who){learner=null;status('Session expired. Sign in again.')}return}
-  if(r.accepted!==events.length)throw Error();
-  for(const item of events){localStorage.removeItem(prefix+item.id);staged.delete(item.id)}
-  if(linked()&&learningBatch().length)setTimeout(flushLearning,100);
- }catch{if(linked())status('Study updates pending')}
- finally{flushing=false}
+  learningTick();const ok=await pump(l);
+  if(!ok||!linked()||b!==track||session!==who||batch(l).length||Object.keys(diffDoc(l.base,snapshot(ST))).length)throw Error();
+  const r=await rpc('progress',{ticket:who.ticket,course:l.course,gen:l.gen,known:l.ver,reset_scope:scope,ids});
+  if(!r.ok||!linked()||session!==who)throw Error();
+  l.gen=r.gen;l.ver=r.ver;l.base=r.doc;remember(l);
+  applyRemote(l,structuredClone(r.doc),scope==='all',true);
+  if(shared)await pump(lane(1-b));
+  toast(course+' · Reset synced')
+ }catch{toast('Reset not confirmed. Sync before retrying.');syncNow(false)}finally{resetting=false}
 }
 function learningLocation(){
- if(ST.tab==='lessons'&&ST.ch)return privateCode+ST.ch;
- if(ST.tab==='rapid')return privateCode+'R';
- if(ST.tab==='sba'&&ST.qbView==='active'){
-  const q=currentPool[ST.qbIdx];
-  return privateCode+(ST.qbMode==='mock'||!q?'Q':q.ch)
- }
+ const c=courseAt(track);
+ if(ST.tab==='lessons'&&ST.ch)return 'T'+c+ST.ch;
+ if(ST.tab==='rapid')return 'T'+c+'R';
+ if(ST.tab==='recall')return 'D'+c+'R';
+ if(ST.tab==='crq')return 'W'+c+'Q';
+ if(ST.tab==='sba'&&ST.qbView==='active')return 'U'+c+(ST.qbMode==='mock'?'Q':currentPool[ST.qbIdx]?.ch||'Q');
  return ''
 }
 function learningTick(stop=false){
- const now=Date.now(),key=learningLocation();
- const secs=Math.min(60,Math.floor((Math.min(now,activeAt+90000)-lastTick)/1000));
- if(linked()&&focusCode&&secs>0&&(!document.hidden||stop))emitStudy('T'+focusCode,secs,0,Math.min(now,activeAt+90000));
+ const now=Date.now(),key=learningLocation(),secs=Math.min(60,Math.floor((Math.min(now,activeAt+90000)-lastTick)/1000));
+ if(linked()&&focusCode&&focusCode[1]===courseAt(track)&&secs>0&&(!document.hidden||stop))emitStudy(focusCode,secs,0,Math.min(now,activeAt+90000));
  lastTick=now;focusCode=stop||document.hidden?'':key;
- if(stop)flushLearning();
+ if(stop&&linked())pump(lane(track))
 }
-function learningPick(id,v){
- emitStudy(privateCode+id,v,confidenceId===id?confidence:0);
+function learningPick(id,v,mock=false){
+ const q=DATA.qbank[id-1];if(!q)return;
+ if(wide)v=v+(q.answer||'-')+q.ch+'/'+(q.sys||0)+'/'+(q.yield==='high'?2:q.yield==='med'?1:0);
+ emitStudy((mock?'M':'')+courseAt(track)+id,v,confidenceId===id?confidence:0);
  confidence=confidenceId=0
 }
 function replayState(q){
@@ -6285,7 +6433,7 @@ function studyDestination(){
  const u=new URL(location.href),id=Number(u.searchParams.get('question')),ch=Number(u.searchParams.get('chapter'));
  if(!id&&!ch){
   if(u.searchParams.get('view')==='questions'){
-   ST.tab='sba';ST.qbView='hub';render(false);
+   ST.tab='sba';ST.qbView=wide?'hub':'hub';render(false);
    u.searchParams.delete('view');history.replaceState(null,'',u.href)
   }return
  }
@@ -6303,42 +6451,41 @@ function studyDestination(){
 }
 async function linkLearning(){
  const who=session;
- if(lastSession!==who){staged.clear();learner=null;reviewId=confidenceId=confidence=0;lastSession=who}
- if(!who){checking=null;studyDestination();return}
+ if(!who){studyDestination();return}
  if(checking===who)return;
  checking=who;
  try{
-  const r=await rpc('learning',{ticket:who.ticket});
-  if(session!==who||stored(sessionKey)?.ticket!==who.ticket)return;
-  checking=false;
-  if(r.enabled){
-   learner=who;checking=null;
-   for(const item of staged.values()){try{localStorage.setItem(learningKey()+item.id,JSON.stringify(item));staged.delete(item.id)}catch{}}
-   lastTick=activeAt=Date.now();focusCode=learningLocation();
-   flushLearning();
-   if(ST.tab==='sba'&&!document.activeElement?.matches('input,textarea'))render(false);
-  }else staged.clear();
- }catch{if(session===who){checking=null;status('Connection pending')}}
- if(session===who){studyDestination();focusCode=learningLocation()}
+  const r=await rpc('progress',{ticket:who.ticket,course:courseAt(track)});
+  if(who!==session||!profileOK())return;
+  if(!r.enabled){
+   plain=true;pendingFeed.clear();
+   if(wide)status('Local progress only · no linked planner');else legacySync(false);
+  }else{
+   learner=who;lastTick=activeAt=Date.now();
+   await pump(lane(track));
+   if(wide)pump(lane(1-track));
+   if(ST.tab==='sba')render(false)
+  }
+ }catch{if(who===session)status('Connection pending · check sign-in')}
+ finally{if(checking===who)checking=null}
+ if(who===session){studyDestination();focusCode=learningLocation()}
 }
 for(const ev of ['pointerdown','keydown','scroll','touchstart'])document.addEventListener(ev,()=>{
  if(!linked())return;
  if(Date.now()>activeAt+90000)lastTick=Date.now();
- activeAt=Date.now();
- if(!focusCode||learningLocation()!==focusCode)learningTick()
+ activeAt=Date.now();if(!focusCode||learningLocation()!==focusCode)learningTick()
 },{passive:true,capture:true});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)learningTick(true);
- else{lastTick=activeAt=Date.now();focusCode=learningLocation();if(linked())flushLearning();else if(checking!==false)linkLearning()}
+ else{lastTick=activeAt=Date.now();focusCode=learningLocation();syncNow(false)}
 });
 window.addEventListener('pagehide',()=>learningTick(true));
-window.addEventListener('online',()=>linked()?flushLearning():linkLearning());
-setInterval(()=>{if(linked()){if(!document.hidden)learningTick();flushLearning()}else if(session&&checking===null)linkLearning()},30000);
-
+window.addEventListener('online',()=>syncNow(false));
+setInterval(()=>{if(!document.hidden&&session&&!plain)syncNow(false)},15000);
   function cloudPanel(){
-    return '<div class="set-sub">Cloud Sync · Both courses</div><div class="sync-panel">'+(session?
+    return '<div class="set-sub">Cloud Sync · Study account</div><div class="sync-panel">'+(session?
       '<div>Signed in · '+esc(session.user)+'</div><button class="btn sm pri" id="syncNow">Sync now</button> <button class="btn sm" id="syncOut">Sign out</button>':
-      '<p>One account for both courses, separate from Evidence-Based Medicine. Use a private device.</p><div class="field-hint" id="userHint">Username · 3–22 letters, numbers or underscores</div><input autocomplete="username" id="syncUser" aria-label="Username" aria-describedby="userHint" placeholder="Username"><div class="field-hint" id="pinHint">PIN · 6–12 digits</div><input id="syncPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="PIN" aria-describedby="pinHint" placeholder="PIN"><label><input type="checkbox" id="syncImport"> Merge this course’s guest progress, notes and case drafts into this account</label><button class="btn sm pri" id="syncLogin">Sign in</button> <button class="btn sm" id="syncCreate">Create account</button>')+'<div role="status" id="syncStatus">'+esc(notice)+'</div></div>';
+      '<p>One account for ICC, Ethics, NL2 and Compre II. Guest activity stays on this device unless imported.</p><div class="field-hint" id="userHint">Username · 3–22 letters, numbers or underscores</div><input autocomplete="username" id="syncUser" aria-label="Username" aria-describedby="userHint" placeholder="Username"><div class="field-hint" id="pinHint">PIN · 6–12 digits</div><input id="syncPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="PIN" aria-describedby="pinHint" placeholder="PIN"><label><input type="checkbox" id="syncImport"> Merge this course’s guest progress, notes and case drafts into this account</label><button class="btn sm pri" id="syncLogin">Sign in</button> <button class="btn sm" id="syncCreate">Create account</button>')+'<div role="status" id="syncStatus">'+esc(notice)+'</div></div>';
   }
   document.addEventListener('click',async e=>{
     const b=e.target.closest('#syncLogin,#syncCreate,#syncOut,#syncNow');if(!b)return;
@@ -6347,9 +6494,9 @@ setInterval(()=>{if(linked()){if(!document.hidden)learningTick();flushLearning()
     running=true;
     try{
       if(b.id==='syncOut'){
-        if(!equal(flatten(ST),stored(baseKey())||{})&&!confirm('Unsynced edits will stay on this device. Sign out?'))return;
+        learningTick(true);if((linked()?!await pump(lane(track)):!equal(flatten(ST),stored(baseKey())||{}))&&!confirm('Unsynced edits will stay on this device. Sign out?'))return;
         try{await rpc('sync',{ticket:session.ticket,signout:true})}catch(e){if(e.message!=='Session expired')throw e}
-localStorage.removeItem(sessionKey);session=null;STORE_KEY=keyFor(track,ownerName());ST=loadState();
+if(stored('study.j27.session')?.user===session.user)localStorage.removeItem('study.j27.session');localStorage.removeItem(sessionKey);session=null;STORE_KEY=keyFor(track,ownerName());ST=loadState();
 
       }else{
         const user=$('syncUser').value.trim().toLowerCase(),passcode=$('syncPin').value,importLocal=$('syncImport').checked;
@@ -6364,13 +6511,12 @@ STORE_KEY=keyFor(track,ownerName());ST=loadState();if(importLocal)applyCloud({..
       }
       clearTimeout(undoTimer);undoBackup=null;clearTimeout(autoNextTimer);clearInterval(mockTick);
       restoreRuntime();ST.tab="home";localStorage.setItem(STORE_KEY,JSON.stringify(ST));notice='';render(false);openSettings();
-      linkLearning();if(session)setTimeout(()=>syncNow(true),0);
+      location.reload();
     }catch(err){status(err.message)}
     finally{running=false}
   });
   window.addEventListener('storage',e=>{if(e.key===sessionKey)location.reload()});
-  window.addEventListener('online',()=>syncNow(false));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow(false)});
+
 
   function saveState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(ST)); queueSync(); return true; } catch (_) { return false; }
@@ -6878,6 +7024,7 @@ function destination(tab){
  return ['recall','rapid','course','crq','sba','home'].includes(tab)?tab:'home';
 }
 function changeSubject(dest){
+ if(resetting)return;learningTick(true);
  if(dest===track)return;
  clearTimeout(autoNextTimer);
  flushPosition();
@@ -7741,7 +7888,7 @@ picked.splice(target);
       const q = DATA.qbank[id - 1];
       const chosen = ST.mock.ans[id];
       if (!q) return;
-      if(chosen)learningPick(id,chosen);if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
+      if(chosen)learningPick(id,chosen,true);if (chosen && !ST.ans[id]) ST.ans[id] = chosen;
       if (chosen === q.answer) cor++;
       else if (chosen) ST.wrongEver[id] = (ST.wrongEver[id] || 0) + 1;
     });
@@ -9652,7 +9799,7 @@ function paperLinks(id){
     }, 6000);
   }
 
-  function performScopedReset(scope) {
+  function localReset(scope) {
     const wasModalOpen = $('modalScrim')?.classList.contains('open');
     const prevModalKind = wasModalOpen ? modalKind : '';
     const prevModalScroll = $('modalSheet') ? $('modalSheet').scrollTop : 0;
@@ -9865,7 +10012,7 @@ ${scaleControl()}
         <div class="row"><span class="kk"><kbd>ESC</kbd></span><span>Close dialog, popover, or image</span></div>
       </div>
       <div class="set-sub">Reset Progress</div>
-      <div class="reset-hint">Hold any button to reset · Undo available for 6 seconds</div>
+      <div class="reset-hint">${session&&!plain?'Hold to review and confirm a synced reset · No undo':'Hold any button to reset · Undo available for 6 seconds'}</div>
       <div class="reset-list">${resetRowsHTML}</div>
       <div class="reset-all-wrap">
         <div class="hold-box" id="resetHoldBox">
@@ -11090,7 +11237,7 @@ ${scaleControl()}
     const readBtn = t.closest('[data-toggle-read]');
     if (readBtn) {
       const id = Number(readBtn.dataset.toggleRead);
-      ST.readChs[id] = !ST.readChs[id];emitStudy('L'+privateCode+id,ST.readChs[id]?1:0);
+      ST.readChs[id] = !ST.readChs[id];emitStudy('L'+courseAt(track)+id,ST.readChs[id]?1:0);
       saveState();
       const done=ST.readChs[id];
       document.querySelectorAll('[data-toggle-read="'+id+'"]').forEach(btn=>{
@@ -11352,6 +11499,7 @@ ${scaleControl()}
       return;
     }
     if (t.closest('#sumResetSetBtn') || t.closest('#redoSetBtn')) {
+      if(session&&!plain)return performScopedReset('qbank-set');
       if (!currentPool.length) return;
       clearSetSummary();
       retrying = {};
@@ -13607,7 +13755,7 @@ function rcMatch(c,v){
  return !!x && c.a.some(a=>compact(a)===compact(x));
 }
 function rcSave(){
- try{localStorage.setItem(STORE_KEY,JSON.stringify(ST));return true}
+ try{localStorage.setItem(STORE_KEY,JSON.stringify(ST));queueSync();return true}
  catch{const el=$('rcWarning');if(el)el.hidden=false;return false}
 }
 const rcStat=c=>rcState().history[c.id], rcWeak=c=>rcStat(c)?.weak, rcDue=c=>rcStat(c)?.due<=Date.now();
@@ -13664,7 +13812,7 @@ function rcAnswer(kind){
   r.combo=0;h.weak=true;h.due=now;
   if(!retry)r.queue.push(c.id);
  }
- h.attempts++;r.result=result;r.draft=reveal?'':typed;
+ emitStudy('G'+courseAt(track)+c.ch,result);h.attempts++;r.result=result;r.draft=reveal?'':typed;
  r.log.push({id:c.id,result});rcDraw(true);
 }
 const rcIcon=`<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 14.8 9.2 23 12 14.8 14.8 12 23 9.2 14.8 1 12 9.2 9.2Z" fill="currentColor"/></svg>`;
@@ -14015,7 +14163,7 @@ installAppearance();installScale();installPolishInteractions();polishAfterRender
 
 
   startCountdownLoop();
-  linkLearning();syncNow(false);
+  linkLearning();
 })();</script>
 </body>
 </html>
