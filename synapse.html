@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-00cf7nzAs1xnfmdwPDmEFcZklIK6lDE3ksqW/l3p8vg=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-FAmSHlXRr9UC7gx9fG0kpRGMzZ+5UDgPLoiI72lviOU=' 'sha256-Y5AweFc4Q3QBhO+yID1Mt/Fn6Gxe52rw3msKkayC4GA='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GwjkqYuz1uSCxsgRAoK04G+G21HpP+DPlA+GkCa1K2A=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-FAmSHlXRr9UC7gx9fG0kpRGMzZ+5UDgPLoiI72lviOU='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -144,7 +144,7 @@ async function start(){
  const {body}=await rpc({op:'bundle'});
  localStorage.setItem(key,JSON.stringify(session));
  if(!get(readerKey)||get(readerKey).user===session.user&&get(readerKey).ticket!==session.ticket)localStorage.setItem(readerKey,JSON.stringify(session));
- if(!body||![sha,'63903078573843740184efb2203d4cb7f167e86c5ee76af0de6b0a91ac82e060'].includes(await digest(body)))throw Error('version');
+ if(!body||await digest(body)!==sha)throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
  try{const r=await fetch('nlcompre_data/keys.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)});if(r.ok)window.studyKeys=await r.json()}catch{}
