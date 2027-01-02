@@ -4770,7 +4770,35 @@ body:has(#viewRoot .recall-game) #floatCd{display:none!important}
  .rr-hero .study-art{width:28%}
 }
 </style>
-<style>.study-cbm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:13px}.study-cbm span{margin-right:4px}.study-cbm button[aria-pressed=true]{background:var(--accent);color:white}</style></head>
+<style>.study-cbm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:13px}.study-cbm span{margin-right:4px}.study-cbm button[aria-pressed=true]{background:var(--accent);color:white}</style><style id="practiceLayout">/* Shared study and answer sheet controls */
+#floatCd .fcd-x{width:28px;height:28px;position:relative;font-size:11px;opacity:.88}
+#floatCd .fcd-main{min-height:26px}
+#floatCd:not(.mini){padding-block:1px;padding-right:1px}
+#floatCd .fcd-x:after{content:"";position:absolute;inset:-5px -4px -5px -2px}
+#modalSheet:has(.sheet-stats) .sheet-head{gap:8px;align-items:center;flex-wrap:nowrap}
+#modalSheet:has(.sheet-stats) h3{font-size:clamp(17px,3.5vw,21px)}
+.sheet-stats{display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:space-between;font-size:13px;color:var(--ink-2);margin:0 0 12px;font-variant-numeric:tabular-nums}
+.sheet-stats b{color:var(--ink)}
+#modalSheet .sheet-stats~.ans-grid{grid-template-columns:repeat(auto-fill,minmax(41px,1fr));max-height:min(46dvh,420px);min-height:min(30dvh,105px);grid-auto-rows:max-content}
+#modalSheet .sheet-stats~.ans-grid .agbtn{font-size:12px}
+.sheet-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:8px}
+.sheet-controls .ans-jump-row{display:flex;flex:1 1 136px;min-width:0;gap:5px;margin:0}
+.sheet-controls [data-jump-input]{min-width:0;width:76px;flex:1;padding:6px 8px;border:1px solid var(--line-strong);border-radius:9px;color:var(--ink);background:var(--surface-2);font-size:16px;min-height:40px}
+.sheet-controls .btn{min-height:40px;min-width:40px}
+.sheet-controls .ans-pager{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
+#modalSheet .sheet-controls~.sbs-rec{margin-block:14px}
+#modalSheet .sheet-controls~.pace-panel{margin-block:12px}
+@media(max-width:740px),(pointer:coarse){
+ #modalSheet .xbtn,.appearance-head .sync-link,.scale-step button{min-height:40px;min-width:40px}
+ #viewRoot .q-idx-row button,#viewRoot .q-actions button,.ans-pager .btn,.sheet-controls .btn{min-height:40px}
+ #viewRoot input:not([type=range],[type=radio],[type=checkbox]),#viewRoot textarea,#modalSheet input:not([type=range],[type=radio],[type=checkbox]),#modalSheet textarea{font-size:max(16px,1em)}
+ #viewRoot .q-body img{max-width:100%;height:auto}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #modalSheet .sheet-stats~.ans-grid{max-height:45dvh;min-height:90px}
+ #viewRoot .qb-chrome{max-height:30dvh;overflow:auto}
+}
+</style></head>
 <body ontouchstart="">
 <div id="app" class="app-shell">
   <button type="button" id="barHandle" aria-label="Show navigation" aria-controls="readerHeader" aria-expanded="false" title="Navigation"><span class="bh-mob" aria-hidden="true"><svg class="bh-ic-open" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="bh-ic-close" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg><span class="bh-lbl">Menu</span></span></button><header id="readerHeader" class="hdr" role="banner">
@@ -6118,7 +6146,7 @@ function installScale(){
 }
 
   if (ST.qbRetry) ST.qbShowAns = false;
-  if(ST.tab!=='recall'||performance.getEntriesByType('navigation')[0]?.type!=='reload'||new URL(location.href).searchParams.has('view'))ST.tab='home';
+
   let mockTick = null;
   let shuffledOrder = null;
   let unansSession = null;
@@ -6960,6 +6988,56 @@ document.addEventListener('click',e=>{
 // Positions are local to this browser, account and subject. Only study fields sync.
 const stripSelector='.rr-cats,.cat-strip,.mode-seg,.crq-sel-row,.hub-qsets,.qb-controls-line,.group-pick,.note-box textarea,textarea.crq-draft';
 const places=()=>ST.places??={};
+// A route belongs to this tab, subject and signed-in profile. It never contains answers, tokens or drafts.
+let resumeReady=false;
+const routeKey=K+'reloadRoute';
+const routeFields=['tab','ch','qbView','qbMode','qbIdx','qbCat','qbCh','qbSource','qbYears','qbLimit','qbYield','qbSys','qbHasFig','qbShuffle','qbUnans','qbWrongOnly','qbSearch','qbBrowseBy','mobFltOpen','qbSummaryOpen','crqId','crqScope','crqView','rrCat','rrCover'];
+function captureRoute(){
+ if(!resumeReady||resetting||stored(sessionKey)?.ticket!==session?.ticket)return;
+ try{
+  rememberPosition();
+  const view=Object.fromEntries(routeFields.map(k=>[k,ST[k]]));
+  const pos=positions.get(pageKey());
+  const settings=$('modalScrim').classList.contains('open')&&!!$('modalSheet').querySelector('.appearance-head');
+  sessionStorage.setItem(routeKey,JSON.stringify({key:STORE_KEY,view,settings,pos,reviewId,order:shuffledOrder,waiting:places().pending,group:typeof lessonGroupBy==='string'?lessonGroupBy:null}));
+ }catch{}
+}
+function restoreRoute(){
+ const params=new URL(location.href).searchParams;
+ const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
+ let saved;
+ try{const raw=sessionStorage.getItem(routeKey);sessionStorage.removeItem(routeKey);saved=raw&&JSON.parse(raw)}catch{}
+ const activeMock=ST.mock&&!ST.mock.done&&ST.qbMode==='mock';
+ if(!reload||!saved||saved.key!==STORE_KEY||['view','question','chapter'].some(k=>params.has(k))){
+  ST.tab=activeMock?'sba':'home';
+  ST.qbSummaryOpen=false;
+  if(activeMock)ST.qbView='active';
+  return null
+ }
+ const v=saved.view;
+ if(!v||!(['home', 'library', 'lessons', 'sba', 'recall', 'rapid', 'crq', 'course']).includes(v.tab)){ST.tab='home';return null}
+ if(v.tab==='lessons'&&!DATA.lessons.some(l=>l.id===v.ch))v.tab='library';
+ if(v.tab==='sba'&&!['hub','portal','custom','active'].includes(v.qbView))v.qbView='hub';
+ if(v.tab==='sba'&&v.qbMode==='mock'&&!ST.mock)v.qbView='hub';
+ for(const k of routeFields)if(Object.hasOwn(v,k))ST[k]=v[k];
+ if(ST.qbMode==='mock'&&ST.mock&&!ST.mock.done)ST.qbIdx=ST.mock.idx;
+ if(!Number.isInteger(ST.qbIdx)||ST.qbIdx<0)ST.qbIdx=0;
+ if(saved.reviewId&&session&&v.tab==='sba'&&v.qbMode==='study'&&v.qbView==='active'&&DATA.qbank[v.qbIdx]?.id===saved.reviewId){reviewId=saved.reviewId;ST.qbShowAns=false}
+ if(saved.order===null||Array.isArray(saved.order))places().order=saved.order;
+ if(saved.waiting==null||Array.isArray(saved.waiting.ids))places().pending=saved.waiting;
+ 
+ return saved
+}
+function finishRoute(saved){
+ resumeReady=true;
+ if(saved){
+  if(Array.isArray(saved.pos))positions.set(pageKey(),saved.pos);
+  resume();
+  if(saved.settings)openSettings()
+ }
+}
+window.addEventListener('pagehide',captureRoute);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)captureRoute()});
 function restoreRuntime(){
  const m=places();
  lessonQuery=m.query||'';lessonFilter=m.filter||'all';
@@ -10044,30 +10122,45 @@ ${scaleControl()}
     `);
   }
 
-  function openGridModal() {
-    const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
-    const mapAns = isMock ? ST.mock.ans : ST.ans;
-    const curIdx = isMock ? ST.mock.idx : ST.qbIdx;
-    const doneCnt = currentPool.filter(x => isMock ? mapAns[x.id] : qStudied(x)).length;
-    const okCnt = isMock ? 0 : currentPool.filter(x => mapAns[x.id] === x.answer).length;
-    openModal(`
-      <div class="sheet-head"><h3>Answer Sheet (${currentPool.length})</h3><button type="button" class="xbtn" data-close-modal="1" aria-label="Close">✕</button></div>
-      <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between">
-        <span>${isMock?'Answered':'Studied'} ${doneCnt} / ${currentPool.length}</span>
-        ${isMock ? '' : `<span>Accuracy: <b style="color:var(--ink)">${doneCnt ? Math.round(okCnt / doneCnt * 100) + '%' : '—'}</b></span>`}
-      </div>
-      ${isMock?'':setPaceHTML(setEstimate(currentPool))+readNext(currentPool)}
-      <div class="ans-grid" style="max-height:58vh">${currentPool.map((item, i) => {
-        const a = mapAns[item.id] || (!isMock && ST.revealed?.[item.id]?'?':'');
-        let cls = '';
-        if (i === curIdx) cls += ' cur';
-        if (a) cls += isMock ? ' a' : (a === item.answer ? ' o' : ' x');
-        if (!isMock && ST.saved[item.id]) cls += ' f';
-        return `<button type="button" class="agbtn${cls}" data-jump-idx="${i}">${i + 1}</button>`;
-      }).join('')}</div>
-    `);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.target.matches('[data-jump-input]')){
+      e.preventDefault();e.stopImmediatePropagation();e.target.closest('.ans-jump-row').querySelector('[data-jump-go]').click()
+    }
+  },true);
+  function openGridModal(page) {
+    const mock=ST.qbMode==='mock' && ST.mock && !ST.mock.done;
+    const idx=mock?ST.mock.idx:ST.qbIdx, answers=mock?ST.mock.ans:ST.ans;
+    const size=currentPool.length, per=100, last=Math.max(0,Math.ceil(size/per)-1);
+    const at=Math.max(0,Math.min(last,Number.isInteger(page)?page:Math.floor(idx/per)));
+    const start=at*per,end=Math.min(start+per,size);
+    const known=q=>true;
+    let done=0,graded=0,correct=0;
+    for(const q of currentPool){
+      const picked=answers[q.id];
+      if(!picked&&(mock||!known(q)||!ST.revealed?.[q.id]))continue;
+      done++;
+      if(!mock&&known(q)){graded++;if(picked===q.answer)correct++}
+    }
+    openModal(`<div class="sheet-head"><h3>Answer Sheet (${size.toLocaleString()})</h3><button type="button" class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>
+    <div class="sheet-stats"><span>${mock?'Answered':'Studied'} <b>${done} / ${size}</b></span>
+    ${mock?'':(graded||done===0&&currentPool.some(known)?`<span>Accuracy <b>${graded?Math.round(correct/graded*100)+'%':'—'}</b></span>`:'')+(done>graded?`<span>Key pending <b>${done-graded}</b></span>`:'')}</div>
+    <div class="sheet-controls">
+    ${last?`<div class="ans-pager"><button class="btn ghost" type="button" aria-label="Previous page" data-grid-page="${at-1}" ${at?'':'disabled'}>‹</button><span>${start+1}–${end}</span><button class="btn ghost" type="button" aria-label="Next page" data-grid-page="${at+1}" ${at<last?'':'disabled'}>›</button></div>`:''}
+    ${size>20?`<div class="ans-jump-row"><input type="number" inputmode="numeric" data-jump-input aria-label="Question number" required min="1" max="${size}" placeholder="1–${size}"><button type="button" class="btn sm pri" data-jump-go>Go</button></div>`:''}
+    </div>
+    <div class="ans-grid">${currentPool.slice(start,end).map((q,j)=>{
+      const i=start+j,v=answers[q.id]||(!mock&&known(q)&&ST.revealed?.[q.id]?'?':'');
+      const result=!v?'':mock||!known(q)?' a':v===q.answer?' o':' x';
+      const state=!v?'Unanswered':result===' a'?'Recorded':result===' o'?'Correct':v==='?'?'Revealed':'Incorrect';
+      const flag=!mock&&ST.saved[q.id];
+      return `<button type="button" class="agbtn${i===idx?' cur':''}${result}${flag?' f':''}" data-jump-idx="${i}" aria-label="Question ${i+1}, ${state}${flag?', saved':''}" ${i===idx?'aria-current="step"':''}>${i+1}</button>`
+    }).join('')}</div>
+    ${mock?'':setPaceHTML(setEstimate(currentPool))+readNext(currentPool)}`);
+    const sheet=$('modalSheet'),grid=sheet.querySelector('.ans-grid'),cur=grid.querySelector('.cur');
+    sheet.scrollTop=0;
+    if(cur)grid.scrollTop=cur.getBoundingClientRect().top-grid.getBoundingClientRect().top-grid.clientHeight/2;
+    sheet.querySelectorAll('[data-grid-page]').forEach(el=>el.onclick=()=>openGridModal(+el.dataset.gridPage));
   }
-
   function openDrawer(chId) {
     const l = getLesson(chId);
     drawerChId = l.id;
@@ -11642,12 +11735,19 @@ ${scaleControl()}
       return;
     }
     if (t.closest('#ftrGridBtn')) { openGridModal(); return; }
+    const goNumber=t.closest('[data-jump-go]');
     const jumpBtn = t.closest('[data-jump-idx]');
-    if (jumpBtn) {
+    let jumpIndex;
+    if(goNumber){
+      const input=goNumber.closest('.ans-jump-row').querySelector('[data-jump-input]');
+      if(!input.reportValidity()||!Number.isInteger(+input.value)||+input.value<1||+input.value>currentPool.length){input.focus();return}
+      jumpIndex=+input.value-1;
+    }
+    if (jumpBtn||goNumber) {
       clearSetSummary();
       retrying = {};
       ST.qbView = 'active';
-      const i = Number(jumpBtn.dataset.jumpIdx);
+      const i = jumpIndex??Number(jumpBtn.dataset.jumpIdx);
       if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) ST.mock.idx = i;
       else ST.qbIdx = i;
       saveState();
@@ -14141,6 +14241,7 @@ new ResizeObserver(rcResize).observe($('viewRoot'));
 new MutationObserver(()=>requestAnimationFrame(rcResize)).observe(document.documentElement,{attributes:true,attributeFilter:['data-font','data-tsize','data-scale']});
 document.fonts.ready.then(rcResize);
 
+const reloadView=restoreRoute();
 restoreRuntime();
 installSwitcher(); installBar();installPhone();
 let openTab=null;
@@ -14154,6 +14255,7 @@ if(['recall','rapid','settings','course','library'].includes(entry)&&ST.tab==='h
 }
 render(false);
 if(openTab)resume();
+finishRoute(openTab?null:reloadView);
 if(entry==='settings'&&ST.tab==='home')openSettings();
 installAppearance();installScale();installPolishInteractions();polishAfterRender();
 

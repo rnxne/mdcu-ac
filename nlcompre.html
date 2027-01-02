@@ -4611,7 +4611,52 @@ input[type=search]::placeholder{color:var(--muted);opacity:1}
 /* Hide disabled tabs/buttons cleanly */
 [data-nav="crq"],[data-nav="rapid"],[data-nav="recall"],#glossBtn{display:none!important}
 </style>
-<style>.study-cbm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:13px}.study-cbm button[aria-pressed=true]{background:var(--accent);color:white}.sync-panel input:not([type=file]){display:block;max-width:100%;margin:8px 0;padding:8px;border-radius:8px;border:1px solid var(--line);color:inherit;background:transparent}</style></head>
+<style>.study-cbm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:13px}.study-cbm button[aria-pressed=true]{background:var(--accent);color:white}.sync-panel input:not([type=file]){display:block;max-width:100%;margin:8px 0;padding:8px;border-radius:8px;border:1px solid var(--line);color:inherit;background:transparent}</style><style id="practiceLayout">/* Shared study and answer sheet controls */
+#floatCd .fcd-x{width:28px;height:28px;position:relative;font-size:11px;opacity:.88}
+#floatCd .fcd-main{min-height:26px}
+#floatCd:not(.mini){padding-block:1px;padding-right:1px}
+#floatCd .fcd-x:after{content:"";position:absolute;inset:-5px -4px -5px -2px}
+#modalSheet:has(.sheet-stats) .sheet-head{gap:8px;align-items:center;flex-wrap:nowrap}
+#modalSheet:has(.sheet-stats) h3{font-size:clamp(17px,3.5vw,21px)}
+.sheet-stats{display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:space-between;font-size:13px;color:var(--ink-2);margin:0 0 12px;font-variant-numeric:tabular-nums}
+.sheet-stats b{color:var(--ink)}
+#modalSheet .sheet-stats~.ans-grid{grid-template-columns:repeat(auto-fill,minmax(41px,1fr));max-height:min(46dvh,420px);min-height:min(30dvh,105px);grid-auto-rows:max-content}
+#modalSheet .sheet-stats~.ans-grid .agbtn{font-size:12px}
+.sheet-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:8px}
+.sheet-controls .ans-jump-row{display:flex;flex:1 1 136px;min-width:0;gap:5px;margin:0}
+.sheet-controls [data-jump-input]{min-width:0;width:76px;flex:1;padding:6px 8px;border:1px solid var(--line-strong);border-radius:9px;color:var(--ink);background:var(--surface-2);font-size:16px;min-height:40px}
+.sheet-controls .btn{min-height:40px;min-width:40px}
+.sheet-controls .ans-pager{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
+#modalSheet .sheet-controls~.sbs-rec{margin-block:14px}
+#modalSheet .sheet-controls~.pace-panel{margin-block:12px}
+@media(max-width:740px),(pointer:coarse){
+ #modalSheet .xbtn,.appearance-head .sync-link,.scale-step button{min-height:40px;min-width:40px}
+ #viewRoot .q-idx-row button,#viewRoot .q-actions button,.ans-pager .btn,.sheet-controls .btn{min-height:40px}
+ #viewRoot input:not([type=range],[type=radio],[type=checkbox]),#viewRoot textarea,#modalSheet input:not([type=range],[type=radio],[type=checkbox]),#modalSheet textarea{font-size:max(16px,1em)}
+ #viewRoot .q-body img{max-width:100%;height:auto}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #modalSheet .sheet-stats~.ans-grid{max-height:45dvh;min-height:90px}
+ #viewRoot .qb-chrome{max-height:30dvh;overflow:auto}
+}
+.library .book-practice-grp{display:flex;gap:6px;flex-wrap:wrap;min-width:0;padding:0}
+.library .book-practice-grp .book-practice{max-width:none;min-height:40px;white-space:normal;line-height:1.35;border:1px solid var(--line);background:var(--surface);border-radius:10px}
+.library .book-practice-grp .book-practice:hover{border-color:var(--accent)}
+.library .tax-toggle button{min-height:36px;padding:6px 10px;line-height:1.3}
+.qb-launches .sp-hub-card[disabled]{cursor:default;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);box-shadow:none;transform:none}
+.qb-launches .sp-hub-card[disabled] .hub-resume-l{padding-bottom:0}
+@media(max-width:740px){
+ .library .shelf-row{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding-bottom:12px}
+ .library .book-entry{width:100%;padding-bottom:6px}
+ .library .book-practice-grp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .library .book-practice-grp .book-practice{padding:6px 3px;min-height:44px;font-size:12px}
+ .library .tax-toggle{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ .library .tax-toggle button{font-size:12px;padding:5px 2px;min-height:39px}
+ .library .folio-line:has(h1){gap:8px;flex-wrap:wrap}
+ .library .folio-line:first-child .pending-badge{display:none}
+}
+@media(max-width:480px){.studyBrief .sb-top>span{display:none!important}}
+</style></head>
 <body ontouchstart="">
 <div id="app" class="app-shell">
   <button type="button" id="barHandle" aria-label="Show navigation" aria-controls="readerHeader" aria-expanded="false" title="Navigation"><span class="bh-mob" aria-hidden="true"><svg class="bh-ic-open" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="bh-ic-close" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg><span class="bh-lbl">Menu</span></span></button><header id="readerHeader" class="hdr" role="banner">
@@ -4823,11 +4868,18 @@ const BANK_YEARS=[[],[]];
 const DATA={lessons:[],qbank:[],crqs:[],frameworks:[],glossary:[],rapid_review:{sections:[],formulas_cutoffs:[]}};
 const sourceBook=SUBJECTS.map(s=>({id:s.id,title:s.title,code:s.code,intro:s.sub,sections:[],qs:[],refs:[]}));
 const stations=[];
-const hasKey=q=>!!(q&&q.answer);
+const hasKey=q=>!!q&&/^[A-E]$/.test(q.answer)&&!!q.options[q.answer];
+function wasMissed(q,state=ST){
+ if(!hasKey(q))return false;
+ const letter=state.ans?.[q.id],m=letter&&state.mock?.done&&state.mock.ans?.[q.id];
+ return !!(state.wrongEver?.[q.id]||(letter&&letter!==q.answer)||(m&&m!==q.answer))
+}
 const stripHtml=h=>String(h||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 const sourceLinks=xs=>(xs||[]).map(([t,url])=>'<a class="btn sm" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(t)+' ↗</a>').join(' ');
 const chapterRefs=()=>'';
-const pairs=xs=>Object.fromEntries((xs||[]).map((x,i)=>[OPT_KEYS[i],x]));
+const pairs=xs=>Object.fromEntries(OPT_KEYS.flatMap((k,i)=>{
+ const val=Array.isArray(xs)?xs[i]:xs?.[k];return typeof val==='string'?[[k,val]]:[]
+}));
 const sysNameById=id=>(SYSTEMS[Number(id)-1]||{}).title||'General / Multisystem';
 const sysCodeById=id=>(SYSTEMS[Number(id)-1]||{}).code||'GEN';
 const subjNameById=id=>(SUBJECTS[Number(id)-1]||{}).title||'Internal Medicine';
@@ -4847,16 +4899,16 @@ function normalizeBankPayload(b,payload){
    yield:it.yld||'med',
    stem:it.stem,
    options:pairs(it.opts),
-   answer:it.ans||null,
+   answer:it.answer||it.ans||null,
    opt_why:it.opt_why?pairs(it.opt_why):{},
-   why:it.why||'',
+   why:it.why||[it.why_basis,it.why_solve,it.why_trap].filter(Boolean).join('\n\n'),
+   why_basis:it.why_basis,why_solve:it.why_solve,why_trap:it.why_trap,note:it.note||'',
    pearl:it.pearl||'',
    imgs:it.imgs||null,
    also:it.also||0,
    tag:chObj.title,
    sysTag:sysNameById(it.sys),
-   ref:chObj.title+' · '+sysNameById(it.sys),
-   hint:''
+   ref:it.ref||'',hint:it.hint||''
   });
  }
  BANK_ITEMS[b]=out;
@@ -4884,6 +4936,7 @@ function activateBankData(b){
  syncBankVars(b);
  DATA.qbank.length=0;
  DATA.qbank.push(...BANK_ITEMS[track]);
+ indexSprint();
  MDCU_YEARS.length=0;
  MDCU_YEARS.push(...BANK_YEARS[track]);
 }
@@ -4902,7 +4955,7 @@ function getBankMetrics(b){
   }
   if(q.imgs&&q.imgs.length)figs++;
   if(st.saved&&st.saved[q.id])saved++;
-  if(st.wrongEver&&st.wrongEver[q.id])wrong++;
+  if(wasMissed(q,st))wrong++;
  }
  return {total:list.length,answered,graded,correct,figs,saved,wrong,mock:st.mock||null};
 }
@@ -4962,10 +5015,10 @@ function renderLibrary(animate){
     <button type="button" data-lib-tax="system" aria-pressed="${bySys}">By Organ System (${SYSTEMS.filter(s=>BANK_ITEMS[0].some(q=>q.sys===s.id)||BANK_ITEMS[1].some(q=>q.sys===s.id)).length})</button>
    </div>
   </div>
-  <p class="bar-hint" style="margin:0 0 14px">One shared clinical curriculum for both NL2 and Compre II. Study lessons will be added next — jump straight into either exam’s QBank or keep shared notes right now.</p>
+  <p class="bar-hint" style="margin:0 0 14px">Choose an exam to practise. Subject notes are shared across both exams. Lessons are pending.</p>
   <div class="folio-line library-tools">
    <div class="group-pick" role="group" aria-label="Filter topics">
-    ${[['all','All'],['started','In progress'],['notes','With notes']].map(([k,v])=>'<button data-filter-lessons="'+k+'" aria-pressed="'+(lessonFilter===k)+'">'+v+'</button>').join('')}
+    ${[['all','All'],['started','In progress'],...bySys?[]:[['notes','With notes']]].map(([k,v])=>'<button data-filter-lessons="'+k+'" aria-pressed="'+(lessonFilter===k)+'">'+v+'</button>').join('')}
    </div>
    <input id="findLesson" type="search" placeholder="Find a ${bySys?'organ system':'subject'}…" aria-label="Find a topic" value="${esc(lessonQuery)}">
   </div>
@@ -4982,7 +5035,7 @@ function renderLibrary(animate){
    if(!hay.includes(lessonQuery.trim().toLowerCase()))return '';
    shown++;
    const leftAct=r.isSys?`data-launch-bank-sys="${r.n0?0:1}:${r.id}"`:`data-pick-ch="${r.id}"`;
-   const subMeta=`NL2 ${r.n0.toLocaleString()} · Compre II ${r.n1.toLocaleString()}${r.done?` · ${r.done.toLocaleString()} studied`:''}${note?' · Notes':''}`;
+   const subMeta=r.done?`${r.done.toLocaleString()} / ${r.cnt.toLocaleString()} studied${note?' · Notes':''}`:note?'Notes':'Not started';
    const btn0=r.n0?`<button type="button" class="book-practice" ${r.isSys?`data-launch-bank-sys="0:${r.id}"`:`data-launch-bank-ch="0:${r.id}"`} aria-label="Practice NL2 ${esc(r.title)}">NL2 ${r.n0.toLocaleString()} ↗</button>`:'';
    const btn1=r.n1?`<button type="button" class="book-practice" ${r.isSys?`data-launch-bank-sys="1:${r.id}"`:`data-launch-bank-ch="1:${r.id}"`} aria-label="Practice Compre II ${esc(r.title)}">Compre ${r.n1.toLocaleString()} ↗</button>`:'';
    return `<article class="shelf-row">
@@ -4998,7 +5051,7 @@ function renderLibrary(animate){
  $('findLesson').oninput=e=>{lessonQuery=e.target.value;refresh()};
  root.querySelector('.library').onclick=e=>{
   const tax=e.target.closest('[data-lib-tax]');
-  if(tax){lessonGroupBy=tax.dataset.libTax;saveState();renderLibrary(false);return}
+  if(tax){lessonGroupBy=tax.dataset.libTax;if(lessonGroupBy==="system"&&lessonFilter==="notes")lessonFilter="all";saveState();renderLibrary(false);return}
   const target=e.target.closest('[data-filter-lessons]');if(!target)return;
   lessonFilter=target.dataset.filterLessons;
   if(lessonFilter==='clear'){lessonFilter='all';lessonQuery=$('findLesson').value=''}
@@ -5824,7 +5877,7 @@ function installAppearance(){
  const sheet=$('modalSheet');
  sheet.addEventListener('click',e=>{
   if(e.target.closest('[data-cloud-jump]')){
-    const panel=sheet.querySelector('.sync-panel');
+    const panel=sheet.querySelector('.backup-box')||sheet.querySelector('.sync-panel');
     sheet.scrollTop+=panel.getBoundingClientRect().top-sheet.getBoundingClientRect().top-106;
     panel.querySelector('input,button')?.focus({preventScroll:true});
   }
@@ -6896,6 +6949,56 @@ document.addEventListener('input',e=>{if(e.target.id==='lessonNotes'){ST.lessonN
 // Positions are local to this browser, account and subject. Only study fields sync.
 const stripSelector='.rr-cats,.cat-strip,.mode-seg,.crq-sel-row,.hub-qsets,.qb-controls-line,.group-pick,.note-box textarea,textarea.crq-draft';
 const places=()=>ST.places??={};
+// A route belongs to this tab, subject and signed-in profile. It never contains answers, tokens or drafts.
+let resumeReady=false;
+const routeKey=K+'reloadRoute';
+const routeFields=['tab','ch','qbView','qbMode','qbIdx','qbCat','qbCh','qbSource','qbYears','qbLimit','qbYield','qbSys','qbHasFig','qbShuffle','qbUnans','qbWrongOnly','qbSearch','qbBrowseBy','mobFltOpen','qbSummaryOpen','crqId','crqScope','crqView','rrCat','rrCover'];
+function captureRoute(){
+ if(!resumeReady||resetting||stored(sessionKey)?.ticket!==session?.ticket)return;
+ try{
+  rememberPosition();
+  const view=Object.fromEntries(routeFields.map(k=>[k,ST[k]]));
+  const pos=positions.get(pageKey());
+  const settings=$('modalScrim').classList.contains('open')&&!!$('modalSheet').querySelector('.appearance-head');
+  sessionStorage.setItem(routeKey,JSON.stringify({key:STORE_KEY,view,settings,pos,reviewId,order:shuffledOrder,waiting:places().pending,group:typeof lessonGroupBy==='string'?lessonGroupBy:null}));
+ }catch{}
+}
+function restoreRoute(){
+ const params=new URL(location.href).searchParams;
+ const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
+ let saved;
+ try{const raw=sessionStorage.getItem(routeKey);sessionStorage.removeItem(routeKey);saved=raw&&JSON.parse(raw)}catch{}
+ const activeMock=ST.mock&&!ST.mock.done&&ST.qbMode==='mock';
+ if(!reload||!saved||saved.key!==STORE_KEY||['view','question','chapter'].some(k=>params.has(k))){
+  ST.tab=activeMock?'sba':'home';
+  ST.qbSummaryOpen=false;
+  if(activeMock)ST.qbView='active';
+  return null
+ }
+ const v=saved.view;
+ if(!v||!(['home', 'library', 'lessons', 'sba']).includes(v.tab)){ST.tab='home';return null}
+ if(v.tab==='lessons'&&!DATA.lessons.some(l=>l.id===v.ch))v.tab='library';
+ if(v.tab==='sba'&&!['hub','portal','custom','active'].includes(v.qbView))v.qbView='hub';
+ if(v.tab==='sba'&&v.qbMode==='mock'&&!ST.mock)v.qbView='hub';
+ for(const k of routeFields)if(Object.hasOwn(v,k))ST[k]=v[k];
+ if(ST.qbMode==='mock'&&ST.mock&&!ST.mock.done)ST.qbIdx=ST.mock.idx;
+ if(!Number.isInteger(ST.qbIdx)||ST.qbIdx<0)ST.qbIdx=0;
+ if(saved.reviewId&&session&&v.tab==='sba'&&v.qbMode==='study'&&v.qbView==='active'&&DATA.qbank[v.qbIdx]?.id===saved.reviewId){reviewId=saved.reviewId;ST.qbShowAns=false}
+ if(saved.order===null||Array.isArray(saved.order))places().order=saved.order;
+ if(saved.waiting==null||Array.isArray(saved.waiting.ids))places().pending=saved.waiting;
+ if(['system','subject'].includes(saved.group))lessonGroupBy=saved.group;
+ return saved
+}
+function finishRoute(saved){
+ resumeReady=true;
+ if(saved){
+  if(Array.isArray(saved.pos))positions.set(pageKey(),saved.pos);
+  resume();
+  if(saved.settings)openSettings()
+ }
+}
+window.addEventListener('pagehide',captureRoute);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)captureRoute()});
 function restoreRuntime(){
  const m=places();
  lessonQuery=m.query||'';lessonFilter=m.filter||'all';
@@ -7802,7 +7905,7 @@ function renderCh14Extras(){return ""}
 
     // Mode filter
     if (ST.qbMode === 'saved') list = list.filter(q => ST.saved[q.id]);
-    else if (ST.qbMode === 'wrong') list = list.filter(q => ST.wrongEver[q.id]);
+    else if (ST.qbMode === 'wrong') list = list.filter(q => wasMissed(q));
 
     // Search filter
     const rawQ = (ST.qbSearch || '').trim().toLowerCase();
@@ -7850,7 +7953,7 @@ function renderCh14Extras(){return ""}
     } else {
       unansSession = null;
     }
-    if (ST.qbWrongOnly) list = list.filter(q => ST.wrongEver[q.id]);
+    if (ST.qbWrongOnly) list = list.filter(q => wasMissed(q));
 
     // Shuffle
     if (ST.qbShuffle && list.length > 1) {
@@ -7937,7 +8040,7 @@ picked.splice(target);
     });
     saveState();
     render(true);
-    if (graded && (cor / graded) >= 0.8) fireConfetti();
+    if (graded && graded===ST.mock.ids.length && (cor / graded) >= 0.8) fireConfetti();
   }
 
 
@@ -8010,8 +8113,8 @@ picked.splice(target);
             <span class="mtag">${Math.min(mockTarget, DATA.qbank.length)} Q · ${mockMin} min</span>
           </button>
           <button type="button" class="mock-opt" data-start-mock="sprint">
-            <b>Recent High-Yield Sprint</b>
-            <span>30 recent high-yield questions for a focused timed drill.</span>
+            <b>High-Yield Sprint</b>
+            <span>30 high-yield questions for a focused timed drill.</span>
             <span class="mtag">30 Q · 35 min</span>
           </button>
         </div>
@@ -8044,31 +8147,28 @@ picked.splice(target);
 
     if (ST.mock.done) {
       const ids = ST.mock.ids;
-      let correct = 0, answered = 0;
-      const byCh = {};
-      ids.forEach(id => {
-        const q = DATA.qbank[id - 1];
-        if (!q) return;
-        const c = ST.mock.ans[id];
-        if (c) answered++;
-        const ok = c === q.answer;
-        if (ok) correct++;
-        byCh[q.ch] = byCh[q.ch] || { c: 0, t: 0 };
-        byCh[q.ch].t++;
-        if (ok) byCh[q.ch].c++;
-      });
-      const pct = ids.length ? Math.round((correct / ids.length) * 100) : 0;
-const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set';
-      const nowStr = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const stamp = pct >= 80 ? 'DISTINCTION' : (pct >= 65 ? 'KEEP GOING' : 'REVIEW');
-      const rcRows = Object.keys(byCh).map(Number).sort((a, b) => a - b).map(ch => {
-        const l = getLesson(ch);
-        return `<div class="rr"><span>Ch ${ch} ${esc(l.code)}</span><i></i><b>${byCh[ch].c}/${byCh[ch].t}</b></div>`;
-      }).join('');
-      const tblRows = Object.keys(byCh).map(Number).sort((a, b) => a - b).map(ch => {
-        const l = getLesson(ch);
-        const cp = Math.round(byCh[ch].c / byCh[ch].t * 100);
-        return `<tr><td>Ch ${ch} · ${esc(l.title)}</td><td class="tnum">${byCh[ch].c} / ${byCh[ch].t}</td><td class="tnum" style="font-weight:700;color:${cp >= 70 ? 'var(--ok)' : (cp < 50 ? 'var(--no)' : 'var(--ink)')}">${cp}%</td></tr>`;
+      let correct=0,answered=0,graded=0,missed=0;
+      const byCh={};
+      for(const id of ids){
+        const q=DATA.qbank[id-1],pick=ST.mock.ans[id];
+        if(pick)answered++;
+        if(!q)continue;
+        const row=byCh[q.ch]??={c:0,t:0,p:0};
+        if(!hasKey(q)){row.p++;continue}
+        graded++;row.t++;
+        if(pick===q.answer){correct++;row.c++}else if(pick)missed++;
+      }
+      const pending=ids.length-graded;
+      const pct=graded?Math.round(100*correct/graded):null;
+      const modeName=ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set';
+      const nowStr=new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+      const stamp=pending?(graded?'PARTIAL':'PENDING'):(pct>=80?'DISTINCTION':pct>=65?'KEEP GOING':'REVIEW');
+      const ratio=r=>(r.t?r.c+'/'+r.t:'–')+(r.p?' · '+r.p+' pending':'');
+      const chapters=Object.keys(byCh).map(Number).sort((a,b)=>a-b);
+      const rcRows=chapters.map(ch=>`<div class="rr"><span>Ch ${ch} ${esc(getLesson(ch).code)}</span><i></i><b>${ratio(byCh[ch])}</b></div>`).join('');
+      const tblRows=chapters.map(ch=>{
+        const r=byCh[ch];
+        return `<tr><td>Ch ${ch} · ${esc(getLesson(ch).title)}</td><td class="tnum">${ratio(r)}</td><td class="tnum">${r.t?Math.round(100*r.c/r.t)+'%':'–'}</td></tr>`
       }).join('');
       return `<div class="mock-setup view-enter" style="max-width:740px">
         <div class="rc">
@@ -8085,15 +8185,15 @@ const modeName = ST.mock.mode==='sprint'?'High-Yield Sprint':'Full practice set'
               <hr>
               ${rcRows}
               <hr>
-              <div class="rc-total"><span>SCORE</span><b>${correct}/${ids.length} (${pct}%)</b></div>
+              <div class="rc-total"><span>${graded?'SCORE':'STATUS'}</span><b>${graded?`${correct}/${graded} (${pct}%)`:'Awaiting keys'}</b></div>
               <div class="rc-code">${renderBarcode()}</div>
-              <div class="rc-foot">Missed items saved to Wrong queue</div>
+              <div class="rc-foot">${pending?`${pending} awaiting keys · excluded from score`:''}${missed?`<div>${missed} missed · see Wrong queue</div>`:''}</div>
             </div>
           </div>
         </div>
         <div class="tbl-wrap"><table class="ebm-tbl"><thead><tr><th>Chapter</th><th>Score</th><th>Accuracy</th></tr></thead><tbody>${tblRows}</tbody></table></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:center">
-          <button type="button" class="btn pri" data-qb-mode="wrong">Review Wrong Items</button>
+          ${missed?'<button type="button" class="btn pri" data-qb-mode="wrong">Review Wrong Items</button>':''}
           ${holdBtnHTML('mock', 'Hold · Reset Mock', { cls: 'sm', holdText: 'Resetting…', title: 'Hold to clear this mock and start a new one' })}
           <button type="button" class="btn ghost" data-qb-mode="study">Back to Study</button>
         </div>
@@ -8507,7 +8607,7 @@ function renderLocalBackupPanel() {
     const figAll = qbank.filter(q => q.imgs && q.imgs.length);
     const unansAll = qbank.filter(q => !qStudied(q));
     const savedCnt = qbank.filter(q => ST.saved[q.id]).length;
-    const wrongCnt = qbank.filter(q => ST.wrongEver[q.id]).length;
+    const wrongCnt = qbank.filter(q => wasMissed(q)).length;
     const totalAns = qbank.filter(qStudied).length;
     const gradedAns = qbank.filter(q => hasKey(q) && qStudied(q));
     const totalCor = gradedAns.filter(q => ST.ans[q.id] === q.answer).length;
@@ -8964,7 +9064,7 @@ function renderLocalBackupPanel() {
       const statusBar = isMockActive ? '' : `<div class="status-bar">
         ${!keyed
           ? (chosen
-            ? `<span class="status-v" style="color:var(--accent)">● Recorded · Choice ${esc(chosen)} (answer key pending)</span><button type="button" class="exp-all-btn" id="retryOneBtn">↺ Clear pick</button>`
+            ? `<span class="status-v" style="color:var(--accent)">● Recorded · Choice ${esc(chosen)} (answer key pending)</span>`
             : `<span><span class="ph-long">Pick an answer (1–5 / A–E) or press × to eliminate choices.</span><span class="ph-only ph-short">Tap × to eliminate</span></span><span class="pending-badge">Key pending</span>`)
           : (isRetrying
             ? `<span class="status-pulse"></span><span>Counted as wrong (first try: <strong>${esc(chosen)}</strong>). Try again or press 0 for the explanation.</span><button type="button" class="exp-all-btn" id="revealExpBtn">Show explanation</button>`
@@ -9006,6 +9106,7 @@ function renderLocalBackupPanel() {
             ${q.why ? `<div>${linkGloss(esc(q.why).replace(/\n+/g, '<br><br>'))}</div>` : ''}
           </div>
           ${q.pearl ? `<div class="exp-card pearl"><span class="elbl">Exam Takeaway</span><div>${linkGloss(esc(q.pearl))}</div></div>` : ''}
+          ${q.note ? `<div class="exp-card"><span class="elbl">หมายเหตุ</span><div>${esc(q.note)}</div></div>` : ''}
           ${q.ref ? `<div class="ref-line">${esc(q.ref)}</div>` : ''}
         </div>`;
       }
@@ -9033,6 +9134,8 @@ function renderLocalBackupPanel() {
           <div class="q-main-pane">
             <div class="q-stem" lang="th">${isMockActive ? readingText(q.stem) : linkGloss(readingText(q.stem))}</div>
             ${renderFigs(q.imgs)}
+            ${!isMockActive&&!isSolved&&q.hint?`<div class="hint-wrap"><button type="button" class="btn sm" id="toggleHintBtn" aria-expanded="${!!ST.hints[q.id]}">${ST.hints[q.id]?'Hide hint':'Hint'}</button>
+              ${ST.hints[q.id]?`<div class="hint-box">${esc(q.hint)}</div>`:''}</div>`:''}
             <div class="opts">${optsHTML}</div>
             ${statusBar}
             ${noteHTML}
@@ -9205,7 +9308,7 @@ function renderLocalBackupPanel() {
     const newCnt = DATA.qbank.filter(q => q.source_type === 'new').length;
     const predCnt = DATA.qbank.filter(q => q.source_type === 'extra_pred').length;
     const savedCnt = Object.keys(ST.saved).filter(k => ST.saved[k]).length;
-    const wrongCnt = Object.keys(ST.wrongEver).filter(k => ST.wrongEver[k]).length;
+    const wrongCnt = DATA.qbank.filter(q=>wasMissed(q)).length;
     const totalAns = Object.keys(ST.ans).filter(k => ST.ans[k]).length;
     const totalGraded = Object.keys(ST.ans).filter(k => { const q = DATA.qbank[Number(k) - 1]; return q && hasKey(q) && ST.ans[k]; });
     const totalCor = totalGraded.filter(k => { const q = DATA.qbank[Number(k) - 1]; return q && ST.ans[k] === q.answer; }).length;
@@ -9431,6 +9534,7 @@ function renderLocalBackupPanel() {
 
       const PAGE_SZ = 100;
       const totalPages = Math.max(1, Math.ceil(currentPool.length / PAGE_SZ));
+      if(window._ansFocus!==q.id)window._ansSheetPage=null;window._ansFocus=q.id;
       const curPage = Math.min(totalPages - 1, Math.max(0, (window._ansSheetPage != null && window._ansSheetPoolLen === currentPool.length) ? window._ansSheetPage : Math.floor(idx / PAGE_SZ)));
       window._ansSheetPage = curPage;
       window._ansSheetPoolLen = currentPool.length;
@@ -9476,7 +9580,7 @@ function renderLocalBackupPanel() {
             if (!isMockActive && ST.saved[item.id]) cls += ' f';
             return `<button type="button" class="agbtn${cls}" data-jump-idx="${i}" title="Q${item.id} (${esc(item.code || '')})">${i + 1}</button>`;
           }).join('')}</div>
-          ${totalPages > 1 ? `<div class="ans-jump-row"><input type="number" id="jumpNumInput" min="1" max="${currentPool.length}" placeholder="Jump # (1–${currentPool.length.toLocaleString()})"><button type="button" class="btn sm" id="jumpNumBtn">Go</button></div>` : ''}
+          ${totalPages > 1 ? `<div class="ans-jump-row"><input type="number" data-jump-input aria-label="Question number" min="1" max="${currentPool.length}" placeholder="Jump # (1–${currentPool.length.toLocaleString()})"><button type="button" class="btn sm" data-jump-go>Go</button></div>` : ''}
           <div class="sheet-legend">
             ${isMockActive || !gradedSet.length
               ? `<span><i style="background:var(--accent)"></i>Recorded</span><span><i style="background:var(--warn)"></i>Saved</span>`
@@ -10301,7 +10405,7 @@ function renderLocalBackupPanel() {
   function getResetStats() {
     const readCnt = DATA.lessons.filter(l => ST.readChs[l.id]).length;
     const ansCnt = Object.keys(ST.ans || {}).filter(k => ST.ans[k]).length;
-    const wrongCnt = Object.keys(ST.wrongEver || {}).filter(k => ST.wrongEver[k]).length;
+    const wrongCnt = DATA.qbank.filter(q=>wasMissed(q)).length;
     const revCnt = Object.keys(ST.revealed || {}).filter(k => ST.revealed[k]).length;
     const miscQb = Object.keys(ST.elim || {}).length + Object.keys(ST.struck || {}).length + Object.keys(ST.hints || {}).length;
     const qbHas = (ansCnt + wrongCnt + revCnt + miscQb) > 0;
@@ -10541,6 +10645,7 @@ function renderLocalBackupPanel() {
 <div class="seg mode-choice" role="group" aria-label="Appearance">
  ${[['light','Light'],['dark','Dark'],['system','System']].map(([id, lb]) => `<button type="button" aria-pressed="${curTheme === id}" data-set-theme="${id}">${modeIcon(id)}${lb}</button>`).join('')}
 </div>
+${scaleControl()}
 <div class="set-sub palette-title">Reading theme <span id="selectedName" aria-live="polite">${PALETTES.find(p=>p.id===curPal)?.nm ?? PALETTES[0].nm}</span></div>
 <div class="theme-grid" role="group" aria-label="Reading theme">${PALETTES.map(p=>`<button class="edition" type="button" data-set-pal="${p.id}" aria-pressed="${p.id===curPal}" aria-label="${p.nm}${p.id==='paper'?', default':''}">
  ${landscape(p.id)}
@@ -10553,7 +10658,7 @@ function renderLocalBackupPanel() {
  <div class="sample-copy" lang="th">${esc(sourceBook[0].intro)}</div>
  <button class="sample-next" type="button" data-preview-chapter>Open subject <span aria-hidden="true">→</span></button>
 </div>
-      ${scaleControl()}${widthControl()}${motionControl()}
+      ${widthControl()}${motionControl()}
       <div class="set-sub">Reading font</div>
       <div class="font-grid" role="group" aria-label="Reading font">
         ${[
@@ -10618,25 +10723,45 @@ function renderLocalBackupPanel() {
     `);
   }
 
-  function openGridModal() {
-    const isMock = ST.qbMode === 'mock' && ST.mock && !ST.mock.done;
-    const idx = isMock ? ST.mock.idx : ST.qbIdx;
-    const mapAns = isMock ? ST.mock.ans : ST.ans;
-    const PAGE_SZ = 100;
-    const pStart = Math.floor(idx / PAGE_SZ) * PAGE_SZ;
-    const pEnd = Math.min(currentPool.length, pStart + PAGE_SZ);
-    openModal(`<div class="sheet-head"><h3>Answer Sheet (${pStart + 1}–${pEnd} of ${currentPool.length.toLocaleString()})</h3><button type="button" class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>
-      <div class="ans-grid">${currentPool.slice(pStart, pEnd).map((item, off) => {
-        const i = pStart + off;
-        const a = mapAns[item.id] || (!isMock && hasKey(item) && ST.revealed?.[item.id] ? '?' : '');
-        let cls = i === idx ? ' cur' : '';
-        if (a) cls += (isMock || !hasKey(item)) ? ' a' : (a === item.answer ? ' o' : ' x');
-        if (!isMock && ST.saved[item.id]) cls += ' f';
-        return `<button type="button" class="agbtn${cls}" data-jump-idx="${i}">${i + 1}</button>`;
-      }).join('')}</div>
-      ${currentPool.length > PAGE_SZ ? `<div class="ans-jump-row" style="margin-top:12px"><input type="number" id="jumpNumInput" min="1" max="${currentPool.length}" placeholder="Jump # (1–${currentPool.length.toLocaleString()})"><button type="button" class="btn sm pri" id="jumpNumBtn">Jump to #</button></div>` : ''}`);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.target.matches('[data-jump-input]')){
+      e.preventDefault();e.stopImmediatePropagation();e.target.closest('.ans-jump-row').querySelector('[data-jump-go]').click()
+    }
+  },true);
+  function openGridModal(page) {
+    const mock=ST.qbMode==='mock' && ST.mock && !ST.mock.done;
+    const idx=mock?ST.mock.idx:ST.qbIdx, answers=mock?ST.mock.ans:ST.ans;
+    const size=currentPool.length, per=100, last=Math.max(0,Math.ceil(size/per)-1);
+    const at=Math.max(0,Math.min(last,Number.isInteger(page)?page:Math.floor(idx/per)));
+    const start=at*per,end=Math.min(start+per,size);
+    const known=q=>hasKey(q);
+    let done=0,graded=0,correct=0;
+    for(const q of currentPool){
+      const picked=answers[q.id];
+      if(!picked&&(mock||!known(q)||!ST.revealed?.[q.id]))continue;
+      done++;
+      if(!mock&&known(q)){graded++;if(picked===q.answer)correct++}
+    }
+    openModal(`<div class="sheet-head"><h3>Answer Sheet (${size.toLocaleString()})</h3><button type="button" class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>
+    <div class="sheet-stats"><span>${mock?'Answered':'Studied'} <b>${done} / ${size}</b></span>
+    ${mock?'':(graded||done===0&&currentPool.some(known)?`<span>Accuracy <b>${graded?Math.round(correct/graded*100)+'%':'—'}</b></span>`:'')+(done>graded?`<span>Key pending <b>${done-graded}</b></span>`:'')}</div>
+    <div class="sheet-controls">
+    ${last?`<div class="ans-pager"><button class="btn ghost" type="button" aria-label="Previous page" data-grid-page="${at-1}" ${at?'':'disabled'}>‹</button><span>${start+1}–${end}</span><button class="btn ghost" type="button" aria-label="Next page" data-grid-page="${at+1}" ${at<last?'':'disabled'}>›</button></div>`:''}
+    ${size>20?`<div class="ans-jump-row"><input type="number" inputmode="numeric" data-jump-input aria-label="Question number" required min="1" max="${size}" placeholder="1–${size}"><button type="button" class="btn sm pri" data-jump-go>Go</button></div>`:''}
+    </div>
+    <div class="ans-grid">${currentPool.slice(start,end).map((q,j)=>{
+      const i=start+j,v=answers[q.id]||(!mock&&known(q)&&ST.revealed?.[q.id]?'?':'');
+      const result=!v?'':mock||!known(q)?' a':v===q.answer?' o':' x';
+      const state=!v?'Unanswered':result===' a'?'Recorded':result===' o'?'Correct':v==='?'?'Revealed':'Incorrect';
+      const flag=!mock&&ST.saved[q.id];
+      return `<button type="button" class="agbtn${i===idx?' cur':''}${result}${flag?' f':''}" data-jump-idx="${i}" aria-label="Question ${i+1}, ${state}${flag?', saved':''}" ${i===idx?'aria-current="step"':''}>${i+1}</button>`
+    }).join('')}</div>
+    ${mock?'':setPaceHTML(setEstimate(currentPool))+readNext(currentPool)}`);
+    const sheet=$('modalSheet'),grid=sheet.querySelector('.ans-grid'),cur=grid.querySelector('.cur');
+    sheet.scrollTop=0;
+    if(cur)grid.scrollTop=cur.getBoundingClientRect().top-grid.getBoundingClientRect().top-grid.clientHeight/2;
+    sheet.querySelectorAll('[data-grid-page]').forEach(el=>el.onclick=()=>openGridModal(+el.dataset.gridPage));
   }
-
   function openDrawer(chId) {
     const l = getLesson(chId);
     drawerChId = l.id;
@@ -11765,7 +11890,7 @@ function renderLocalBackupPanel() {
       return;
     }
     if (t.closest('#mobTocBtn')) { openMobileToc(); return; }
-    const pickCh = t.closest('[data-pick-ch]');
+    const pickCh = t.closest('[data-pick-ch]');if(pickCh?.closest('#modalSheet'))closeModal();
     if (pickCh) {
       if(ST.tab==="lessons"&&ST.ch===Number(pickCh.dataset.pickCh)){closeModal();return}
       closeModal();
@@ -11984,17 +12109,6 @@ function renderLocalBackupPanel() {
       window._ansSheetPage = Number(spBtn.dataset.sheetPage || 0);
       render(false); return;
     }
-    if (t.closest('#jumpNumBtn')) {
-      const inp = $('jumpNumInput');
-      const v = Number(inp?.value || 0);
-      if (v >= 1 && v <= currentPool.length) {
-        const i = v - 1;
-        window._ansSheetPage = Math.floor(i / 100);
-        if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) ST.mock.idx = i; else ST.qbIdx = i;
-        saveState(); render(false); $('viewRoot').scrollTop = 0;
-      }
-      return;
-    }
     if (t.closest('#exportProgressBtn')) {
       saveState();
       const dump = { app: 'nlcompre-qbank', exportedAt: new Date().toISOString(), nl2: stored(keyFor(0)), compre2: stored(keyFor(1)), shared: loadShared() };
@@ -12208,7 +12322,8 @@ function renderLocalBackupPanel() {
     }
     if (t.closest('#retryOneBtn') || t.closest('#ftrRetryBtn')) {
       const q = currentPool[ST.qbIdx];
-      if (q) { clockItem=null; if(ST.qPace)delete ST.qPace[q.id]; delete ST.ans[q.id]; if (ST.revealed) delete ST.revealed[q.id]; delete ST.elim[q.id]; delete retrying[q.id]; delete ST.struck[q.id]; delete ST.hints[q.id]; delete openOpts[q.id]; ST.qbShowAns = false; saveState(); render(false); }
+      if (q) { if(!hasKey(q)&&ST.ans[q.id])emitStudy(courseAt(track)+q.id,'clear');
+        clockItem=null; if(ST.qPace)delete ST.qPace[q.id]; delete ST.ans[q.id]; if (ST.revealed) delete ST.revealed[q.id]; delete ST.elim[q.id]; delete retrying[q.id]; delete ST.struck[q.id]; delete ST.hints[q.id]; delete openOpts[q.id]; ST.qbShowAns = false; saveState(); render(false); }
       return;
     }
     if (t.closest('#saveQBtn')) {
@@ -12263,12 +12378,19 @@ function renderLocalBackupPanel() {
       return;
     }
     if (t.closest('#ftrGridBtn')) { openGridModal(); return; }
+    const goNumber=t.closest('[data-jump-go]');
     const jumpBtn = t.closest('[data-jump-idx]');
-    if (jumpBtn) {
+    let jumpIndex;
+    if(goNumber){
+      const input=goNumber.closest('.ans-jump-row').querySelector('[data-jump-input]');
+      if(!input.reportValidity()||!Number.isInteger(+input.value)||+input.value<1||+input.value>currentPool.length){input.focus();return}
+      jumpIndex=+input.value-1;
+    }
+    if (jumpBtn||goNumber) {
       clearSetSummary();
       retrying = {};
       ST.qbView = 'active';
-      const i = Number(jumpBtn.dataset.jumpIdx);
+      const i = jumpIndex??Number(jumpBtn.dataset.jumpIdx);window._ansSheetPage=Math.floor(i/100);
       if (ST.qbMode === 'mock' && ST.mock && !ST.mock.done) ST.mock.idx = i;
       else ST.qbIdx = i;
       saveState();
@@ -12854,7 +12976,7 @@ function renderLocalBackupPanel() {
   document.addEventListener('visibilitychange',()=>{paceLast=paceActive=performance.now()});
   window.addEventListener('focus',()=>{paceLast=paceActive=performance.now()});
   setInterval(paceTick,2000);
-  const qStudied=q=>!!(ST.ans[q.id] || ST.revealed?.[q.id]);
+  const qStudied=q=>!!(ST.ans[q.id] || (hasKey(q)&&ST.revealed?.[q.id]));
   function paceBefore(){
     paceTick();
     if(!clockItem || clockItem.owner!==ST){clockItem=null;return}
@@ -12943,9 +13065,9 @@ function renderLocalBackupPanel() {
     const rows=picks.map(r=>{
       const title=getLesson(r.ch).title;
       const tag=r.wrong?r.wrong+(a?' to review':' missed'):r.hy?r.hy+' priority':r.left+' left';
-      return `<button type="button" class="sbs-rec-btn" data-open-drw="${r.ch}" title="${esc(getLesson(r.ch).code)} · ${esc(title)} · ${tag}"><span class="sbs-rec-name"><b>${esc(getLesson(r.ch).code)}</b>${esc(title)}</span><span class="sbs-rec-stat${r.wrong?' low':''}">${tag}</span></button>`;
+      return `<button type="button" class="sbs-rec-btn" data-pick-ch="${r.ch}" title="${esc(getLesson(r.ch).code)} · ${esc(title)} · ${tag}"><span class="sbs-rec-name"><b>${esc(getLesson(r.ch).code)}</b>${esc(title)}</span><span class="sbs-rec-stat${r.wrong?' low':''}">${tag}</span></button>`;
     }).join('');
-    const label='Read next (High-yield) · '+(a?'Sprint':'This set');
+    const label='Priority subjects · '+(a?'Sprint':'This set');
     return `<div class="sbs-rec"><div class="sbs-rec-lbl"><span>${label}</span></div><div class="sbs-rec-list">${rows||'<span class="sbs-rec-empty">No priority subjects left.</span>'}</div></div>`;
   }
   const RETRY_GAP=20*60*1000;
@@ -13090,19 +13212,23 @@ function renderLocalBackupPanel() {
   const spLabel = x => x.redrill ? (x.q ? 'Re-drill · Q' + x.q : 'Re-drill · ' + x.c + ' · ' + x.part) : x.tab === 'sba' ? ('Q' + x.q) : x.tab === 'crq' ? (x.c + ' · ' + x.part) : x.tab === 'rapid' ? (x.ids.length + ' keywords') : 'Crash Recap';
   let spPlan = [];
 
-  const spQuestions = DATA.qbank.map(q => (q.stem + ' ' + (q.pearl || '') + ' ' + (q.why_basis || '')).toLowerCase());
+  let spQuestions=[],spByChapter=[];
+  function indexSprint(){
+  spPlan=[];
+  spQuestions = DATA.qbank.map(q => (q.stem + ' ' + (q.pearl || '') + ' ' + (q.why_basis || '')).toLowerCase());
   const spTosWeight = l => {
     if (l.id === 0) return 6;
     const nums = String(l.tos || '').match(/\d+/g);
-    return nums ? Math.max(...nums.map(Number)) : 4;
+    return nums ? Math.min(12,Math.log2(1+Math.max(...nums.map(Number)))) : 4;
   };
-  const spByChapter = DATA.lessons.map(l => {
-    const qs = DATA.qbank.filter(q => q.ch === l.id);
+  spByChapter = DATA.lessons.map(l => {
+    const qs = DATA.qbank.filter(q => q.ch === l.id && hasKey(q));
     const past = qs.filter(q => q.source_type === 'past').length;
     const pred = qs.filter(q => q.source_type === 'extra_pred').length;
     const weight = spTosWeight(l) + (l.stars || 1) * 2 + Math.min(8, past * 0.35) + Math.min(4, pred * 0.6);
     return { l, qs, past, pred, weight };
   });
+  }
 
   function spBestFocusIndex(ch, qid) {
     const list = spFocus[ch] || [];
@@ -13227,7 +13353,7 @@ const spWeight = ch => spCore.includes(ch) ? 10 : 6;
       const due = retryReady(a,rd);
       if (pinnedQids.has(rd.q)) continue;
       const q = DATA.qbank[rd.q - 1];
-      if (!q) continue;
+      if (!hasKey(q)) continue;
       const key = retryKey(rd);
       if (used.has(key)) continue;
       const l = getLesson(q.ch);
@@ -13318,6 +13444,18 @@ why: ''
     let qsSinceRedrill = a.last?.redrill ? 0 : (a.qsSinceRedrill ?? 3);
     if (pinned.some(x=>x.redrill)) qsSinceRedrill = 0;
     else if (pinned.some(x=>x.q || x.c)) qsSinceRedrill++;
+    // One ranked head per chapter is sufficient. The pacing bonus is equal
+    // within a chapter. Recaps and spaced retries keep their own priority.
+    const byChapter=new Map();
+    for(const row of rows.splice(0)){
+      if(row.tab!=='sba'||row.redrill){rows.push(row);continue}
+      if(!byChapter.has(row.ch))byChapter.set(row.ch,[]);
+      byChapter.get(row.ch).push(row)
+    }
+    for(const queue of byChapter.values()){
+      queue.sort((a,b)=>a.rank-b.rank);
+      rows.push(queue.pop())
+    }
     while (rows.length) {
       const slotTab = cycle[slot % cycle.length];
       const hasNonRedrill = rows.some(r => !r.redrill);
@@ -13361,6 +13499,8 @@ why: ''
       const best = rows[bestIdx];
       rows[bestIdx] = rows[rows.length - 1];
       rows.pop();
+      const next=best.tab==='sba'&&!best.redrill&&byChapter.get(best.ch);
+      if(next?.length)rows.push(next.pop());
       picked.push(best);
       count(best);
       if (best.redrill) qsSinceRedrill = 0;
@@ -13475,7 +13615,8 @@ const spFocus = [[]];
 
   function spQbHubCard() {
     const a = spState();
-    const on = !!a?.on;
+    if(!DATA.qbank.some(hasKey))return '<button type="button" class="sp-hub-card" disabled aria-disabled="true"><div class="hub-resume-l"><span class="hub-eyebrow">Mixed drill</span><div class="hub-resume-t">Exam Sprint</div><div class="hub-resume-m">Waiting for answer keys. Use Study Set for now.</div></div></button>';
+    const on = !!a?.on && !(a.all&&!a.current&&!Object.keys(a.done||{}).length);
     if(on)spUpgrade(a);
     const done = on ? Object.keys(a.done || {}).length : 0;
     const rd = on ? (a.redrill || []).length : 0;
@@ -13498,13 +13639,14 @@ const spFocus = [[]];
   const spHeading = t => `<div class="sheet-head"><h3>${t}</h3><button class="xbtn" aria-label="Close" data-close-modal="1">✕</button></div>`;
 
   function spStart(fresh = false) {
+    if(!DATA.qbank.some(hasKey)){toast('Exam Sprint · Awaiting answer keys');return}
     if (ST.mock && !ST.mock.done) {
       toast('Finish your current mock exam before starting Exam Sprint.');
       return;
     }
     bookmark(); clearTimeout(autoNextTimer);
     const prev = spState();
-    if (!fresh && prev?.on) {
+    if (!fresh && prev?.on && !(prev.all&&!prev.current&&!Object.keys(prev.done||{}).length)) {
       prev.all = false;
       delete prev.kind; delete prev.ms; delete prev.until; delete prev.paused;
       spEnsureTrail(prev);
@@ -13530,7 +13672,7 @@ const spFocus = [[]];
       toast((fresh ? 'Exam Sprint restarted' : 'Exam Sprint started') + ' · Ch ' + spPlan[0].ch);
     } else {
       ST.sprint.all = true; ST.tab = 'sba'; ST.qbView = 'hub'; closeModal(); saveState(); render(false); resume();
-      toast('All items are already complete');
+      toast('No more graded items available');
     }
   }
 
@@ -13831,7 +13973,7 @@ const isMatch = g => Number(g.ch) === Number(curCh);
     const headRow = `<div class="sp-head-row">
       <button type="button" class="hub-back-btn" data-sp="all">‹ QBank</button>
       <button type="button" class="sp-link" data-sp="list">Exam Sprint ▾</button>
-      <span class="sp-auto"><b>Auto mix</b> MCQ · CRQ · Rapid <span>+ Recap on misses</span></span>
+      <span class="sp-auto"><b>Auto mix</b> MCQ <span>+ Recap on misses</span></span>
       <button type="button" class="sp-shuf-btn${a.peek ? ' on' : ''}" data-sp="peek" aria-pressed="${!!a.peek}" title="View answers quickly without affecting stats, history, or re-drill">Show answers</button>
       <button type="button" class="sp-shuf-btn" data-sp="fm:formulas" title="Open 36 Formulas &amp; 6 CRQ Templates (Key: F)">ƒ Formulas</button>
       <button type="button" class="sp-shuf-btn" data-sp="shuffle" title="Shuffle upcoming high-yield mix (keeps progress &amp; re-drill queue)">↻ Shuffle</button>
@@ -14326,7 +14468,8 @@ const isMatch = g => Number(g.ch) === Number(curCh);
       if (!r1.ok) throw new Error('Compre II HTTP ' + r1.status);
       const [p0, p1] = await Promise.all([r0.json(), r1.json()]);
       hydrateAllBanks(p0, p1);
-      ST = loadState();
+      ST = loadBankState(track);
+      const reloadView=restoreRoute();
       restoreRuntime();
       installSwitcher();
       installBar();installPhone();
@@ -14339,7 +14482,8 @@ const isMatch = g => Number(g.ch) === Number(curCh);
         history.replaceState(null, '', viewURL.href);
       }
       render(false);
-      if (entry === 'settings') openSettings();
+      finishRoute(reloadView);
+      if (entry === 'settings'){openSettings();viewURL.searchParams.delete('view');history.replaceState(null,'',viewURL.href)}
       installAppearance();
       installScale();
       installPolishInteractions();
