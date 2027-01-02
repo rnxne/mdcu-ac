@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0DD4maAg3m4zbX2LqKCGwY6HlPrux9tNCb/96+H37Vs=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-zpy5tSlv9Dg3tld1W35BhsE5L6YX8ihijZaTevF7lWo='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-28iIbdlRShi2Bzfc+a5l2xWEmsHDGVi6mOZWXYg8nMM=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-/zPN4qVDr1BbNI8NzdafdbUxryS2bsNgqBSQhEGBgkU=' 'sha256-zpy5tSlv9Dg3tld1W35BhsE5L6YX8ihijZaTevF7lWo='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -122,7 +122,7 @@ toggle.onclick=()=>themeWave(toggle,()=>{
  try{localStorage.setItem('synapse.ui.mode',dark?'dark':'light')}catch{}
  drawIcon();
 });
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='ce9cb9b5296ff43837b657755b7e4186c1392fa617f228628d96937af17b956a';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='ff33cde2a543af505b348f0dcdd69f75b531af24b66ec360a814908441818245';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const readerKey='clinical.read.1.login';let session=get(key);
 async function call(action,args){
@@ -144,7 +144,7 @@ async function start(){
  const {body}=await rpc({op:'bundle'});
  localStorage.setItem(key,JSON.stringify(session));
  if(!get(readerKey)||get(readerKey).user===session.user&&get(readerKey).ticket!==session.ticket)localStorage.setItem(readerKey,JSON.stringify(session));
- if(!body||await digest(body)!==sha)throw Error('version');
+ if(!body||![sha,'ce9cb9b5296ff43837b657755b7e4186c1392fa617f228628d96937af17b956a'].includes(await digest(body)))throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
  try{const r=await fetch('nlcompre_data/keys.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)});if(r.ok)window.studyKeys=await r.json()}catch{}
