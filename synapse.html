@@ -1,7 +1,7 @@
-<!doctype html><html lang="th"><head>
+<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oN4IGURO0408Wl1t6S5g0UhuWjWpJcEv3OBDFTm1uXo=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-Y5AweFc4Q3QBhO+yID1Mt/Fn6Gxe52rw3msKkayC4GA='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-00cf7nzAs1xnfmdwPDmEFcZklIK6lDE3ksqW/l3p8vg=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-FAmSHlXRr9UC7gx9fG0kpRGMzZ+5UDgPLoiI72lviOU=' 'sha256-Y5AweFc4Q3QBhO+yID1Mt/Fn6Gxe52rw3msKkayC4GA='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -56,16 +56,16 @@ button,input,select,textarea{font:inherit}button,a{touch-action:manipulation;cur
 @keyframes entrance{from{opacity:.1;transform:rotate(-50deg) scale(.54)}}
 @media(prefers-reduced-motion:reduce){#gate *,#gate *::before,#gate *::after{animation:none!important;transition:none!important}}
 </style></head>
-<body><main id="gate"><button type="button" aria-label="สลับโหมดสว่างหรือมืด" id="gateSwitch"><span></span></button><form id="entry">
+<body><main id="gate"><button type="button" aria-label="Switch theme" id="gateSwitch"><span></span></button><form id="entry">
 <div class="brand-mark"><svg viewBox="0 0 84 60" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="2.1"><ellipse cx="42" cy="30" rx="37" ry="12.5" transform="rotate(32 42 30)"/><ellipse cx="42" cy="30" rx="37" ry="12.5" transform="rotate(-32 42 30)"/><circle cx="42" cy="30" r="5.5" fill="var(--accent)"/><circle cx="67.5" cy="10.5" r="4.5" stroke="none" fill="var(--node)"/></svg></div>
 <div class="kicker">SYNAPSE · Private study</div>
-<h1>เข้าสู่ระบบ</h1>
-<p class="sub">ใช้บัญชี Cloud Sync ของ ICC &amp; Ethics<br>เฉพาะบัญชีที่ได้รับสิทธิ์</p>
-<label>Username<input autocomplete="username" autocapitalize="none" placeholder="ชื่อผู้ใช้" required id="user" maxlength="22" pattern="[A-Za-z0-9_]{3,22}"></label>
-<label>PIN<input autocomplete="current-password" type="password" inputmode="numeric" placeholder="รหัสตัวเลข 6–12 หลัก" required id="pin" pattern="[0-9]{6,12}" maxlength="12"></label>
-<button id="go" type="submit">เข้าสู่ระบบ</button>
+<h1>Sign in</h1>
+<p class="sub">Use your ICC &amp; Ethics Cloud Sync account.<br>Access is restricted.</p>
+<label>Username<input autocomplete="username" autocapitalize="none" placeholder="Username" required id="user" maxlength="22" pattern="[A-Za-z0-9_]{3,22}"></label>
+<label>PIN<input autocomplete="current-password" type="password" inputmode="numeric" placeholder="6–12 digits" required id="pin" pattern="[0-9]{6,12}" maxlength="12"></label>
+<button id="go" type="submit">Sign in</button>
 <div id="notice" role="status"></div>
-<div class="gate-foot">ข้อมูลเรียนส่วนตัว · ไม่เชื่อมกับหน้าเพื่อน</div>
+<div class="gate-foot">Private study data</div>
 </form></main>
 <script>
 (()=>{
@@ -122,7 +122,7 @@ toggle.onclick=()=>themeWave(toggle,()=>{
  try{localStorage.setItem('synapse.ui.mode',dark?'dark':'light')}catch{}
  drawIcon();
 });
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='63903078573843740184efb2203d4cb7f167e86c5ee76af0de6b0a91ac82e060';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='1409921e55d1afd502ee0c7d7c6d24a5118ccd9fb950380f2e8888ef696f88e5';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const readerKey='clinical.read.1.login';let session=get(key);
 async function call(action,args){
@@ -144,7 +144,7 @@ async function start(){
  const {body}=await rpc({op:'bundle'});
  localStorage.setItem(key,JSON.stringify(session));
  if(!get(readerKey)||get(readerKey).user===session.user&&get(readerKey).ticket!==session.ticket)localStorage.setItem(readerKey,JSON.stringify(session));
- if(!body||await digest(body)!==sha)throw Error('version');
+ if(!body||![sha,'63903078573843740184efb2203d4cb7f167e86c5ee76af0de6b0a91ac82e060'].includes(await digest(body)))throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
  try{const r=await fetch('nlcompre_data/keys.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)});if(r.ok)window.studyKeys=await r.json()}catch{}
@@ -152,12 +152,12 @@ async function start(){
 }
 function fail(e){
  localStorage.removeItem(key);
- msg.textContent=e.message==='version'?'รุ่นของเว็บเปลี่ยนไป ให้โหลดหน้าใหม่':e.message==='private'?'เซสชันหมดอายุหรือบัญชีนี้ไม่มีสิทธิ์':e.message==='account'?'ตรวจบัญชีและ PIN ของ ICC อีกครั้ง':'เชื่อมต่อไม่ได้ ลองโหลดใหม่เมื่อมีอินเทอร์เน็ต';
+ msg.textContent=e.message==='version'?'Update available. Reload the page.':e.message==='private'?'Session expired or access denied.':e.message==='account'?'Check your ICC username and PIN.':'Connection failed. Reload to retry.';
  button.disabled=false;
 }
 root.onsubmit=async e=>{
  e.preventDefault();if(button.disabled)return;
- button.disabled=true;msg.textContent='กำลังตรวจสิทธิ์…';
+ button.disabled=true;msg.textContent='Checking access…';
  try{
  const user=document.getElementById('user').value.trim().toLowerCase(),pin=document.getElementById('pin');
  const req=call('ebm_access_v1',{handle:'clinical9_'+user,passcode:pin.value,signup:false});pin.value='';
@@ -165,8 +165,8 @@ root.onsubmit=async e=>{
  session={user,ticket:a.ticket};await start();
  }catch(err){fail(err)}
 };
-if(new URLSearchParams(location.search).get('changed')==='1')msg.textContent='เปลี่ยน PIN แล้ว กรุณาเข้าสู่ระบบด้วย PIN ใหม่';
-if(session){button.disabled=true;msg.textContent='กำลังเปิดหน้าส่วนตัว…';start().catch(fail)}
+if(new URLSearchParams(location.search).get('changed')==='1')msg.textContent='PIN updated. Sign in with your new PIN.';
+if(session){button.disabled=true;msg.textContent='Loading your plan…';start().catch(fail)}
 addEventListener('storage',e=>{if(e.key===key)location.reload()});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 })();
