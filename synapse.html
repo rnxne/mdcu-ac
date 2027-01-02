@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-crsNcWRxEWcTnIo/9eGABbHczxklYUp5vJ/ItL88yXE=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-gTD1yHpaGQ5HFHZUmIahe6Wfmw/42g/MF6z3broSO7E='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oN4IGURO0408Wl1t6S5g0UhuWjWpJcEv3OBDFTm1uXo=' 'sha256-fgSYCDi6ajATUKOh67WMIT5OI52Uxy/6SlKi4IGrhoU=' 'sha256-Y5AweFc4Q3QBhO+yID1Mt/Fn6Gxe52rw3msKkayC4GA='; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self' https://mxpdroshejnlhuipdyng.supabase.co/rest/v1/rpc/; base-uri 'none'; form-action 'none'">
 <title>SYNAPSE · Private study</title>
 <style>
 :root{
@@ -122,7 +122,7 @@ toggle.onclick=()=>themeWave(toggle,()=>{
  try{localStorage.setItem('synapse.ui.mode',dark?'dark':'light')}catch{}
  drawIcon();
 });
-const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='8130f5c87a5a190e471476549886a17ba59f9b0ff8da0fcc17acf76eba123bb1';
+const root=document.getElementById('entry'),msg=document.getElementById('notice'),button=document.getElementById('go'),key='study.j27.session',sha='63903078573843740184efb2203d4cb7f167e86c5ee76af0de6b0a91ac82e060';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const readerKey='clinical.read.1.login';let session=get(key);
 async function call(action,args){
@@ -131,7 +131,7 @@ async function call(action,args){
  if(!r.ok)throw Error('network');
  const v=await r.json();if(v.error)throw Error(v.error==='Private'?'private':'account');return v}finally{clearTimeout(timeout)}
 }
-let currentRPC='synapse_j27_v3';
+let currentRPC='synapse_j27_v5';
 async function rpc(args){return call(currentRPC,{...args,ticket:session.ticket})}
 async function exit(){
  if(get(readerKey)?.user===session.user)localStorage.removeItem(readerKey);
@@ -144,19 +144,7 @@ async function start(){
  const {body}=await rpc({op:'bundle'});
  localStorage.setItem(key,JSON.stringify(session));
  if(!get(readerKey)||get(readerKey).user===session.user&&get(readerKey).ticket!==session.ticket)localStorage.setItem(readerKey,JSON.stringify(session));
- if(!body){
-  root.innerHTML='<div class="kicker">SYNAPSE · Private study</div><h1>Setup</h1><p class="sub">บัญชีผ่านการตรวจสิทธิ์แล้ว กำลังรอชุดเรียนส่วนตัว</p><button type="button">Sign out</button>';
-  root.querySelector('button').onclick=exit;
-  if(location.hash==='#install'){
-   const file=document.createElement('input');file.type='file';file.id='package';file.accept='.txt';
-   const result=document.createElement('p');root.append(file,result);
-   file.onchange=async()=>{try{const data=await file.files[0].text();if(await digest(data)!==sha)throw Error('version');
-   const saved=await rpc({op:'install',changes:{body:data}});if(!saved.installed)throw Error('published');
-   location.replace(location.pathname+'?ready=1')}catch{result.textContent='ตรวจรุ่นไฟล์แล้วลองใหม่อีกครั้ง'}};
-  }return
- }
- if(await digest(body)===sha)currentRPC='synapse_j27_v4';
- if(![sha,'7e04980838ba6a301350a3a1ebb58c213e4e239d94c72ffa4a52a2e081ab8685'].includes(await digest(body)))throw Error('version');
+ if(!body||await digest(body)!==sha)throw Error('version');
  const script=document.createElement('script');script.textContent=body;document.head.append(script);script.remove();
  if(typeof window.studyStart!=='function')throw Error('version');
  try{const r=await fetch('nlcompre_data/keys.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)});if(r.ok)window.studyKeys=await r.json()}catch{}
